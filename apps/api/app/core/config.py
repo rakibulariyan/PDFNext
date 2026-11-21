@@ -1,0 +1,36 @@
+from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
+
+class Settings(BaseSettings):
+    PROJECT_NAME: str = "PDFFlow API"
+    VERSION: str = "0.1.0"
+    API_V1_STR: str = "/api/v1"
+    ENVIRONMENT: str = Field(default="development")
+
+    # Security
+    SECRET_KEY: str = Field(default="dev-insecure-secret-key-change-in-production")
+    GUEST_TOKEN_SECRET: str = Field(default="dev-guest-token-secret-change-in-production")
+    ALLOWED_ORIGINS: List[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+
+    # Database & Redis
+    DATABASE_URL: str = Field(
+        default="postgresql+psycopg://postgres:postgres@localhost:5432/pdfflow"
+    )
+    REDIS_URL: str = Field(default="redis://localhost:6379/0")
+
+    # Storage
+    STORAGE_ROOT: str = Field(default="./storage/tmp")
+    GUEST_FILE_RETENTION_MINUTES: int = 60
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+settings = Settings()
