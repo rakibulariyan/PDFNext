@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:engines": "node scripts/test-pdf-engines.mjs",
+    "generate:fixtures": "node scripts/create-test-fixtures.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.2",

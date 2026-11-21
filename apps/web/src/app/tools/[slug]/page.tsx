@@ -4,6 +4,13 @@ import { ChevronRight, ShieldCheck, HardDriveDownload, Sparkles } from "lucide-r
 import { TOOLS } from "@/config/tools";
 import { Badge } from "@/components/ui/badge";
 import { MergePdfTool } from "@/components/tools/MergePdfTool";
+import { SplitPdfTool } from "@/components/tools/SplitPdfTool";
+import { OrganizePagesTool } from "@/components/tools/OrganizePagesTool";
+import { WatermarkPdfTool } from "@/components/tools/WatermarkPdfTool";
+import { ImageToPdfTool } from "@/components/tools/ImageToPdfTool";
+import { PdfToImageTool } from "@/components/tools/PdfToImageTool";
+import { PageNumbersTool } from "@/components/tools/PageNumbersTool";
+import { EditMetadataTool } from "@/components/tools/EditMetadataTool";
 
 interface ToolPageProps {
   params: {
@@ -23,6 +30,47 @@ export default function ToolPage({ params }: ToolPageProps) {
   }
 
   const isBrowserTool = tool.mode === "browser";
+
+  const renderToolComponent = () => {
+    switch (tool.slug) {
+      case "merge-pdf":
+        return <MergePdfTool />;
+      case "split-pdf":
+        return <SplitPdfTool />;
+      case "organize-pages":
+        return <OrganizePagesTool />;
+      case "watermark-pdf":
+        return <WatermarkPdfTool />;
+      case "jpg-to-pdf":
+        return <ImageToPdfTool />;
+      case "pdf-to-jpg":
+        return <PdfToImageTool />;
+      case "page-numbers":
+        return <PageNumbersTool />;
+      case "edit-metadata":
+        return <EditMetadataTool />;
+      default:
+        return (
+          <div className="max-w-xl mx-auto p-12 text-center rounded-xl border border-dashed bg-card flex flex-col items-center gap-3">
+            <Sparkles className="size-8 text-primary" />
+            <h3 className="font-semibold text-base text-foreground">
+              {tool.name} (Server Engine)
+            </h3>
+            <p className="text-xs text-muted-foreground max-w-md">
+              This tool requires the server-side processing pipeline (qpdf and
+              Ghostscript engines with Redis/RQ worker queue) scheduled for
+              Phase 3 & 4.
+            </p>
+            <Link
+              href="/tools/merge-pdf"
+              className="mt-2 text-xs text-primary font-medium hover:underline"
+            >
+              Explore Active Browser Tools →
+            </Link>
+          </div>
+        );
+    }
+  };
 
   return (
     <div className="container py-8 md:py-12 flex flex-col gap-8">
@@ -46,12 +94,18 @@ export default function ToolPage({ params }: ToolPageProps) {
             {tool.category}
           </Badge>
           {isBrowserTool ? (
-            <Badge variant="outline" className="text-xs text-success border-success/30 flex items-center gap-1">
+            <Badge
+              variant="outline"
+              className="text-xs text-success border-success/30 flex items-center gap-1"
+            >
               <ShieldCheck className="size-3" />
               Runs 100% in Browser
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-xs text-primary border-primary/30 flex items-center gap-1">
+            <Badge
+              variant="outline"
+              className="text-xs text-primary border-primary/30 flex items-center gap-1"
+            >
               <HardDriveDownload className="size-3" />
               Server Processed
             </Badge>
@@ -67,36 +121,17 @@ export default function ToolPage({ params }: ToolPageProps) {
 
         {isBrowserTool ? (
           <p className="text-xs text-muted-foreground mt-3 bg-muted/40 rounded-full px-3.5 py-1">
-            🔒 Privacy Guarantee: Documents are processed locally and never uploaded.
+            🔒 Privacy Guarantee: Documents are processed locally on your machine and never uploaded.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground mt-3 bg-muted/40 rounded-full px-3.5 py-1">
-            ⏱️ Retention Guarantee: Server storage is automatically scrubbed within 60 minutes.
+            ⏱️ Retention Guarantee: Server storage is scrubbed automatically within 60 minutes.
           </p>
         )}
       </div>
 
       {/* Tool Interface Mount */}
-      <div className="w-full">
-        {tool.slug === "merge-pdf" ? (
-          <MergePdfTool />
-        ) : (
-          <div className="max-w-xl mx-auto p-12 text-center rounded-xl border border-dashed bg-card flex flex-col items-center gap-3">
-            <Sparkles className="size-8 text-primary" />
-            <h3 className="font-semibold text-base text-foreground">
-              {tool.name} Implementation Ready
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-md">
-              {isBrowserTool
-                ? "This browser-based tool is scheduled in Phase 2 of the roadmap."
-                : "This server-based engine tool is scheduled in Phase 4 after the RQ queue pipeline."}
-            </p>
-            <Link href="/tools/merge-pdf" className="mt-2 text-xs text-primary font-medium hover:underline">
-              Try Merge PDF (Active Phase 1 Tool) →
-            </Link>
-          </div>
-        )}
-      </div>
+      <div className="w-full">{renderToolComponent()}</div>
     </div>
   );
 }

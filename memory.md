@@ -48,6 +48,16 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 - [2026-11-21] Phase 1 Design System & Browser Merge Pipeline established:
   - Design tokens with precision slate-cobalt palette.
   - Responsive navigation and footer with zero-upload indicators.
-  - Homepage with categorized directory of 11 tools (browser vs. server mode indicators).
-  - Client-side `MergePdfTool` using `pdf-lib` fully operational with local memory processing and object URL download.
-  - Verified frontend: `npm run typecheck` (0 errors) and `npm run build` (16 static pages generated).
+  - Homepage with categorized directory of 11 tools.
+  - Client-side `MergePdfTool` using `pdf-lib` fully operational with local memory processing.
+- [2026-11-21] Phase 2 Browser Tools Suite completed:
+  - Built `SplitPdfTool`: Range parser, page subset extraction.
+  - Built `OrganizePagesTool`: Visual page thumbnail grid, rotation (90° / 180° / 270°), reordering, deletion.
+  - Built `WatermarkPdfTool`: Embedded vector watermark stamping, customizable opacity, rotation, and color.
+  - Built `ImageToPdfTool`: Multi-image conversion with auto-fit and standard A4 portrait/landscape options.
+  - Built `PdfToImageTool`: Browser-based canvas rendering via PDF.js to high-resolution JPEG (2x scale).
+  - Built `PageNumbersTool`: Dynamic page numbering with configurable placement, formats, and fonts.
+  - Built `EditMetadataTool`: Real-time inspection and updating of PDF Title, Author, Subject, Keywords, Creator, and Producer.
+  - Created test fixtures in `apps/web/tests/fixtures/` covering valid, multi-page, rotated, malformed/truncated, and non-PDF files.
+  - Executed `npm run test:engines`: 9/9 acceptance tests passed.
+  - Executed `npm run typecheck` and `npm run build`: 16 static pages generated successfully with zero errors.
