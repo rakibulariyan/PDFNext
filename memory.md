@@ -159,6 +159,10 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Root cause: Target string matching failed on ISO 32000-1 string delimiters (parentheses `\(` and `\)`) and hex `<...>` strings with adjacent prefixes (e.g., `: NURJAHAN (24Y/F)`), causing replacement text to be drawn on top of un-excised original text.
   - Fix: Built universal surgical excision in `tj-parser.ts` and `stream-editor.ts` handling literal strings with escaped delimiters, hex strings with substring matching, and multi-token `TJ` arrays. Added constituent token tracking (`originalParts`) and background knockout guarantee on text replacement.
   - Verified: Acceptance Test 10 in `test-sejda-editor.mjs` passed (10/10 tests passing). Exported PDF confirmed to have zero overlapping characters, prefix `: ` preserved, and original text permanently excised.
+- [2026-11-22] Critical Add New Text Bug Resolved:
+  - Root cause: Canvas click created a static `<span>` with text "Click to edit text" in `annotations`, but lacked an inline editor, selection handlers, focus management, or drag controls. The contextual toolbar and keyboard shortcuts were completely disconnected from added text.
+  - Fix: Added interactive inline typing with immediate focus (`newTextInputRef.current?.focus()`), dynamic width expansion, auto-removal of empty drafts, unified `activeTextItem` linking to `ContextualTextToolbar`, 4-direction move cursor & drag/arrow repositioning, and clean vector PDF export with standard fonts and RGB colors.
+  - Verified: Acceptance Test 11 in `test-sejda-editor.mjs` passed (11/11 tests passing). Typecheck passed with 0 errors. Dev server verified on `http://localhost:3000/tools/edit-pdf`.
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

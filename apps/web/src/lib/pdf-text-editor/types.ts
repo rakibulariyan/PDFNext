@@ -98,6 +98,10 @@ export interface TextAnnotation {
   text: string;
   x: number;
   y: number;
+  pdfX?: number;
+  pdfY?: number;
+  width?: number;
+  height?: number;
   fontSize: number;
   fontFamily: string;
   color: string;

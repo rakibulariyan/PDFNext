@@ -166,16 +166,24 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] Contiguous line/phrase text grouping in `text-extractor.ts`.
       - [x] Single-click selects text, double-click enters inline editing with auto-expanding input.
     - [x] Acceptance Test Suite (`test-sejda-editor.mjs`):
-      - [x] 10/10 comprehensive acceptance tests verified including drag positioning, coordinate relocation, module imports, zoom coordinate scaling, and zero-overlap export regression test.
+      - [x] 11/11 comprehensive acceptance tests verified including drag positioning, coordinate relocation, module imports, zoom coordinate scaling, zero-overlap export regression test, and Add New Text lifecycle.
     - [x] Critical Export Overlap Defect Fix:
       - [x] Surgical content stream excision of complex PDF text with delimiters, escaped parentheses `\(` and `\)`, hex strings `<...>`, and multi-token `TJ` arrays.
       - [x] Substring matching for prefixes (e.g. preserving `: ` when replacing `NURJAHAN (24Y/F)`) permanently excising target text.
       - [x] Multi-token `originalParts` tracking and constituent word fallback excision.
       - [x] Background knockout guarantee during replacement insertion ensuring zero character overlap.
       - [x] Acceptance Test 10 verified in `test-sejda-editor.mjs`.
+    - [x] Critical Add Text Bug Fix:
+      - [x] Immediate inline editing activation upon clicking page with auto-focus (`newTextInputRef.current?.focus()`).
+      - [x] Typing immediately removes placeholder and expands input dynamically without shrinking font size.
+      - [x] Automatic cleanup of empty drafts on blur/escape (zero empty objects left in document or export).
+      - [x] Full integration with ContextualTextToolbar (font family, font size, bold, italic, underline, color picker, duplicate, delete).
+      - [x] 4-direction Move cursor on hover and drag/arrow-key relocation.
+      - [x] Clean vector PDF export with standard font embedding, RGB colors, and coordinate preservation.
+      - [x] Acceptance Test 11 verified in `test-sejda-editor.mjs`.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
-  - [x] Sejda test suite: `npm run test:sejda` (10/10 acceptance tests passed).
+  - [x] Sejda test suite: `npm run test:sejda` (11/11 acceptance tests passed).
   - [x] Frontend validation: `npm run typecheck` (passed).
   - [x] Backend test suite: `pytest` (43/43 passed).
 

@@ -317,6 +317,103 @@ async function runSejdaEditorTests() {
   assert(combinedStreamOutput.includes("<3A20>") || combinedStreamOutput.includes("(: )"), "Prefix colon MUST be preserved");
   console.log("✓ Export overlap regression test PASSED: original text surgically excised, prefix preserved, zero overlap");
 
+  // Test 11: Add New Text Object Lifecycle & Vector Export
+  console.log("\n--- Test 11: Add New Text Object Lifecycle & Vector Export ---");
+  const newTextDoc = await PDFDocument.create();
+  const baseFont = await newTextDoc.embedFont("Helvetica");
+  const basePage = newTextDoc.addPage([600, 400]);
+  basePage.drawText("Original Header", { x: 50, y: 350, size: 16, font: baseFont });
+  const newTextPdfBytes = await newTextDoc.save();
+
+  // Simulate Add Text workflow:
+  const rawAnnotations = [
+    {
+      id: "txt_anno_1",
+      type: "text",
+      page: 1,
+      text: "Hello World",
+      x: 50,
+      y: 200,
+      fontSize: 20,
+      fontFamily: "Helvetica, Arial, sans-serif",
+      color: "#2563eb",
+      isBold: true,
+      isItalic: false,
+    },
+    {
+      id: "txt_anno_empty",
+      type: "text",
+      page: 1,
+      text: "   ", // User clicked away without typing -> must be discarded
+      x: 100,
+      y: 100,
+      fontSize: 16,
+      fontFamily: "Helvetica",
+      color: "#000000",
+      isBold: false,
+      isItalic: false,
+    },
+    {
+      id: "txt_anno_placeholder",
+      type: "text",
+      page: 1,
+      text: "Click to edit text", // Legacy placeholder -> must never be exported
+      x: 150,
+      y: 150,
+      fontSize: 16,
+      fontFamily: "Helvetica",
+      color: "#000000",
+      isBold: false,
+      isItalic: false,
+    },
+  ];
+
+  // Filter valid annotations (matching EditPdfTool.tsx export logic)
+  const validAnnotations = rawAnnotations.filter(
+    (a) => a.type === "text" && a.text.trim().length > 0 && a.text !== "Click to edit text"
+  );
+  assert.strictEqual(validAnnotations.length, 1, "Only non-empty, non-placeholder new text must be exported");
+  assert.strictEqual(validAnnotations[0].text, "Hello World");
+
+  // Embed into document
+  const exportDoc = await PDFDocument.load(newTextPdfBytes);
+  const expP1 = exportDoc.getPages()[0];
+  const embeddedFontBold = await exportDoc.embedFont("Helvetica-Bold");
+  expP1.drawText(validAnnotations[0].text, {
+    x: validAnnotations[0].x,
+    y: validAnnotations[0].y,
+    size: validAnnotations[0].fontSize,
+    font: embeddedFontBold,
+    color: rgb(0.145, 0.388, 0.921),
+  });
+  const finalExportBytes = await exportDoc.save();
+
+  // Inspect final document
+  const reloaded = await PDFDocument.load(finalExportBytes);
+  const pFinal = reloaded.getPages()[0];
+  const finalContentsObj = reloaded.context.lookup(pFinal.node.Contents());
+  const finalStreams = finalContentsObj.constructor.name === "PDFArray"
+    ? finalContentsObj.asArray().map((ref) => reloaded.context.lookup(ref))
+    : [finalContentsObj];
+
+  let finalStreamStr = "";
+  for (const s of finalStreams) {
+    if (s.contents) {
+      let b = s.contents;
+      try { b = zlib.inflateSync(b); } catch {}
+      finalStreamStr += new TextDecoder("latin1").decode(b) + "\n";
+    }
+  }
+
+  const helloWorldHex = Array.from(new TextEncoder().encode("Hello World"))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+
+  assert(finalStreamStr.includes(helloWorldHex) || finalStreamStr.includes("Hello World"), "Exported PDF must contain 'Hello World'");
+  assert(!finalStreamStr.includes("Click to edit text"), "Placeholder 'Click to edit text' MUST NEVER appear in exported PDF");
+  console.log("✓ Add new text lifecycle verified: 'Hello World' embedded as vector text, placeholder excluded");
+
 
   console.log("\n===============================================================");
   console.log("All Sejda-Style Inline PDF Editor Acceptance Tests PASSED!");

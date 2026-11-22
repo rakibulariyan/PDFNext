@@ -105,6 +105,7 @@ export function EditPdfTool() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const inlineInputRef = useRef<HTMLInputElement | null>(null);
+  const newTextInputRef = useRef<HTMLInputElement | null>(null);
 
   // Drag, Hover & Movement States (Sejda-Style Positioning)
   const [isMoveMode, setIsMoveMode] = useState(false);
@@ -303,11 +304,63 @@ export function EditPdfTool() {
     };
   }, [pdfJsDoc, currentPage, scale]);
 
-  // Selected item lookup
+  // Active annotations for current page
+  const currentPageAnnotations = useMemo(() => {
+    return annotations.filter((a) => a.page === currentPage);
+  }, [annotations, currentPage]);
+
+  // Selected item lookup (Existing PDF Text)
   const selectedItem = useMemo(() => {
     if (!selectedItemId) return null;
     return detectedItems.find((item) => item.id === selectedItemId) || null;
   }, [selectedItemId, detectedItems]);
+
+  // Selected text annotation lookup (Newly added text object)
+  const selectedAnnotation = useMemo(() => {
+    if (!selectedItemId) return null;
+    return (
+      (currentPageAnnotations.find(
+        (a) => a.id === selectedItemId && a.type === "text"
+      ) as TextAnnotation) || null
+    );
+  }, [selectedItemId, currentPageAnnotations]);
+
+  // Unified active text item (Existing or New text for toolbar & interaction)
+  const activeTextItem = useMemo(() => {
+    if (selectedItem) {
+      return {
+        id: selectedItem.id,
+        isExisting: true,
+        x: selectedItem.x,
+        y: selectedItem.y,
+        height: selectedItem.height,
+        fontName: selectedItem.fontName,
+        fontDisplayName: selectedItem.fontDisplayName,
+        fontSize: selectedItem.fontSize,
+        isBold: selectedItem.isBold,
+        isItalic: selectedItem.isItalic,
+        isUnderline: selectedItem.isUnderline,
+        color: selectedItem.color,
+      };
+    }
+    if (selectedAnnotation) {
+      return {
+        id: selectedAnnotation.id,
+        isExisting: false,
+        x: selectedAnnotation.x,
+        y: selectedAnnotation.y,
+        height: Math.round(selectedAnnotation.fontSize * scale * 1.3),
+        fontName: selectedAnnotation.fontFamily,
+        fontDisplayName: selectedAnnotation.fontFamily.split(",")[0].trim().replace(/['"]/g, ""),
+        fontSize: selectedAnnotation.fontSize,
+        isBold: selectedAnnotation.isBold,
+        isItalic: selectedAnnotation.isItalic,
+        isUnderline: selectedAnnotation.isUnderline,
+        color: selectedAnnotation.color,
+      };
+    }
+    return null;
+  }, [selectedItem, selectedAnnotation, scale]);
 
   // Replacement lookup for selected item
   const selectedReplacement = useMemo(() => {
@@ -556,6 +609,148 @@ export function EditPdfTool() {
     [scale, fileBuffer, currentPage, pendingReplacements, annotations, pushHistory]
   );
 
+  // Commit/Cancel editing for newly added text annotations
+  const commitAnnotationEdit = (id: string) => {
+    const textToCommit = inlineDraftText.trim();
+    if (!textToCommit) {
+      // Empty text is automatically removed per Phase 2 Step 4 (never export placeholders or empty objects)
+      const updated = annotations.filter((a) => a.id !== id);
+      setAnnotations(updated);
+      setSelectedItemId(null);
+      setInlineEditingId(null);
+      setInlineDraftText("");
+      return;
+    }
+
+    const updated = annotations.map((a) =>
+      a.id === id && a.type === "text"
+        ? {
+            ...a,
+            text: textToCommit,
+          }
+        : a
+    );
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
+    setInlineEditingId(null);
+    setSelectedItemId(id);
+  };
+
+  const cancelAnnotationEdit = (id: string) => {
+    const existing = annotations.find((a) => a.id === id && a.type === "text") as TextAnnotation | undefined;
+    if (!existing || !existing.text || !existing.text.trim()) {
+      const updated = annotations.filter((a) => a.id !== id);
+      setAnnotations(updated);
+      setSelectedItemId(null);
+    }
+    setInlineEditingId(null);
+    setInlineDraftText("");
+  };
+
+  const handleSelectAnnotation = (item: TextAnnotation, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (inlineEditingId && inlineEditingId !== item.id && inlineEditingId.startsWith("txt_anno_")) {
+      commitAnnotationEdit(inlineEditingId);
+    }
+    setSelectedItemId(item.id);
+    setInlineDraftText(item.text);
+  };
+
+  const handleDoubleClickAnnotation = (item: TextAnnotation, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedItemId(item.id);
+    setInlineEditingId(item.id);
+    setInlineDraftText(item.text);
+    setTimeout(() => {
+      newTextInputRef.current?.focus();
+      newTextInputRef.current?.select();
+    }, 40);
+  };
+
+  const handleAnnotationPointerDown = (item: TextAnnotation, e: React.PointerEvent) => {
+    if (inlineEditingId === item.id) return;
+    if (e.button !== 0) return;
+
+    setSelectedItemId(item.id);
+    dragStartRef.current = {
+      pointerId: e.pointerId,
+      targetEl: e.currentTarget as HTMLElement,
+      startX: e.clientX,
+      startY: e.clientY,
+      initialX: item.x,
+      initialY: item.y,
+      hasDragged: false,
+    };
+  };
+
+  const handleAnnotationPointerMove = (item: TextAnnotation, e: React.PointerEvent) => {
+    if (!dragStartRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - dragStartRef.current.startX;
+    const dy = e.clientY - dragStartRef.current.startY;
+
+    if (!dragStartRef.current.hasDragged && Math.hypot(dx, dy) > 3) {
+      dragStartRef.current.hasDragged = true;
+      setIsDragging(true);
+      setActiveDragId(item.id);
+      try {
+        dragStartRef.current.targetEl?.setPointerCapture(e.pointerId);
+      } catch {}
+    }
+
+    if (dragStartRef.current.hasDragged) {
+      const canvas = pdfCanvasRef.current;
+      const canvasWidth = canvas ? canvas.width : 800;
+      const canvasHeight = canvas ? canvas.height : 1000;
+
+      let targetX = dragStartRef.current.initialX + dx;
+      let targetY = dragStartRef.current.initialY + dy;
+
+      targetX = Math.max(0, Math.min(canvasWidth - 50, targetX));
+      targetY = Math.max(0, Math.min(canvasHeight - 20, targetY));
+
+      setDragDelta({
+        dx: targetX - dragStartRef.current.initialX,
+        dy: targetY - dragStartRef.current.initialY,
+      });
+    }
+  };
+
+  const handleAnnotationPointerUp = (item: TextAnnotation, e: React.PointerEvent) => {
+    if (!dragStartRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
+
+    if (dragStartRef.current.hasDragged) {
+      try {
+        dragStartRef.current.targetEl?.releasePointerCapture(e.pointerId);
+      } catch {}
+      const finalX = dragStartRef.current.initialX + dragDelta.dx;
+      const finalY = dragStartRef.current.initialY + dragDelta.dy;
+      const canvas = pdfCanvasRef.current;
+      const canvasHeight = canvas ? canvas.height : 1000;
+      const pdfX = Math.max(0, Math.round(finalX / scale));
+      const pdfY = Math.max(0, Math.round((canvasHeight - finalY) / scale));
+
+      const updated = annotations.map((a) =>
+        a.id === item.id && a.type === "text"
+          ? {
+              ...a,
+              x: finalX,
+              y: finalY,
+              pdfX,
+              pdfY,
+            }
+          : a
+      );
+      setAnnotations(updated);
+      pushHistory(updated, [...pendingReplacements]);
+    }
+
+    dragStartRef.current = null;
+    setIsDragging(false);
+    setActiveDragId(null);
+    setDragDelta({ dx: 0, dy: 0 });
+  };
+
   const handleTextPointerDown = (item: DetectedTextItem, e: React.PointerEvent) => {
     if (inlineEditingId === item.id) return;
     if (e.button !== 0) return;
@@ -672,12 +867,16 @@ export function EditPdfTool() {
         }
       } else if (e.key === "Escape") {
         if (inlineEditingId) {
-          setInlineEditingId(null);
+          if (inlineEditingId.startsWith("txt_anno_")) {
+            cancelAnnotationEdit(inlineEditingId);
+          } else {
+            setInlineEditingId(null);
+          }
         } else {
           setSelectedItemId(null);
         }
       } else if (
-        selectedItem &&
+        activeTextItem &&
         !inlineEditingId &&
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
       ) {
@@ -685,18 +884,31 @@ export function EditPdfTool() {
           e.preventDefault();
           const step = e.shiftKey ? 10 : 1;
           const canvas = pdfCanvasRef.current;
-          const maxX = canvas ? canvas.width - selectedItem.width : 1000;
-          const maxY = canvas ? canvas.height - selectedItem.height : 1000;
+          const maxX = canvas ? canvas.width - 50 : 1000;
+          const maxY = canvas ? canvas.height - 20 : 1000;
 
-          let newX = selectedItem.x;
-          let newY = selectedItem.y;
+          let newX = activeTextItem.x;
+          let newY = activeTextItem.y;
 
-          if (e.key === "ArrowLeft") newX = Math.max(0, selectedItem.x - step);
-          if (e.key === "ArrowRight") newX = Math.min(maxX, selectedItem.x + step);
-          if (e.key === "ArrowUp") newY = Math.max(0, selectedItem.y - step);
-          if (e.key === "ArrowDown") newY = Math.min(maxY, selectedItem.y + step);
+          if (e.key === "ArrowLeft") newX = Math.max(0, activeTextItem.x - step);
+          if (e.key === "ArrowRight") newX = Math.min(maxX, activeTextItem.x + step);
+          if (e.key === "ArrowUp") newY = Math.max(0, activeTextItem.y - step);
+          if (e.key === "ArrowDown") newY = Math.min(maxY, activeTextItem.y + step);
 
-          commitItemMovement(selectedItem, newX, newY);
+          if (activeTextItem.isExisting && selectedItem) {
+            commitItemMovement(selectedItem, newX, newY);
+          } else if (selectedAnnotation) {
+            const canvasHeight = canvas ? canvas.height : 1000;
+            const pdfX = Math.max(0, Math.round(newX / scale));
+            const pdfY = Math.max(0, Math.round((canvasHeight - newY) / scale));
+            const updated = annotations.map((a) =>
+              a.id === selectedAnnotation.id && a.type === "text"
+                ? { ...a, x: newX, y: newY, pdfX, pdfY }
+                : a
+            );
+            setAnnotations(updated);
+            pushHistory(updated, [...pendingReplacements]);
+          }
         }
       }
     };
@@ -747,43 +959,82 @@ export function EditPdfTool() {
     isUnderline?: boolean;
     color?: string;
   }) => {
-    if (!selectedItem) return;
+    if (selectedItem) {
+      setDetectedItems((prev) =>
+        prev.map((item) => {
+          if (item.id === selectedItem.id) {
+            return {
+              ...item,
+              ...updates,
+            };
+          }
+          return item;
+        })
+      );
+      return;
+    }
 
-    setDetectedItems((prev) =>
-      prev.map((item) => {
-        if (item.id === selectedItem.id) {
-          return {
-            ...item,
-            ...updates,
-          };
-        }
-        return item;
-      })
-    );
+    if (selectedAnnotation) {
+      const updated = annotations.map((a) =>
+        a.id === selectedAnnotation.id ? { ...a, ...updates } : a
+      );
+      setAnnotations(updated);
+      pushHistory(updated, [...pendingReplacements]);
+      return;
+    }
   };
 
   // Duplicate selected text item as a new movable layer
   const handleDuplicateSelectedItem = () => {
-    if (!selectedItem) return;
-    const newAnno: TextAnnotation = {
-      id: `txt_anno_${Date.now()}`,
-      type: "text",
-      page: currentPage,
-      text: inlineDraftText || selectedItem.text,
-      x: selectedItem.x + 20,
-      y: selectedItem.y + 20,
-      fontSize: selectedItem.fontSize,
-      fontFamily: selectedItem.fontFamily,
-      color: selectedItem.color,
-      isBold: selectedItem.isBold,
-      isItalic: selectedItem.isItalic,
-    };
-    pushHistory([...annotations, newAnno], [...pendingReplacements]);
+    if (selectedItem) {
+      const newAnno: TextAnnotation = {
+        id: `txt_anno_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        type: "text",
+        page: currentPage,
+        text: inlineDraftText || selectedItem.text,
+        x: selectedItem.x + 20,
+        y: selectedItem.y + 20,
+        pdfX: Math.round((selectedItem.x + 20) / scale),
+        pdfY: Math.round((selectedItem.y + 20) / scale),
+        fontSize: selectedItem.fontSize,
+        fontFamily: selectedItem.fontFamily,
+        color: selectedItem.color,
+        isBold: selectedItem.isBold,
+        isItalic: selectedItem.isItalic,
+      };
+      pushHistory([...annotations, newAnno], [...pendingReplacements]);
+      setSelectedItemId(newAnno.id);
+      return;
+    }
+    if (selectedAnnotation) {
+      const newAnno: TextAnnotation = {
+        id: `txt_anno_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        type: "text",
+        page: currentPage,
+        text: selectedAnnotation.text,
+        x: selectedAnnotation.x + 20,
+        y: selectedAnnotation.y + 20,
+        pdfX: Math.round((selectedAnnotation.x + 20) / scale),
+        pdfY: Math.round((selectedAnnotation.y + 20) / scale),
+        fontSize: selectedAnnotation.fontSize,
+        fontFamily: selectedAnnotation.fontFamily,
+        color: selectedAnnotation.color,
+        isBold: selectedAnnotation.isBold,
+        isItalic: selectedAnnotation.isItalic,
+        isUnderline: selectedAnnotation.isUnderline,
+      };
+      pushHistory([...annotations, newAnno], [...pendingReplacements]);
+      setSelectedItemId(newAnno.id);
+      return;
+    }
   };
 
   // Canvas Click (Add Text, Shapes, Links, Whiteout, Form Fields)
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (activeTool === "select") {
+      if (inlineEditingId && inlineEditingId.startsWith("txt_anno_")) {
+        commitAnnotationEdit(inlineEditingId);
+      }
       // Clicked on blank space -> deselect
       setSelectedItemId(null);
       setInlineEditingId(null);
@@ -795,21 +1046,41 @@ export function EditPdfTool() {
     const y = Math.round(e.clientY - rect.top);
 
     if (activeTool === "text") {
+      const canvas = pdfCanvasRef.current;
+      const canvasHeight = canvas ? canvas.height : 1000;
+      const pdfX = Math.max(0, Math.round(x / scale));
+      const pdfY = Math.max(0, Math.round((canvasHeight - y) / scale));
+      const newId = `txt_anno_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
       const newAnno: TextAnnotation = {
-        id: `txt_anno_${Date.now()}`,
+        id: newId,
         type: "text",
         page: currentPage,
-        text: "Click to edit text",
+        text: "",
         x,
         y,
+        pdfX,
+        pdfY,
         fontSize: 16,
         fontFamily: "Helvetica, Arial, sans-serif",
         color: "#000000",
         isBold: false,
         isItalic: false,
       };
-      pushHistory([...annotations, newAnno], [...pendingReplacements]);
+
+      setAnnotations((prev) => [...prev, newAnno]);
       setActiveTool("select");
+      setSelectedItemId(newId);
+      setInlineEditingId(newId);
+      setInlineDraftText("");
+
+      // Automatically focus the input once mounted
+      setTimeout(() => {
+        if (newTextInputRef.current) {
+          newTextInputRef.current.focus();
+        }
+      }, 50);
+      return;
     } else if (activeTool === "link") {
       const url = prompt("Enter Link URL (e.g., https://example.com):", "https://");
       if (url) {
@@ -1022,6 +1293,10 @@ export function EditPdfTool() {
         const pdfDoc = await PDFDocument.load(activeBuffer);
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+        const fontTimes = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+        const fontTimesBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+        const fontCourier = await pdfDoc.embedFont(StandardFonts.Courier);
+        const fontCourierBold = await pdfDoc.embedFont(StandardFonts.CourierBold);
         const pages = pdfDoc.getPages();
 
         for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
@@ -1033,19 +1308,40 @@ export function EditPdfTool() {
           const scaleX = width / pageCanvasWidth;
           const scaleY = height / pageCanvasHeight;
 
-          // 1. Text Annotations
+          // 1. Text Annotations (Newly added text objects)
           const pageTexts = annotations.filter(
             (a) => a.page === pageNum && a.type === "text"
           ) as TextAnnotation[];
           for (const t of pageTexts) {
-            const pdfX = t.x * scaleX;
-            const pdfY = height - t.y * scaleY - t.fontSize;
+            // Ignore empty strings or initial placeholder per Phase 2 Step 4
+            if (!t.text || !t.text.trim() || t.text === "Click to edit text") continue;
+
+            const fontLower = (t.fontFamily || "").toLowerCase();
+            let selectedFont = font;
+            if (fontLower.includes("times") || fontLower.includes("serif") || fontLower.includes("roman")) {
+              selectedFont = t.isBold ? fontTimesBold : fontTimes;
+            } else if (fontLower.includes("courier") || fontLower.includes("mono")) {
+              selectedFont = t.isBold ? fontCourierBold : fontCourier;
+            } else {
+              selectedFont = t.isBold ? fontBold : font;
+            }
+
+            let tr = 0, tg = 0, tb = 0;
+            if (t.color && t.color.startsWith("#") && t.color.length === 7) {
+              tr = parseInt(t.color.substring(1, 3), 16) / 255;
+              tg = parseInt(t.color.substring(3, 5), 16) / 255;
+              tb = parseInt(t.color.substring(5, 7), 16) / 255;
+            }
+
+            const pdfX = t.pdfX !== undefined ? t.pdfX : t.x * scaleX;
+            const pdfY = t.pdfY !== undefined ? t.pdfY : height - t.y * scaleY - t.fontSize;
+
             page.drawText(t.text, {
               x: Math.max(0, pdfX),
               y: Math.max(0, pdfY),
-              size: t.fontSize * (scaleX || 1),
-              font: t.isBold ? fontBold : font,
-              color: rgb(0, 0, 0),
+              size: t.fontSize,
+              font: selectedFont,
+              color: rgb(tr, tg, tb),
             });
           }
 
@@ -1242,7 +1538,6 @@ export function EditPdfTool() {
     pageDrawings.current.clear();
   };
 
-  const currentPageAnnotations = annotations.filter((a) => a.page === currentPage);
   const currentPageReplacements = pendingReplacements.filter((r) => r.page === currentPage);
 
   return (
@@ -1366,33 +1661,55 @@ export function EditPdfTool() {
                 />
               )}
 
-              {/* Contextual Floating Text Toolbar (When Existing Text is Selected) */}
-              {selectedItem && (
+              {/* Contextual Floating Text Toolbar (When Any Text is Selected — Existing or New) */}
+              {activeTextItem && (
                 <ContextualTextToolbar
-                  x={selectedItem.x}
-                  y={selectedItem.y}
-                  itemHeight={selectedItem.height}
-                  fontName={selectedItem.fontName}
-                  fontDisplayName={selectedItem.fontDisplayName}
-                  fontSize={selectedItem.fontSize}
-                  isBold={selectedItem.isBold}
-                  isItalic={selectedItem.isItalic}
-                  isUnderline={selectedItem.isUnderline}
-                  color={selectedItem.color}
+                  x={activeTextItem.x}
+                  y={activeTextItem.y}
+                  itemHeight={activeTextItem.height}
+                  fontName={activeTextItem.fontName}
+                  fontDisplayName={activeTextItem.fontDisplayName}
+                  fontSize={activeTextItem.fontSize}
+                  isBold={activeTextItem.isBold}
+                  isItalic={activeTextItem.isItalic}
+                  isUnderline={activeTextItem.isUnderline}
+                  color={activeTextItem.color}
                   onUpdateStyle={handleUpdateSelectedStyle}
                   onStartInlineEdit={() => {
-                    setInlineEditingId(selectedItem.id);
-                    setTimeout(() => {
-                      inlineInputRef.current?.focus();
-                      inlineInputRef.current?.select();
-                    }, 50);
+                    setInlineEditingId(activeTextItem.id);
+                    if (selectedItem) {
+                      const existing = pendingReplacements.find(
+                        (r) => r.page === selectedItem.page && r.targetText === selectedItem.text
+                      );
+                      setInlineDraftText(existing ? existing.replacementText : selectedItem.text);
+                      setTimeout(() => {
+                        inlineInputRef.current?.focus();
+                        inlineInputRef.current?.select();
+                      }, 50);
+                    } else if (selectedAnnotation) {
+                      setInlineDraftText(selectedAnnotation.text);
+                      setTimeout(() => {
+                        newTextInputRef.current?.focus();
+                        newTextInputRef.current?.select();
+                      }, 50);
+                    }
                   }}
-                  onRedact={handleRedactSelectedItem}
+                  onRedact={() => {
+                    if (activeTextItem.isExisting) {
+                      handleRedactSelectedItem();
+                    } else {
+                      handleDeleteAnnotation(activeTextItem.id);
+                    }
+                  }}
                   onDuplicate={handleDuplicateSelectedItem}
                   isMoveMode={isMoveMode}
                   onToggleMoveMode={() => setIsMoveMode(!isMoveMode)}
                   onDelete={() => {
-                    handleRedactSelectedItem();
+                    if (activeTextItem.isExisting) {
+                      handleRedactSelectedItem();
+                    } else {
+                      handleDeleteAnnotation(activeTextItem.id);
+                    }
                   }}
                   onClose={() => {
                     setSelectedItemId(null);
@@ -1548,35 +1865,100 @@ export function EditPdfTool() {
                 );
               })}
 
-              {/* User Annotations: Text Boxes */}
+              {/* User Annotations: Text Boxes (Sejda-Style Interactive New Text) */}
               {currentPageAnnotations
                 .filter((a) => a.type === "text")
                 .map((anno) => {
                   const t = anno as TextAnnotation;
+                  const isSelected = selectedItemId === t.id;
+                  const isEditing = inlineEditingId === t.id;
+                  const renderX = activeDragId === t.id ? t.x + dragDelta.dx : t.x;
+                  const renderY = activeDragId === t.id ? t.y + dragDelta.dy : t.y;
+
                   return (
                     <div
                       key={t.id}
-                      className="absolute z-25 group border border-transparent hover:border-primary/50 p-0.5 rounded"
+                      onClick={(e) => handleSelectAnnotation(t, e)}
+                      onDoubleClick={(e) => handleDoubleClickAnnotation(t, e)}
+                      onPointerDown={(e) => handleAnnotationPointerDown(t, e)}
+                      onPointerMove={(e) => handleAnnotationPointerMove(t, e)}
+                      onPointerUp={(e) => handleAnnotationPointerUp(t, e)}
+                      className={`absolute z-30 transition-colors group select-none pointer-events-auto ${
+                        isEditing
+                          ? "ring-2 ring-blue-500 bg-white shadow-lg p-0 rounded-sm"
+                          : isSelected
+                          ? "ring-2 ring-blue-500 bg-blue-500/10 border border-blue-500 p-0.5 rounded-sm"
+                          : "hover:border-dashed hover:border-blue-500 hover:bg-blue-500/15 border border-transparent p-0.5 rounded-sm"
+                      }`}
                       style={{
-                        left: `${t.x}px`,
-                        top: `${t.y}px`,
-                        color: t.color,
-                        fontFamily: t.fontFamily,
-                        fontSize: `${t.fontSize}px`,
-                        fontWeight: t.isBold ? "bold" : "normal",
-                        fontStyle: t.isItalic ? "italic" : "normal",
+                        left: `${renderX}px`,
+                        top: `${renderY}px`,
+                        cursor: isEditing
+                          ? "text"
+                          : isSelected || isMoveMode
+                          ? isDragging
+                            ? "grabbing"
+                            : "move"
+                          : "pointer",
                       }}
                     >
-                      <span>{t.text}</span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteAnnotation(t.id);
-                        }}
-                        className="ml-1 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive"
-                      >
-                        ✕
-                      </button>
+                      {isEditing ? (
+                        <input
+                          ref={newTextInputRef}
+                          type="text"
+                          value={inlineDraftText}
+                          placeholder="Type text here..."
+                          autoFocus
+                          onChange={(e) => setInlineDraftText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              commitAnnotationEdit(t.id);
+                            } else if (e.key === "Escape") {
+                              cancelAnnotationEdit(t.id);
+                            }
+                          }}
+                          onBlur={() => commitAnnotationEdit(t.id)}
+                          className="px-1.5 py-0.5 border border-blue-500 rounded-sm outline-none bg-white text-zinc-900 shadow-sm"
+                          style={{
+                            fontFamily: t.fontFamily,
+                            fontSize: `${t.fontSize * scale}px`,
+                            fontWeight: t.isBold ? "bold" : "normal",
+                            fontStyle: t.isItalic ? "italic" : "normal",
+                            color: t.color || "#000000",
+                            minWidth: "140px",
+                            width: `${Math.max(140, (inlineDraftText.length + 3) * (t.fontSize * scale * 0.58))}px`,
+                            height: `${Math.round(t.fontSize * scale * 1.35)}px`,
+                            lineHeight: `${Math.round(t.fontSize * scale * 1.35)}px`,
+                          }}
+                        />
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <span
+                            style={{
+                              color: t.color,
+                              fontFamily: t.fontFamily,
+                              fontSize: `${t.fontSize * scale}px`,
+                              fontWeight: t.isBold ? "bold" : "normal",
+                              fontStyle: t.isItalic ? "italic" : "normal",
+                              textDecoration: t.isUnderline ? "underline" : "none",
+                              lineHeight: `${Math.round(t.fontSize * scale * 1.35)}px`,
+                            }}
+                          >
+                            {t.text || "Click to edit text"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteAnnotation(t.id);
+                            }}
+                            className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive text-xs ml-1"
+                            title="Delete text"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
