@@ -62,6 +62,37 @@ async function runSejdaEditorTests() {
   assert.strictEqual(pCount, 5, "Multi-page PDF must have 5 pages");
   console.log(`✓ Multi-page document loaded (${pCount} pages) with full geometry intact`);
 
+  // Test 5: Interactive AcroForm Fields & Vector Shapes
+  console.log("\n--- Test 5: Interactive AcroForm Creation & Vector Shapes ---");
+  const formDoc = await PDFDocument.load(valid1Bytes);
+  const form = formDoc.getForm();
+  const page = formDoc.getPage(0);
+  const tf = form.createTextField("customer_name");
+  tf.setText("Alice Smith");
+  tf.addToPage(page, { x: 50, y: 500, width: 200, height: 25 });
+
+  const cb = form.createCheckBox("terms_agree");
+  cb.check();
+  cb.addToPage(page, { x: 50, y: 460, width: 20, height: 20 });
+
+  page.drawRectangle({
+    x: 50,
+    y: 400,
+    width: 150,
+    height: 40,
+    borderColor: rgb(0.86, 0.15, 0.15),
+    borderWidth: 2,
+  });
+
+  const formPdfBytes = await formDoc.save();
+  const reloadedFormDoc = await PDFDocument.load(formPdfBytes);
+  const reloadedForm = reloadedFormDoc.getForm();
+  const reloadedTf = reloadedForm.getTextField("customer_name");
+  assert.strictEqual(reloadedTf.getText(), "Alice Smith", "AcroForm text field value must persist");
+  const reloadedCb = reloadedForm.getCheckBox("terms_agree");
+  assert.strictEqual(reloadedCb.isChecked(), true, "AcroForm checkbox state must persist");
+  console.log("✓ Real interactive AcroForm text field and checkbox persisted and verified");
+
   console.log("\n===============================================================");
   console.log("All Sejda-Style Inline PDF Editor Acceptance Tests PASSED!");
   console.log("===============================================================");

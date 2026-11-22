@@ -26,6 +26,7 @@ import { ContextualTextToolbar } from "../editor/ContextualTextToolbar";
 import { SignatureModal } from "../editor/SignatureModal";
 import { WorkspaceControls } from "../editor/WorkspaceControls";
 import { ScannedDocumentBanner } from "../editor/ScannedDocumentBanner";
+import { DocumentReadyScreen } from "../editor/DocumentReadyScreen";
 
 // Core editing engines
 import { extractTextFromPage } from "@/lib/pdf-text-editor/text-extractor";
@@ -96,6 +97,7 @@ export function EditPdfTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [latestModifiedBuffer, setLatestModifiedBuffer] = useState<ArrayBuffer | null>(null);
 
   // DOM Refs
   const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -825,6 +827,86 @@ export function EditPdfTool() {
               height: img.height * scaleY,
             });
           }
+
+          // 5. Interactive AcroForm Fields
+          const form = pdfDoc.getForm();
+          const pageForms = annotations.filter(
+            (a) => a.page === pageNum && a.type === "form_field"
+          ) as FormAnnotation[];
+          for (const f of pageForms) {
+            const pdfX = f.x * scaleX;
+            const pdfY = height - (f.y + f.height) * scaleY;
+            try {
+              if (f.fieldType === "text") {
+                const tf = form.createTextField(`tf_${pageNum}_${f.id}`);
+                if (typeof f.value === "string" && f.value) {
+                  tf.setText(f.value);
+                }
+                tf.addToPage(page, {
+                  x: Math.max(0, pdfX),
+                  y: Math.max(0, pdfY),
+                  width: f.width * scaleX,
+                  height: f.height * scaleY,
+                });
+              } else if (f.fieldType === "checkbox") {
+                const cb = form.createCheckBox(`cb_${pageNum}_${f.id}`);
+                if (f.value === true) {
+                  cb.check();
+                }
+                cb.addToPage(page, {
+                  x: Math.max(0, pdfX),
+                  y: Math.max(0, pdfY),
+                  width: f.width * scaleX,
+                  height: f.height * scaleY,
+                });
+              }
+            } catch {
+              // Ignore duplicate field names
+            }
+          }
+
+          // 6. Vector Shapes
+          const pageShapes = annotations.filter(
+            (a) => a.page === pageNum && a.type === "shape"
+          ) as ShapeAnnotation[];
+          for (const s of pageShapes) {
+            const pdfX = s.x * scaleX;
+            const pdfY = height - (s.y + s.height) * scaleY;
+            let sr = 0.86, sg = 0.15, sb = 0.15;
+            if (s.strokeColor && s.strokeColor.startsWith("#") && s.strokeColor.length === 7) {
+              sr = parseInt(s.strokeColor.substring(1, 3), 16) / 255;
+              sg = parseInt(s.strokeColor.substring(3, 5), 16) / 255;
+              sb = parseInt(s.strokeColor.substring(5, 7), 16) / 255;
+            }
+            if (s.shapeType === "rectangle") {
+              page.drawRectangle({
+                x: Math.max(0, pdfX),
+                y: Math.max(0, pdfY),
+                width: s.width * scaleX,
+                height: s.height * scaleY,
+                borderColor: rgb(sr, sg, sb),
+                borderWidth: s.strokeWidth || 2,
+              });
+            } else if (s.shapeType === "circle") {
+              const radiusX = (s.width * scaleX) / 2;
+              const radiusY = (s.height * scaleY) / 2;
+              page.drawEllipse({
+                x: Math.max(0, pdfX + radiusX),
+                y: Math.max(0, pdfY + radiusY),
+                xScale: radiusX,
+                yScale: radiusY,
+                borderColor: rgb(sr, sg, sb),
+                borderWidth: s.strokeWidth || 2,
+              });
+            } else if (s.shapeType === "line" || s.shapeType === "arrow") {
+              page.drawLine({
+                start: { x: Math.max(0, pdfX), y: Math.max(0, pdfY + (s.height * scaleY) / 2) },
+                end: { x: Math.max(0, pdfX + s.width * scaleX), y: Math.max(0, pdfY + (s.height * scaleY) / 2) },
+                thickness: s.strokeWidth || 2,
+                color: rgb(sr, sg, sb),
+              });
+            }
+          }
         }
 
         finalPdfBytes = await pdfDoc.save();
@@ -832,6 +914,7 @@ export function EditPdfTool() {
         finalPdfBytes = new Uint8Array(activeBuffer);
       }
 
+      setLatestModifiedBuffer(finalPdfBytes.buffer as ArrayBuffer);
       const blob = new Blob([finalPdfBytes.buffer as ArrayBuffer], {
         type: "application/pdf",
       });
@@ -845,6 +928,37 @@ export function EditPdfTool() {
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  // Continue editing modified document without re-uploading
+  const handleContinueEditing = async () => {
+    if (!latestModifiedBuffer) return;
+    setFileBuffer(latestModifiedBuffer);
+    setPendingReplacements([]);
+    setAnnotations([]);
+    setSelectedItemId(null);
+    setInlineEditingId(null);
+    setDownloadUrl(null);
+    pageDrawings.current.clear();
+
+    const pdfjsLib = await import("pdfjs-dist");
+    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(latestModifiedBuffer) });
+    const loadedPdf = await loadingTask.promise;
+    setPdfJsDoc(loadedPdf);
+  };
+
+  // Reset workspace
+  const handleStartOver = () => {
+    setFile(null);
+    setFileBuffer(null);
+    setLatestModifiedBuffer(null);
+    setPdfJsDoc(null);
+    setDownloadUrl(null);
+    setPendingReplacements([]);
+    setAnnotations([]);
+    setSelectedItemId(null);
+    setInlineEditingId(null);
+    pageDrawings.current.clear();
   };
 
   const currentPageAnnotations = annotations.filter((a) => a.page === currentPage);
@@ -1331,26 +1445,17 @@ export function EditPdfTool() {
             </div>
           )}
 
-          {/* Download Dialog upon completion */}
+          {/* Document Ready Screen (Section 10 Completion Pipeline) */}
           {downloadUrl && (
-            <Card className="border-emerald-500/30 bg-emerald-500/10 shadow-sm animate-in fade-in duration-200">
-              <CardContent className="py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="size-6 text-emerald-600 dark:text-emerald-400" />
-                  <div>
-                    <h4 className="font-semibold text-foreground text-sm">
-                      PDF Successfully Edited and Reconstructed!
-                    </h4>
-                    <p className="text-xs text-muted-foreground">{statusMessage}</p>
-                  </div>
-                </div>
-                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" asChild>
-                  <a href={downloadUrl} download={downloadFileName}>
-                    <Download className="mr-1.5 size-4" /> Download Edited PDF
-                  </a>
-                </Button>
-              </CardContent>
-            </Card>
+            <DocumentReadyScreen
+              fileName={file.name}
+              downloadUrl={downloadUrl}
+              downloadFileName={downloadFileName}
+              onContinueEditing={handleContinueEditing}
+              onStartOver={handleStartOver}
+              replacementCount={pendingReplacements.length}
+              annotationCount={annotations.length}
+            />
           )}
         </div>
       )}
