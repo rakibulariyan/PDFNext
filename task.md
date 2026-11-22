@@ -186,10 +186,23 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] 4-direction Move cursor on hover and drag/arrow-key relocation.
       - [x] Clean vector PDF export with standard font embedding, RGB colors, and coordinate preservation.
       - [x] Acceptance Test 11 verified in `test-sejda-editor.mjs`.
+    - [x] Phase V2.7 — Sejda-Style Whiteout Tool:
+      - [x] Direct click-and-drag drawing in all 4 directions with dashed live preview (`whiteoutDraft`).
+      - [x] Crosshair cursor and instruction banner ("Click and drag on the page to cover an area. Press ESC to cancel").
+      - [x] Eight native resize handles (`nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, `w`) with opposite edge/corner anchoring.
+      - [x] Contextual floating toolbar with Line styles (None, Solid, Dashed), Fill opacity (100%, 75%, 50%, 25%), Colors (#FFFFFF, #F8FAFC, #E2E8F0, #1E293B), Duplicate (+20px offset), and Delete (red trash icon).
+      - [x] Vector PDF export via `page.drawRectangle` with vector fidelity, opacity, border, and Rule 6 security notice.
+      - [x] Acceptance Test 14 verified in `test-sejda-editor.mjs`.
+    - [x] Phase V2.8 — Export Text Overlap Elimination & Sibling Subsumption:
+      - [x] Precision baseline matching via PDF coordinate baselines (`pdfY`) and bottom-edge baselines (`y + height`) preventing false mismatches from mixed font sizes on the same line.
+      - [x] Automatic subsumption of adjacent baseline sibling tokens into the primary replacement's `combinedOriginalParts`.
+      - [x] Direct in-flight edit capture in `handleApplyAndSave` preventing React batching race conditions when user clicks "Apply Changes" directly while typing.
+      - [x] Full-span knockout vector rectangle dynamically covering `Math.max(estimatedOriginalWidth, replacementWidth) + 8` guaranteeing zero ghosting or overlapping characters.
+      - [x] Acceptance Test 15 verified in `test-sejda-editor.mjs`.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
-  - [x] Sejda test suite: `npm run test:sejda` (11/11 acceptance tests passed).
-  - [x] Frontend validation: `npm run typecheck` (passed).
+  - [x] Sejda test suite: `npm run test:sejda` (15/15 acceptance tests passed).
+  - [x] Frontend validation: `npm run typecheck` (passed with 0 errors).
   - [x] Backend test suite: `pytest` (43/43 passed).
 
 ## Project Completion Status

@@ -186,6 +186,15 @@ export interface WhiteoutAnnotation {
   width: number;
   height: number;
   isVisualOnly: true;
+  color?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  borderStyle?: "none" | "solid" | "dashed";
+  opacity?: number;
+  pdfX?: number;
+  pdfY?: number;
+  pdfWidth?: number;
+  pdfHeight?: number;
 }
 
 export interface ShapeAnnotation {

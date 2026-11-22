@@ -120,6 +120,12 @@ export function EditPdfTool() {
     x: null,
     y: null,
   });
+  const [whiteoutDraft, setWhiteoutDraft] = useState<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+  } | null>(null);
   const dragStartRef = useRef<{
     pointerId: number;
     targetEl?: HTMLElement;
@@ -339,6 +345,16 @@ export function EditPdfTool() {
     );
   }, [selectedItemId, currentPageAnnotations]);
 
+  // Selected whiteout annotation lookup
+  const selectedWhiteout = useMemo(() => {
+    if (!selectedItemId) return null;
+    return (
+      (currentPageAnnotations.find(
+        (a) => a.id === selectedItemId && a.type === "whiteout"
+      ) as WhiteoutAnnotation) || null
+    );
+  }, [selectedItemId, currentPageAnnotations]);
+
   // Unified active text item (Existing or New text for toolbar & interaction)
   const activeTextItem = useMemo(() => {
     if (selectedItem) {
@@ -525,11 +541,37 @@ export function EditPdfTool() {
     const pdfX = item.x / scale;
     const pdfY = (canvas.height - (item.y + item.height)) / scale;
 
+    const newWidth = Math.max(
+      item.width,
+      Math.round(item.width * (inlineDraftText.length / Math.max(item.text.length, 1)))
+    );
+
+    // Collision resolution: if expanded text overlaps adjacent unedited items on the same baseline,
+    // automatically subsume their original content into excision to avoid character collision.
+    const sameBaseline = (it: DetectedTextItem) =>
+      (it.pdfY !== undefined && item.pdfY !== undefined && Math.abs(it.pdfY - item.pdfY) <= 4) ||
+      Math.abs(it.y + it.height - (item.y + item.height)) <= Math.max(6, item.height * 0.5) ||
+      Math.abs(it.y - item.y) <= Math.max(6, item.height * 0.5);
+
+    const overlappedSiblings = detectedItems.filter(
+      (it) =>
+        it.page === currentPage &&
+        it.id !== item.id &&
+        sameBaseline(it) &&
+        it.x >= item.x - 4 &&
+        it.x <= item.x + newWidth + 8
+    );
+
+    const combinedOriginalParts = [
+      ...(item.originalParts || [item.text]),
+      ...overlappedSiblings.flatMap((sib) => sib.originalParts || [sib.text]),
+    ];
+
     const newReq: TextReplacementRequest = {
       id: item.id,
       page: currentPage,
       targetText: item.text,
-      originalParts: item.originalParts,
+      originalParts: combinedOriginalParts,
       replacementText: inlineDraftText,
       textColor: item.color || "#000000",
       x: Math.max(0, Math.round(pdfX)),
@@ -539,22 +581,6 @@ export function EditPdfTool() {
       isBold: item.isBold,
       isItalic: item.isItalic,
     };
-
-    const newWidth = Math.max(
-      item.width,
-      Math.round(item.width * (inlineDraftText.length / Math.max(item.text.length, 1)))
-    );
-
-    // Collision resolution: if expanded text overlaps adjacent unedited items on the same baseline,
-    // automatically subsume their original content into excision to avoid character collision.
-    const overlappedSiblings = detectedItems.filter(
-      (it) =>
-        it.page === currentPage &&
-        it.id !== item.id &&
-        Math.abs(it.y - item.y) <= Math.max(4, item.height * 0.45) &&
-        it.x >= item.x &&
-        it.x <= item.x + newWidth
-    );
 
     const siblingExcisionReqs: TextReplacementRequest[] = overlappedSiblings.map((sib) => ({
       id: sib.id,
@@ -915,7 +941,10 @@ export function EditPdfTool() {
           handleRedo();
         }
       } else if (e.key === "Escape") {
-        if (inlineEditingId) {
+        if (activeTool === "whiteout") {
+          setActiveTool("select");
+          setWhiteoutDraft(null);
+        } else if (inlineEditingId) {
           if (inlineEditingId.startsWith("txt_anno_")) {
             cancelAnnotationEdit(inlineEditingId);
           } else {
@@ -924,6 +953,45 @@ export function EditPdfTool() {
         } else {
           setSelectedItemId(null);
         }
+      } else if (
+        selectedWhiteout &&
+        !inlineEditingId &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
+      ) {
+        if (!isInput) {
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 1;
+          const canvas = pdfCanvasRef.current;
+          const maxX = canvas ? canvas.width - selectedWhiteout.width : 2000;
+          const maxY = canvas ? canvas.height - selectedWhiteout.height : 2000;
+
+          let newX = selectedWhiteout.x;
+          let newY = selectedWhiteout.y;
+          if (e.key === "ArrowLeft") newX = Math.max(0, selectedWhiteout.x - step);
+          if (e.key === "ArrowRight") newX = Math.min(maxX, selectedWhiteout.x + step);
+          if (e.key === "ArrowUp") newY = Math.max(0, selectedWhiteout.y - step);
+          if (e.key === "ArrowDown") newY = Math.min(maxY, selectedWhiteout.y + step);
+
+          const canvasHeight = canvas ? canvas.height : 1000;
+          const pdfX = Math.max(0, Math.round(newX / scale));
+          const pdfY = Math.max(0, Math.round((canvasHeight - (newY + selectedWhiteout.height)) / scale));
+
+          const updated = annotations.map((a) =>
+            a.id === selectedWhiteout.id
+              ? { ...a, x: newX, y: newY, pdfX, pdfY }
+              : a
+          );
+          setAnnotations(updated);
+          pushHistory(updated, [...pendingReplacements]);
+        }
+      } else if (
+        selectedWhiteout &&
+        !inlineEditingId &&
+        (e.key === "Delete" || e.key === "Backspace") &&
+        !isInput
+      ) {
+        e.preventDefault();
+        handleDeleteAnnotation(selectedWhiteout.id);
       } else if (
         activeTextItem &&
         !inlineEditingId &&
@@ -1006,12 +1074,14 @@ export function EditPdfTool() {
   }, [
     handleUndo,
     handleRedo,
+    activeTool,
     inlineEditingId,
     selectedItem,
     commitItemMovement,
     activeTextItem,
     selectedAnnotation,
     selectedImage,
+    selectedWhiteout,
     scale,
     annotations,
     pendingReplacements,
@@ -1214,18 +1284,8 @@ export function EditPdfTool() {
       pushHistory([...annotations, newForm], [...pendingReplacements]);
       setActiveTool("select");
     } else if (activeTool === "whiteout") {
-      const newWhiteout: WhiteoutAnnotation = {
-        id: `whiteout_${Date.now()}`,
-        type: "whiteout",
-        page: currentPage,
-        x,
-        y,
-        width: 120,
-        height: 24,
-        isVisualOnly: true,
-      };
-      pushHistory([...annotations, newWhiteout], [...pendingReplacements]);
-      setActiveTool("select");
+      // Handled via click-and-drag in handleCanvasPointerDown
+      return;
     } else if (activeTool.startsWith("shape_")) {
       const shapeType = activeTool.replace("shape_", "") as
         | "rectangle"
@@ -1298,6 +1358,264 @@ export function EditPdfTool() {
       setIsDrawing(false);
       saveCurrentDrawing();
     }
+  };
+
+  // Direct Whiteout Drawing Handler (Sejda-Style Click-and-Drag)
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activeTool !== "whiteout" || e.button !== 0) return;
+    const canvas = pdfCanvasRef.current;
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const startX = Math.max(0, Math.min(canvas.width, Math.round(e.clientX - rect.left)));
+    const startY = Math.max(0, Math.min(canvas.height, Math.round(e.clientY - rect.top)));
+
+    setWhiteoutDraft({ startX, startY, currentX: startX, currentY: startY });
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      const currentX = Math.max(0, Math.min(canvas.width, Math.round(moveEvt.clientX - rect.left)));
+      const currentY = Math.max(0, Math.min(canvas.height, Math.round(moveEvt.clientY - rect.top)));
+      setWhiteoutDraft((prev) => (prev ? { ...prev, currentX, currentY } : null));
+    };
+
+    const onPointerUp = (upEvt: PointerEvent) => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      const endX = Math.max(0, Math.min(canvas.width, Math.round(upEvt.clientX - rect.left)));
+      const endY = Math.max(0, Math.min(canvas.height, Math.round(upEvt.clientY - rect.top)));
+
+      const left = Math.min(startX, endX);
+      const top = Math.min(startY, endY);
+      let w = Math.abs(endX - startX);
+      let h = Math.abs(endY - startY);
+
+      if (w < 8 && h < 8) {
+        w = 120;
+        h = 24;
+      }
+
+      const canvasHeight = canvas.height;
+      const pdfX = Math.max(0, Math.round(left / scale));
+      const pdfY = Math.max(0, Math.round((canvasHeight - (top + h)) / scale));
+      const pdfWidth = Math.round(w / scale);
+      const pdfHeight = Math.round(h / scale);
+
+      const newId = `whiteout_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const newWhiteout: WhiteoutAnnotation = {
+        id: newId,
+        type: "whiteout",
+        page: currentPage,
+        x: left,
+        y: top,
+        width: w,
+        height: h,
+        color: "#FFFFFF",
+        borderStyle: "none",
+        borderWidth: 0,
+        opacity: 1,
+        isVisualOnly: true,
+        pdfX,
+        pdfY,
+        pdfWidth,
+        pdfHeight,
+      };
+
+      setWhiteoutDraft(null);
+      setSelectedItemId(newId);
+      setActiveTool("select");
+      const updated = [...annotations, newWhiteout];
+      setAnnotations(updated);
+      pushHistory(updated, [...pendingReplacements]);
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
+
+  // Whiteout Transformations: Move, Resize, Duplicate, Style
+  const handleWhiteoutPointerDown = (
+    w: WhiteoutAnnotation,
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    setSelectedItemId(w.id);
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const startX = w.x;
+    const startY = w.y;
+    let hasMoved = false;
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      const dx = (moveEvt.clientX - startClientX) / scale;
+      const dy = (moveEvt.clientY - startClientY) / scale;
+      if (!hasMoved && Math.hypot(dx, dy) > 3) {
+        hasMoved = true;
+      }
+      if (hasMoved) {
+        const canvas = pdfCanvasRef.current;
+        const maxX = canvas ? canvas.width - 10 : 2000;
+        const maxY = canvas ? canvas.height - 10 : 2000;
+        const nextX = Math.max(0, Math.min(maxX, Math.round(startX + dx)));
+        const nextY = Math.max(0, Math.min(maxY, Math.round(startY + dy)));
+
+        setAnnotations((prev) =>
+          prev.map((a) => (a.id === w.id ? { ...a, x: nextX, y: nextY } : a))
+        );
+      }
+    };
+
+    const onPointerUp = (upEvt: PointerEvent) => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      if (hasMoved) {
+        const dx = (upEvt.clientX - startClientX) / scale;
+        const dy = (upEvt.clientY - startClientY) / scale;
+        const canvas = pdfCanvasRef.current;
+        const canvasHeight = canvas ? canvas.height : 1000;
+        const finalX = Math.max(0, Math.round(startX + dx));
+        const finalY = Math.max(0, Math.round(startY + dy));
+        const pdfX = Math.max(0, Math.round(finalX / scale));
+        const pdfY = Math.max(0, Math.round((canvasHeight - (finalY + w.height)) / scale));
+
+        setAnnotations((prev) => {
+          const updated = prev.map((a) =>
+            a.id === w.id ? { ...a, x: finalX, y: finalY, pdfX, pdfY } : a
+          );
+          pushHistory(updated, [...pendingReplacements]);
+          return updated;
+        });
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
+
+  const handleWhiteoutResizePointerDown = (
+    w: WhiteoutAnnotation,
+    handle: "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w",
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const startX = w.x;
+    const startY = w.y;
+    const startW = w.width;
+    const startH = w.height;
+    let hasMoved = false;
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      const dx = (moveEvt.clientX - startClientX) / scale;
+      const dy = (moveEvt.clientY - startClientY) / scale;
+      if (!hasMoved && Math.hypot(dx, dy) > 2) {
+        hasMoved = true;
+      }
+      if (hasMoved) {
+        let newX = startX;
+        let newY = startY;
+        let newW = startW;
+        let newH = startH;
+
+        if (handle === "se") {
+          newW = Math.max(10, startW + dx);
+          newH = Math.max(10, startH + dy);
+        } else if (handle === "e") {
+          newW = Math.max(10, startW + dx);
+        } else if (handle === "s") {
+          newH = Math.max(10, startH + dy);
+        } else if (handle === "sw") {
+          newW = Math.max(10, startW - dx);
+          newH = Math.max(10, startH + dy);
+          newX = startX + (startW - newW);
+        } else if (handle === "w") {
+          newW = Math.max(10, startW - dx);
+          newX = startX + (startW - newW);
+        } else if (handle === "ne") {
+          newW = Math.max(10, startW + dx);
+          newH = Math.max(10, startH - dy);
+          newY = startY + (startH - newH);
+        } else if (handle === "n") {
+          newH = Math.max(10, startH - dy);
+          newY = startY + (startH - newH);
+        } else if (handle === "nw") {
+          newW = Math.max(10, startW - dx);
+          newH = Math.max(10, startH - dy);
+          newX = startX + (startW - newW);
+          newY = startY + (startH - newH);
+        }
+
+        setAnnotations((prev) =>
+          prev.map((a) =>
+            a.id === w.id
+              ? { ...a, x: Math.max(0, newX), y: Math.max(0, newY), width: newW, height: newH }
+              : a
+          )
+        );
+      }
+    };
+
+    const onPointerUp = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      if (hasMoved) {
+        setAnnotations((prev) => {
+          const current = prev.find((a) => a.id === w.id) as WhiteoutAnnotation | undefined;
+          if (current) {
+            const canvas = pdfCanvasRef.current;
+            const canvasHeight = canvas ? canvas.height : 1000;
+            const pdfX = Math.max(0, Math.round(current.x / scale));
+            const pdfY = Math.max(0, Math.round((canvasHeight - (current.y + current.height)) / scale));
+            const pdfWidth = Math.round(current.width / scale);
+            const pdfHeight = Math.round(current.height / scale);
+
+            const updated = prev.map((a) =>
+              a.id === w.id ? { ...a, pdfX, pdfY, pdfWidth, pdfHeight } : a
+            );
+            pushHistory(updated, [...pendingReplacements]);
+            return updated;
+          }
+          return prev;
+        });
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
+
+  const handleDuplicateWhiteout = (id: string) => {
+    const target = annotations.find((a) => a.id === id && a.type === "whiteout") as WhiteoutAnnotation | undefined;
+    if (!target) return;
+    const canvas = pdfCanvasRef.current;
+    const maxX = canvas ? canvas.width - target.width : 2000;
+    const maxY = canvas ? canvas.height - target.height : 2000;
+    const newId = `whiteout_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const newWhiteout: WhiteoutAnnotation = {
+      ...target,
+      id: newId,
+      x: Math.min(maxX, target.x + 20),
+      y: Math.min(maxY, target.y + 20),
+    };
+    const updated = [...annotations, newWhiteout];
+    setAnnotations(updated);
+    setSelectedItemId(newId);
+    pushHistory(updated, [...pendingReplacements]);
+  };
+
+  const handleUpdateWhiteout = (id: string, updates: Partial<WhiteoutAnnotation>) => {
+    const updated = annotations.map((a) =>
+      a.id === id && a.type === "whiteout" ? { ...a, ...updates } : a
+    );
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
   };
 
   // Image Transformations: Move, Resize, Rotate, Duplicate, Opacity
@@ -1635,11 +1953,87 @@ export function EditPdfTool() {
       let activeBuffer = fileBuffer;
 
       // Stage 1: Genuine Content Stream Surgery for queued text replacements
-      if (pendingReplacements.length > 0) {
+      let effectiveReplacements = [...pendingReplacements];
+      if (inlineEditingId && pdfCanvasRef.current) {
+        const activeItem = detectedItems.find((it) => it.id === inlineEditingId);
+        if (activeItem && inlineDraftText !== activeItem.text) {
+          const canvas = pdfCanvasRef.current;
+          const pdfX = activeItem.x / scale;
+          const pdfY = (canvas.height - (activeItem.y + activeItem.height)) / scale;
+          const activeWidth = Math.max(
+            activeItem.width,
+            Math.round(activeItem.width * (inlineDraftText.length / Math.max(activeItem.text.length, 1)))
+          );
+          const sameBaseline = (it: DetectedTextItem) =>
+            (it.pdfY !== undefined && activeItem.pdfY !== undefined && Math.abs(it.pdfY - activeItem.pdfY) <= 4) ||
+            Math.abs(it.y + it.height - (activeItem.y + activeItem.height)) <= Math.max(6, activeItem.height * 0.5) ||
+            Math.abs(it.y - activeItem.y) <= Math.max(6, activeItem.height * 0.5);
+
+          const siblings = detectedItems.filter(
+            (it) =>
+              it.page === currentPage &&
+              it.id !== activeItem.id &&
+              sameBaseline(it) &&
+              it.x >= activeItem.x - 4 &&
+              it.x <= activeItem.x + activeWidth + 8
+          );
+
+          const combinedParts = [
+            ...(activeItem.originalParts || [activeItem.text]),
+            ...siblings.flatMap((sib) => sib.originalParts || [sib.text]),
+          ];
+
+          const inFlightReq: TextReplacementRequest = {
+            id: activeItem.id,
+            page: currentPage,
+            targetText: activeItem.text,
+            originalParts: combinedParts,
+            replacementText: inlineDraftText,
+            textColor: activeItem.color || "#000000",
+            x: Math.max(0, Math.round(pdfX)),
+            y: Math.max(0, Math.round(pdfY)),
+            fontSize: activeItem.fontSize,
+            originalWidth: Math.round(activeItem.width / scale),
+            isBold: activeItem.isBold,
+            isItalic: activeItem.isItalic,
+          };
+
+          const siblingReqs: TextReplacementRequest[] = siblings.map((sib) => ({
+            id: sib.id,
+            page: currentPage,
+            targetText: sib.text,
+            originalParts: sib.originalParts,
+            replacementText: "",
+            textColor: "#000000",
+            x: Math.max(0, Math.round(sib.x / scale)),
+            y: Math.max(0, Math.round((canvas.height - (sib.y + sib.height)) / scale)),
+            fontSize: sib.fontSize,
+            originalWidth: Math.round(sib.width / scale),
+            isBold: sib.isBold,
+            isItalic: sib.isItalic,
+          }));
+
+          effectiveReplacements = [
+            ...effectiveReplacements.filter(
+              (r) =>
+                !(
+                  r.page === currentPage &&
+                  (r.id === activeItem.id ||
+                    r.targetText === activeItem.text ||
+                    siblings.some((sib) => sib.id === r.id || sib.text === r.targetText))
+                )
+            ),
+            inFlightReq,
+            ...siblingReqs,
+          ];
+        }
+      }
+
+      if (effectiveReplacements.length > 0) {
         setStatusMessage("Excising target text operators and injecting replacement glyphs...");
         const surgeryResult = await exciseAndReplaceContentStreamText(
           activeBuffer,
-          pendingReplacements
+          effectiveReplacements
         );
         activeBuffer = surgeryResult.modifiedBytes.buffer.slice(
           surgeryResult.modifiedBytes.byteOffset,
@@ -1717,20 +2111,33 @@ export function EditPdfTool() {
             });
           }
 
-          // 2. Whiteout rectangles
+          // 2. Whiteout rectangles (Visual covering with vector fidelity)
           const pageWhiteouts = annotations.filter(
             (a) => a.page === pageNum && a.type === "whiteout"
           ) as WhiteoutAnnotation[];
           for (const w of pageWhiteouts) {
             const pdfX = w.x * scaleX;
             const pdfY = height - (w.y + w.height) * scaleY;
-            page.drawRectangle({
+            let r = 1, g = 1, b = 1;
+            if (w.color && w.color.startsWith("#") && w.color.length === 7) {
+              r = parseInt(w.color.substring(1, 3), 16) / 255;
+              g = parseInt(w.color.substring(3, 5), 16) / 255;
+              b = parseInt(w.color.substring(5, 7), 16) / 255;
+            }
+            const opacity = typeof w.opacity === "number" ? w.opacity : 1;
+            const rectOpts: any = {
               x: Math.max(0, pdfX),
               y: Math.max(0, pdfY),
               width: w.width * scaleX,
               height: w.height * scaleY,
-              color: rgb(1, 1, 1),
-            });
+              color: rgb(r, g, b),
+              opacity,
+            };
+            if (w.borderStyle && w.borderStyle !== "none" && (w.borderWidth || 0) > 0) {
+              rectOpts.borderWidth = (w.borderWidth || 1) * scaleX;
+              rectOpts.borderColor = rgb(0.8, 0.8, 0.8);
+            }
+            page.drawRectangle(rectOpts);
           }
 
           // 3. Freehand Drawings
@@ -2014,6 +2421,7 @@ export function EditPdfTool() {
             <div
               ref={containerRef}
               onClick={handleCanvasClick}
+              onPointerDown={handleCanvasPointerDown}
               className="relative bg-white shadow-2xl rounded-sm select-none border border-zinc-400/20"
               style={{
                 cursor:
@@ -2021,11 +2429,32 @@ export function EditPdfTool() {
                     ? "default"
                     : activeTool === "text"
                     ? "text"
-                    : activeTool === "pen" || activeTool === "highlight"
+                    : activeTool === "pen" || activeTool === "highlight" || activeTool === "whiteout"
                     ? "crosshair"
                     : "pointer",
               }}
             >
+              {/* Active Whiteout Tool Instruction Pill */}
+              {activeTool === "whiteout" && (
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white text-xs px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
+                  <span className="size-2 bg-blue-400 rounded-full animate-pulse" />
+                  <span>Click and drag on the page to cover an area. Press <strong>ESC</strong> to cancel.</span>
+                </div>
+              )}
+
+              {/* Live Whiteout Drawing Preview */}
+              {whiteoutDraft && (
+                <div
+                  className="absolute z-40 border-2 border-dashed border-blue-500 bg-white/90 shadow-md pointer-events-none"
+                  style={{
+                    left: `${Math.min(whiteoutDraft.startX, whiteoutDraft.currentX)}px`,
+                    top: `${Math.min(whiteoutDraft.startY, whiteoutDraft.currentY)}px`,
+                    width: `${Math.abs(whiteoutDraft.currentX - whiteoutDraft.startX)}px`,
+                    height: `${Math.abs(whiteoutDraft.currentY - whiteoutDraft.startY)}px`,
+                  }}
+                />
+              )}
+
               {/* PDF.js Render Canvas */}
               <canvas ref={pdfCanvasRef} className="block" />
 
@@ -2359,31 +2788,184 @@ export function EditPdfTool() {
                   );
                 })}
 
-              {/* User Annotations: Whiteout */}
+              {/* User Annotations: Whiteout (Sejda-Style Direct Manipulation) */}
               {currentPageAnnotations
                 .filter((a) => a.type === "whiteout")
                 .map((anno) => {
                   const w = anno as WhiteoutAnnotation;
+                  const isSelected = selectedItemId === w.id;
+                  const opacity = typeof w.opacity === "number" ? w.opacity : 1;
+                  const bgColor = w.color || "#FFFFFF";
+                  const borderClass =
+                    w.borderStyle === "dashed"
+                      ? "border border-dashed border-slate-400"
+                      : w.borderStyle === "solid"
+                      ? "border border-solid border-slate-400"
+                      : "border-none";
+
                   return (
                     <div
                       key={w.id}
-                      className="absolute z-25 bg-white border border-dashed border-zinc-300 shadow-sm group"
+                      data-whiteout-id={w.id}
+                      data-selected={isSelected}
+                      className={`absolute z-35 group select-none transition-shadow ${borderClass} ${
+                        isSelected
+                          ? "ring-2 ring-blue-500 ring-offset-1 shadow-md cursor-move"
+                          : "hover:ring-1 hover:ring-blue-400/60 cursor-pointer shadow-sm"
+                      }`}
                       style={{
                         left: `${w.x}px`,
                         top: `${w.y}px`,
                         width: `${w.width}px`,
                         height: `${w.height}px`,
+                        backgroundColor: bgColor,
+                        opacity: opacity,
+                      }}
+                      onPointerDown={(e) => handleWhiteoutPointerDown(w, e)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedItemId(w.id);
                       }}
                     >
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteAnnotation(w.id);
-                        }}
-                        className="absolute -top-3 -right-3 size-4 bg-destructive text-white rounded-full text-[9px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        ✕
-                      </button>
+                      {/* Selected Whiteout Controls & 8 Resize Handles */}
+                      {isSelected && (
+                        <>
+                          {/* Floating Contextual Whiteout Toolbar */}
+                          <div
+                            className="absolute left-1/2 -top-12 -translate-x-1/2 flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl rounded-xl px-2.5 py-1 z-50 pointer-events-auto"
+                            onPointerDown={(e) => e.stopPropagation()}
+                          >
+                            {/* Border Style Toggle */}
+                            <button
+                              type="button"
+                              title={`Border: ${w.borderStyle === "dashed" ? "Dashed" : w.borderStyle === "solid" ? "Solid" : "None"}`}
+                              className="px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const nextStyle = w.borderStyle === "none" || !w.borderStyle ? "solid" : w.borderStyle === "solid" ? "dashed" : "none";
+                                const nextWidth = nextStyle === "none" ? 0 : 1;
+                                handleUpdateWhiteout(w.id, { borderStyle: nextStyle, borderWidth: nextWidth });
+                              }}
+                            >
+                              <span className="text-[10px] text-slate-400">Border:</span>
+                              <span>{w.borderStyle === "dashed" ? "Dashed" : w.borderStyle === "solid" ? "Solid" : "None"}</span>
+                            </button>
+
+                            <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+
+                            {/* Fill Opacity Toggle */}
+                            <button
+                              type="button"
+                              title={`Opacity: ${Math.round(opacity * 100)}% (Click to cycle)`}
+                              className="px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const nextOpacity = opacity <= 0.26 ? 1 : opacity <= 0.51 ? 0.25 : opacity <= 0.76 ? 0.5 : 0.75;
+                                handleUpdateWhiteout(w.id, { opacity: nextOpacity });
+                              }}
+                            >
+                              <span className="text-[10px] text-slate-400">Fill:</span>
+                              <span>{Math.round(opacity * 100)}%</span>
+                            </button>
+
+                            <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+
+                            {/* Color Palette (White, Off-white, Light Gray, Dark) */}
+                            <div className="flex items-center gap-1">
+                              {[
+                                { label: "White", value: "#FFFFFF" },
+                                { label: "Off-White", value: "#F8FAFC" },
+                                { label: "Light Gray", value: "#E2E8F0" },
+                                { label: "Dark", value: "#1E293B" },
+                              ].map((col) => (
+                                <button
+                                  key={col.value}
+                                  type="button"
+                                  title={col.label}
+                                  className={`size-4 rounded-full border border-slate-300 transition-transform ${
+                                    (w.color || "#FFFFFF") === col.value ? "scale-125 ring-2 ring-blue-500" : "hover:scale-110"
+                                  }`}
+                                  style={{ backgroundColor: col.value }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUpdateWhiteout(w.id, { color: col.value });
+                                  }}
+                                />
+                              ))}
+                            </div>
+
+                            <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+
+                            {/* Duplicate */}
+                            <button
+                              type="button"
+                              title="Duplicate Whiteout"
+                              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDuplicateWhiteout(w.id);
+                              }}
+                            >
+                              <Copy className="size-3.5" />
+                            </button>
+
+                            {/* Delete */}
+                            <button
+                              type="button"
+                              title="Delete Whiteout"
+                              className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteAnnotation(w.id);
+                              }}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+
+                          {/* 8 Resize Handles */}
+                          {/* Top-Left */}
+                          <div
+                            className="absolute -top-1.5 -left-1.5 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nwse-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "nw", e)}
+                          />
+                          {/* Top-Center */}
+                          <div
+                            className="absolute -top-1.5 left-1/2 -translate-x-1/2 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ns-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "n", e)}
+                          />
+                          {/* Top-Right */}
+                          <div
+                            className="absolute -top-1.5 -right-1.5 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nesw-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "ne", e)}
+                          />
+                          {/* Middle-Right */}
+                          <div
+                            className="absolute top-1/2 -translate-y-1/2 -right-1.5 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ew-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "e", e)}
+                          />
+                          {/* Bottom-Right */}
+                          <div
+                            className="absolute -bottom-1.5 -right-1.5 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nwse-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "se", e)}
+                          />
+                          {/* Bottom-Center */}
+                          <div
+                            className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ns-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "s", e)}
+                          />
+                          {/* Bottom-Left */}
+                          <div
+                            className="absolute -bottom-1.5 -left-1.5 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nesw-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "sw", e)}
+                          />
+                          {/* Middle-Left */}
+                          <div
+                            className="absolute top-1/2 -translate-y-1/2 -left-1.5 size-2.5 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ew-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleWhiteoutResizePointerDown(w, "w", e)}
+                          />
+                        </>
+                      )}
                     </div>
                   );
                 })}

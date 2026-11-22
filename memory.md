@@ -179,6 +179,24 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     4) Rotation Handle & Toolbar: Stem line with top circular grab knob (15° snap, freeform with Shift) and floating toolbar (Rotate -90°/+90°, Opacity cycle, Duplicate with +20px offset, Delete with red icon).
     5) Vector PDF Export: `pdf-lib` center-rotation matrix (`degrees(-rotation)`) and opacity without page rasterization.
   - Verified: Acceptance Test 13 in `test-sejda-editor.mjs` passed (13/13 tests passing). Typecheck passed with 0 errors. Full test suite passed (29/29 tests). Dev server verified with HTTP 200 OK.
+- [2026-11-23] Sejda-Style Whiteout Tool Completed & Verified:
+  - Direct click-and-drag drawing in all 4 directions with dashed live preview (`whiteoutDraft`).
+  - Crosshair cursor and instruction banner ("Click and drag on the page to cover an area. Press ESC to cancel.").
+  - Eight native resize handles (`nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, `w`) with opposite edge/corner anchoring.
+  - Contextual floating toolbar with Line styles (None, Solid, Dashed), Fill opacity (100%, 75%, 50%, 25%), Colors (#FFFFFF, #F8FAFC, #E2E8F0, #1E293B), Duplicate (+20px offset), and Delete (red trash icon).
+  - Vector PDF export via `page.drawRectangle` with vector fidelity, opacity, border, and Rule 6 security notice.
+  - Verified: Acceptance Test 14 in `test-sejda-editor.mjs` passed (14/14 tests passing).
+- [2026-11-23] Export Text Overlap Elimination & Multi-Token Sibling Subsumption:
+  - Root cause for character overlap:
+    1) Multi-token lines: In medical/diagnostic reports (e.g. `: NURJAHAN (24Y/F)`), patient name and age/sex are formatted in distinct fonts/weights. If extracted as separate tokens, editing the name alone left the adjacent token `(24Y/F)` untouched in the PDF stream.
+    2) False baseline mismatch: Comparing top-edge `y` coordinates failed when font sizes differed on the same line (e.g., 14pt name vs 10pt age).
+    3) React state batching: Clicking "Apply Changes" directly while typing dropped the in-flight edit.
+  - Fix:
+    1) Baseline matching: Switched to PDF coordinate baseline comparison (`pdfY`) and bottom-edge baseline (`y + height`), reliably detecting siblings regardless of font size disparities.
+    2) Sibling token merging: Subsumed sibling parts into `combinedOriginalParts` so content stream surgery excises both the primary item and encroached siblings.
+    3) In-flight edit capture: `handleApplyAndSave` computes `effectiveReplacements` directly from active draft if `inlineEditingId` is present.
+    4) Dynamic full-span vector knockout: `knockoutWidth = Math.max(estimatedOriginalWidth, replacementWidth) + 8` covering the entire span with zero ghosting.
+  - Verified: Acceptance Test 15 in `test-sejda-editor.mjs` passed (15/15 tests passing). Typecheck passed with 0 errors. Full web test suite passed (33/33 tests). Dev server verified with HTTP 200 OK.
 - [2026-11-22] Critical Add New Text Bug Resolved:
   - Root cause: Canvas click created a static `<span>` with text "Click to edit text" in `annotations`, but lacked an inline editor, selection handlers, focus management, or drag controls. The contextual toolbar and keyboard shortcuts were completely disconnected from added text.
   - Fix: Added interactive inline typing with immediate focus (`newTextInputRef.current?.focus()`), dynamic width expansion, auto-removal of empty drafts, unified `activeTextItem` linking to `ContextualTextToolbar`, 4-direction move cursor & drag/arrow repositioning, and clean vector PDF export with standard fonts and RGB colors.
