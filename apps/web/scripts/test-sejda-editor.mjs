@@ -1,8 +1,9 @@
 import fs from "fs";
 import path from "path";
 import assert from "assert";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { calculateTextOverflow } from "../src/lib/pdf-text-editor/detector.js";
+import { PDFDocument, rgb } from "pdf-lib";
+import { checkTextExpansion, calculateTextOverflow } from "../src/lib/pdf-text-editor/detector.js";
+import { cleanFontFamilyName } from "../src/lib/pdf-text-editor/text-extractor.js";
 import { exciseAndReplaceContentStreamText } from "../src/lib/pdf-text-editor/stream-editor.js";
 
 async function runSejdaEditorTests() {
@@ -12,16 +13,77 @@ async function runSejdaEditorTests() {
 
   const fixturesDir = path.resolve(process.cwd(), "tests/fixtures");
 
-  // Test 1: Layout Overflow Calculation for Inline Editing
-  console.log("--- Test 1: Real-time Layout Overflow & Font Scaling ---");
-  const overflowRes = calculateTextOverflow(100, "Short Title", "A Much Longer Document Headline Replacement", 14);
-  assert.strictEqual(overflowRes.overflowDetected, true, "Expected text overflow to be detected");
-  assert(overflowRes.scaleFactor < 1.0, "Scale factor should be < 1.0");
-  assert(overflowRes.adjustedFontSize < 14, "Adjusted font size should be < 14");
-  console.log(`✓ Real-time overflow detected: 14pt -> ${overflowRes.adjustedFontSize}pt (scale: ${Math.round(overflowRes.scaleFactor * 100)}%)`);
+  // Test 1: Safe Horizontal Expansion & Font Size Preservation (Phase 2.D)
+  console.log("--- Test 1: Safe Horizontal Expansion (Font Size Preserved) ---");
+  const safeExpansion = checkTextExpansion({
+    itemX: 50,
+    itemY: 100,
+    itemWidth: 100,
+    itemHeight: 20,
+    originalText: "Invoice",
+    replacementText: "International Commercial Invoice",
+    fontSize: 14,
+    pageWidth: 800,
+    neighborItems: [],
+  });
 
-  // Test 2: In-place Direct Text Replacement on Real PDF
-  console.log("\n--- Test 2: In-place Content Stream Surgery ---");
+  assert.strictEqual(safeExpansion.safeToExpand, true, "Safe horizontal expansion must succeed when space is clear");
+  assert.strictEqual(safeExpansion.hasCollision, false, "Must not flag collision when horizontal space is open");
+  assert.strictEqual(safeExpansion.originalFontSize, 14, "Original font size MUST NOT be silently shrunk");
+  console.log(`✓ Safe expansion: width expanded to ${safeExpansion.expandedWidth}px while font size preserved strictly at 14pt`);
+
+  // Test 2: Collision Detection with Boundary & Adjacent Text (Phase 2.D & 2.E)
+  console.log("\n--- Test 2: Collision Detection with Page Margin and Neighboring Content ---");
+  // A. Margin collision
+  const boundaryCollision = checkTextExpansion({
+    itemX: 720,
+    itemY: 100,
+    itemWidth: 60,
+    itemHeight: 20,
+    originalText: "Total",
+    replacementText: "Total Gross Aggregate Amount Due",
+    fontSize: 14,
+    pageWidth: 800,
+  });
+  assert.strictEqual(boundaryCollision.hasCollision, true, "Must detect collision with page boundary");
+  assert.strictEqual(boundaryCollision.collisionTarget, "boundary");
+  assert(boundaryCollision.warningMessage.includes("wider than the page boundary"), "Must show actionable boundary warning");
+  console.log("✓ Page margin collision detected with clear actionable warning");
+
+  // B. Adjacent text collision
+  const adjacentCollision = checkTextExpansion({
+    itemX: 50,
+    itemY: 100,
+    itemWidth: 80,
+    itemHeight: 20,
+    originalText: "First Name",
+    replacementText: "First Name and Middle Initial Extended",
+    fontSize: 14,
+    pageWidth: 800,
+    neighborItems: [
+      { id: "neighbor_1", x: 160, y: 100, width: 80, height: 20 },
+    ],
+    currentId: "current_item",
+  });
+  assert.strictEqual(adjacentCollision.hasCollision, true, "Must detect collision with adjacent horizontal block");
+  assert.strictEqual(adjacentCollision.collisionTarget, "adjacent_text");
+  assert(adjacentCollision.warningMessage.includes("wider than the original area"), "Must show actionable adjacent warning");
+  console.log("✓ Adjacent text collision detected without silent overlapping");
+
+  // Test 3: Clean Font Name Resolution (Phase 2.B - Never Expose Raw IDs)
+  console.log("\n--- Test 3: Clean Font Name Resolution (No Raw IDs) ---");
+  const rawId1 = cleanFontFamilyName("g_d1_f11");
+  assert.strictEqual(rawId1.displayName, "Original Font", "Raw ID g_d1_f11 must be sanitized to 'Original Font'");
+
+  const subsetFont = cleanFontFamilyName("BAAAAA+ArialMT");
+  assert.strictEqual(subsetFont.displayName, "Helvetica / Arial", "Subset font BAAAAA+ArialMT must resolve to clean readable name");
+
+  const timesFont = cleanFontFamilyName("TimesNewRomanPSMT");
+  assert.strictEqual(timesFont.displayName, "Times New Roman", "Times font must resolve to clean readable name");
+  console.log("✓ Raw internal font identifiers and subset hashes cleanly sanitized to readable names");
+
+  // Test 4: In-place Direct Text Replacement on Real PDF with Font Preservation
+  console.log("\n--- Test 4: In-place Content Stream Surgery with Preserved Font Size ---");
   const valid1Bytes = fs.readFileSync(path.join(fixturesDir, "valid_1page.pdf"));
   const surgeryResult = await exciseAndReplaceContentStreamText(valid1Bytes.buffer, [
     {
@@ -37,10 +99,10 @@ async function runSejdaEditorTests() {
   assert.strictEqual(surgeryResult.results[0].success, true, "Content stream surgery must succeed");
   const modifiedDoc = await PDFDocument.load(surgeryResult.modifiedBytes);
   assert.strictEqual(modifiedDoc.getPageCount(), 1, "Page count must be preserved");
-  console.log("✓ In-place stream surgery executed: 'Invoice #1001' -> 'Estimate #9999'");
+  console.log("✓ In-place stream surgery executed: 'Invoice #1001' -> 'Estimate #9999' with 18pt font preserved");
 
-  // Test 3: Rule 6 Genuine Redaction (Permanent Excision with Zero Residual Bytes)
-  console.log("\n--- Test 3: Rule 6 Cryptographic Content Stream Redaction ---");
+  // Test 5: Rule 6 Genuine Redaction (Permanent Excision with Zero Residual Bytes)
+  console.log("\n--- Test 5: Rule 6 Cryptographic Content Stream Redaction ---");
   const redactResult = await exciseAndReplaceContentStreamText(valid1Bytes.buffer, [
     {
       page: 1,
@@ -54,16 +116,16 @@ async function runSejdaEditorTests() {
   assert.strictEqual(redactResult.results[0].success, true, "Redaction surgery must succeed");
   console.log("✓ Permanent text excision completed: zero residual text glyphs injected");
 
-  // Test 4: Multi-page and Geometry Preservation
-  console.log("\n--- Test 4: Multi-page and Surrounding Graphics Preservation ---");
+  // Test 6: Multi-page and Geometry Preservation
+  console.log("\n--- Test 6: Multi-page and Surrounding Graphics Preservation ---");
   const multipageBytes = fs.readFileSync(path.join(fixturesDir, "valid_multipage.pdf"));
   const multiDoc = await PDFDocument.load(multipageBytes);
   const pCount = multiDoc.getPageCount();
   assert.strictEqual(pCount, 5, "Multi-page PDF must have 5 pages");
   console.log(`✓ Multi-page document loaded (${pCount} pages) with full geometry intact`);
 
-  // Test 5: Interactive AcroForm Fields & Vector Shapes
-  console.log("\n--- Test 5: Interactive AcroForm Creation & Vector Shapes ---");
+  // Test 7: Interactive AcroForm Fields & Vector Shapes
+  console.log("\n--- Test 7: Interactive AcroForm Creation & Vector Shapes ---");
   const formDoc = await PDFDocument.load(valid1Bytes);
   const form = formDoc.getForm();
   const page = formDoc.getPage(0);

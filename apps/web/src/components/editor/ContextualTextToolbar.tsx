@@ -5,13 +5,12 @@ import {
   Bold,
   Italic,
   Underline,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
   Trash2,
   ShieldAlert,
   Edit3,
   Check,
+  X,
+  Copy,
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,7 +19,9 @@ import { Input } from "@/components/ui/input";
 interface ContextualTextToolbarProps {
   x: number;
   y: number;
+  itemHeight?: number;
   fontName: string;
+  fontDisplayName?: string;
   fontSize: number;
   isBold: boolean;
   isItalic: boolean;
@@ -29,14 +30,15 @@ interface ContextualTextToolbarProps {
   onUpdateStyle: (updates: {
     fontSize?: number;
     fontFamily?: string;
+    fontDisplayName?: string;
     isBold?: boolean;
     isItalic?: boolean;
     isUnderline?: boolean;
     color?: string;
-    textAlign?: "left" | "center" | "right";
   }) => void;
   onStartInlineEdit: () => void;
   onRedact: () => void;
+  onDuplicate?: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
@@ -53,17 +55,20 @@ const PRESET_COLORS = [
 ];
 
 const FONT_OPTIONS = [
-  { label: "Detected Font", value: "inherit" },
-  { label: "Helvetica / Sans", value: "Helvetica, Arial, sans-serif" },
-  { label: "Times / Serif", value: "'Times New Roman', Times, serif" },
-  { label: "Courier / Monospace", value: "'Courier New', Courier, monospace" },
+  { label: "Original Font", value: "inherit" },
+  { label: "Helvetica / Arial", value: "Helvetica, Arial, sans-serif" },
+  { label: "Times New Roman", value: "'Times New Roman', Times, serif" },
+  { label: "Courier New", value: "'Courier New', Courier, monospace" },
   { label: "Georgia", value: "Georgia, serif" },
+  { label: "Calibri", value: "Calibri, sans-serif" },
 ];
 
 export function ContextualTextToolbar({
   x,
   y,
+  itemHeight = 20,
   fontName,
+  fontDisplayName,
   fontSize,
   isBold,
   isItalic,
@@ -72,19 +77,27 @@ export function ContextualTextToolbar({
   onUpdateStyle,
   onStartInlineEdit,
   onRedact,
+  onDuplicate,
   onDelete,
   onClose,
 }: ContextualTextToolbarProps) {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showFontPicker, setShowFontPicker] = useState(false);
 
-  // Position clamping: prevent toolbar from spilling outside the top or left canvas edge
-  const topPos = Math.max(8, y - 46);
+  // Position clamping: If close to top page margin (y < 52), reposition below the text
+  const topPos = y < 52 ? y + itemHeight + 8 : Math.max(8, y - 46);
   const leftPos = Math.max(8, x);
+
+  // Clean human-readable font label: NEVER expose internal IDs like g_d1_f11
+  const displayedFont =
+    fontDisplayName ||
+    (fontName && /^g_d\d+_f\d+$/i.test(fontName)
+      ? "Original Font"
+      : fontName.split("+").pop()?.replace(/-(Bold|Italic|Regular)$/i, "") || "Original Font");
 
   return (
     <div
-      className="absolute z-50 flex items-center gap-1 p-1 bg-zinc-900 text-white rounded-lg shadow-xl border border-zinc-700 select-none animate-in fade-in zoom-in-95 duration-100"
+      className="absolute z-50 flex items-center gap-1 p-1 bg-zinc-900 text-white rounded-lg shadow-2xl border border-zinc-700 select-none animate-in fade-in zoom-in-95 duration-100"
       style={{
         top: `${topPos}px`,
         left: `${leftPos}px`,
@@ -98,10 +111,10 @@ export function ContextualTextToolbar({
             setShowFontPicker(!showFontPicker);
             setShowColorPicker(false);
           }}
-          className="h-7 px-2 text-xs font-medium rounded hover:bg-zinc-800 flex items-center gap-1 text-zinc-200 max-w-[110px] truncate"
-          title={`Detected Font: ${fontName}`}
+          className="h-7 px-2 text-xs font-medium rounded hover:bg-zinc-800 flex items-center gap-1 text-zinc-200 max-w-[125px] truncate"
+          title={`Font: ${displayedFont}`}
         >
-          <span className="truncate">{fontName.split("+").pop() || "Font"}</span>
+          <span className="truncate">{displayedFont}</span>
           <ChevronDown className="size-3 opacity-60 shrink-0" />
         </button>
 
@@ -111,7 +124,10 @@ export function ContextualTextToolbar({
               <button
                 key={opt.value}
                 onClick={() => {
-                  onUpdateStyle({ fontFamily: opt.value });
+                  onUpdateStyle({
+                    fontFamily: opt.value === "inherit" ? undefined : opt.value,
+                    fontDisplayName: opt.label,
+                  });
                   setShowFontPicker(false);
                 }}
                 className="w-full text-left px-3 py-1.5 text-xs hover:bg-zinc-800 text-zinc-200 flex items-center justify-between"
@@ -130,7 +146,7 @@ export function ContextualTextToolbar({
         <button
           onClick={() => onUpdateStyle({ fontSize: Math.max(6, fontSize - 1) })}
           className="h-7 w-6 text-xs font-bold rounded hover:bg-zinc-800 text-zinc-300"
-          title="Decrease font size"
+          title="Decrease font size (-1pt)"
         >
           -
         </button>
@@ -140,7 +156,7 @@ export function ContextualTextToolbar({
         <button
           onClick={() => onUpdateStyle({ fontSize: Math.min(96, fontSize + 1) })}
           className="h-7 w-6 text-xs font-bold rounded hover:bg-zinc-800 text-zinc-300"
-          title="Increase font size"
+          title="Increase font size (+1pt)"
         >
           +
         </button>
@@ -148,7 +164,7 @@ export function ContextualTextToolbar({
 
       <div className="w-[1px] h-4 bg-zinc-700 mx-0.5" />
 
-      {/* Bold, Italic, Underline */}
+      {/* Typography: Bold, Italic, Underline */}
       <button
         onClick={() => onUpdateStyle({ isBold: !isBold })}
         className={`h-7 w-7 rounded flex items-center justify-center transition-colors ${
@@ -239,7 +255,7 @@ export function ContextualTextToolbar({
         <span>Edit</span>
       </Button>
 
-      {/* Redact & Permanently Excise (Rule 6 genuine content stream excision) */}
+      {/* Redact (Rule 6 genuine content stream excision) */}
       <Button
         variant="ghost"
         size="sm"
@@ -251,6 +267,17 @@ export function ContextualTextToolbar({
         <span>Redact</span>
       </Button>
 
+      {/* Duplicate */}
+      {onDuplicate && (
+        <button
+          onClick={onDuplicate}
+          className="h-7 w-7 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+          title="Duplicate text block"
+        >
+          <Copy className="size-3.5" />
+        </button>
+      )}
+
       {/* Delete */}
       <button
         onClick={onDelete}
@@ -260,13 +287,24 @@ export function ContextualTextToolbar({
         <Trash2 className="size-3.5" />
       </button>
 
-      {/* Done / Close checkmark */}
+      <div className="w-[1px] h-4 bg-zinc-700 mx-0.5" />
+
+      {/* Confirm (Done) button */}
       <button
         onClick={onClose}
         className="h-7 w-7 rounded flex items-center justify-center text-emerald-400 hover:bg-emerald-950/60"
-        title="Deselect"
+        title="Confirm selection"
       >
         <Check className="size-3.5" />
+      </button>
+
+      {/* Cancel button */}
+      <button
+        onClick={onClose}
+        className="h-7 w-7 rounded flex items-center justify-center text-zinc-400 hover:bg-zinc-800 hover:text-white"
+        title="Cancel"
+      >
+        <X className="size-3.5" />
       </button>
     </div>
   );

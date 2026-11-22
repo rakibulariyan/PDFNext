@@ -31,7 +31,7 @@ import { DocumentReadyScreen } from "../editor/DocumentReadyScreen";
 // Core editing engines
 import { extractTextFromPage } from "@/lib/pdf-text-editor/text-extractor";
 import { exciseAndReplaceContentStreamText } from "@/lib/pdf-text-editor/stream-editor";
-import { calculateTextOverflow } from "@/lib/pdf-text-editor/detector";
+import { calculateTextOverflow, checkTextExpansion } from "@/lib/pdf-text-editor/detector";
 import {
   DetectedTextItem,
   TextReplacementRequest,
@@ -286,16 +286,24 @@ export function EditPdfTool() {
     );
   }, [selectedItem, pendingReplacements]);
 
-  // Live overflow calculation for inline editing
-  const liveOverflow = useMemo(() => {
+  // Live horizontal expansion and collision check
+  const currentExpansion = useMemo(() => {
     if (!selectedItem || !inlineDraftText) return null;
-    return calculateTextOverflow(
-      selectedItem.width,
-      selectedItem.text,
-      inlineDraftText,
-      selectedItem.fontSize
-    );
-  }, [selectedItem, inlineDraftText]);
+    const canvas = pdfCanvasRef.current;
+    const pageWidth = canvas ? canvas.width : 800;
+    return checkTextExpansion({
+      itemX: selectedItem.x,
+      itemY: selectedItem.y,
+      itemWidth: selectedItem.width,
+      itemHeight: selectedItem.height,
+      originalText: selectedItem.text,
+      replacementText: inlineDraftText,
+      fontSize: selectedItem.fontSize,
+      pageWidth,
+      neighborItems: detectedItems,
+      currentId: selectedItem.id,
+    });
+  }, [selectedItem, inlineDraftText, detectedItems]);
 
   // Save current freehand drawing to memory
   const saveCurrentDrawing = () => {
@@ -498,6 +506,25 @@ export function EditPdfTool() {
         return item;
       })
     );
+  };
+
+  // Duplicate selected text item as a new movable layer
+  const handleDuplicateSelectedItem = () => {
+    if (!selectedItem) return;
+    const newAnno: TextAnnotation = {
+      id: `txt_anno_${Date.now()}`,
+      type: "text",
+      page: currentPage,
+      text: inlineDraftText || selectedItem.text,
+      x: selectedItem.x + 20,
+      y: selectedItem.y + 20,
+      fontSize: selectedItem.fontSize,
+      fontFamily: selectedItem.fontFamily,
+      color: selectedItem.color,
+      isBold: selectedItem.isBold,
+      isItalic: selectedItem.isItalic,
+    };
+    pushHistory([...annotations, newAnno], [...pendingReplacements]);
   };
 
   // Canvas Click (Add Text, Shapes, Links, Whiteout, Form Fields)
@@ -1076,7 +1103,9 @@ export function EditPdfTool() {
                 <ContextualTextToolbar
                   x={selectedItem.x}
                   y={selectedItem.y}
+                  itemHeight={selectedItem.height}
                   fontName={selectedItem.fontName}
+                  fontDisplayName={selectedItem.fontDisplayName}
                   fontSize={selectedItem.fontSize}
                   isBold={selectedItem.isBold}
                   isItalic={selectedItem.isItalic}
@@ -1091,6 +1120,7 @@ export function EditPdfTool() {
                     }, 50);
                   }}
                   onRedact={handleRedactSelectedItem}
+                  onDuplicate={handleDuplicateSelectedItem}
                   onDelete={() => {
                     handleRedactSelectedItem();
                   }}
@@ -1105,6 +1135,11 @@ export function EditPdfTool() {
               {detectedItems.map((item) => {
                 const isSelected = selectedItemId === item.id;
                 const isEditing = inlineEditingId === item.id;
+                const activeItemExpansion = isEditing ? currentExpansion : null;
+                const dynamicWidth = activeItemExpansion
+                  ? Math.max(item.width, activeItemExpansion.measuredWidth + 16)
+                  : item.width;
+
                 const queuedReq = currentPageReplacements.find(
                   (r) => r.targetText === item.text
                 );
@@ -1131,14 +1166,14 @@ export function EditPdfTool() {
                     style={{
                       left: `${item.x}px`,
                       top: `${item.y}px`,
-                      width: isEditing ? "auto" : `${item.width}px`,
+                      width: isEditing ? `${dynamicWidth}px` : `${item.width}px`,
                       minWidth: `${item.width}px`,
                       height: `${item.height}px`,
                     }}
                   >
-                    {/* INLINE EDITING OVERLAY (Direct in-place text typing) */}
+                    {/* INLINE EDITING OVERLAY (Natural Auto-Expanding Text Typing) */}
                     {isEditing ? (
-                      <div className="flex items-center gap-1">
+                      <div className="relative flex items-center w-full h-full">
                         <input
                           ref={inlineInputRef}
                           type="text"
@@ -1152,7 +1187,7 @@ export function EditPdfTool() {
                             }
                           }}
                           onBlur={() => commitInlineEdit(item)}
-                          className="px-1 py-0 border-none outline-none bg-white text-zinc-900 font-sans shadow-sm"
+                          className="w-full px-1 py-0 border border-blue-500 rounded-sm outline-none bg-white text-zinc-900 font-sans shadow-sm"
                           style={{
                             fontFamily: item.fontFamily,
                             fontSize: `${item.fontSize * scale}px`,
@@ -1164,14 +1199,18 @@ export function EditPdfTool() {
                           }}
                         />
 
-                        {/* Live Layout Overflow Warning Tooltip */}
-                        {liveOverflow?.overflowDetected && (
-                          <span
-                            className="absolute left-0 -bottom-6 z-40 bg-amber-500 text-white text-[10px] font-medium px-1.5 py-0.5 rounded shadow whitespace-nowrap"
-                            title="Text overflows original boundary; auto-scaling will apply upon export"
-                          >
-                            Overflow ({Math.round(liveOverflow.scaleFactor * 100)}% auto-scale)
-                          </span>
+                        {/* Actionable Collision Warning: ONLY when text collides with page margin or neighboring item */}
+                        {activeItemExpansion?.hasCollision && (
+                          <div className="absolute left-0 -bottom-8 z-50 flex items-center gap-2 bg-amber-600 text-white text-[11px] font-medium px-2 py-0.5 rounded shadow-lg whitespace-nowrap animate-in fade-in slide-in-from-top-1">
+                            <span>{activeItemExpansion.warningMessage}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateSelectedStyle({ fontSize: Math.max(6, item.fontSize - 1) })}
+                              className="underline hover:text-amber-100 font-bold ml-1 bg-amber-700/60 px-1 py-0.5 rounded text-[10px]"
+                            >
+                              -1pt
+                            </button>
+                          </div>
                         )}
                       </div>
                     ) : (
