@@ -156,27 +156,22 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] Typography toggles: Bold, Italic, Underline.
       - [x] Color swatch popover with quick presets and custom hex input.
       - [x] Inline Edit trigger (or double-click text item directly).
+      - [x] Move mode toggle and Duplicate button.
       - [x] Rule 6 Redact & Permanent Excision button (zero byte residual in PDF stream).
-    - [x] Direct Inline Text Editing Engine (`EditPdfTool.tsx`):
-      - [x] Hover highlight with dashed outline for selectable text blocks.
-      - [x] Single-click selects text and mounts contextual formatting toolbar.
-      - [x] Double-click activates direct inline editing mode at the exact visual coordinates and baseline with matching font family, font size, bold, italic, and color.
-      - [x] Live layout overflow detection with auto-scaling preview badges.
-      - [x] Enter / Blur commits replacement to pending queue and updates visual document seamlessly.
-    - [x] Scanned Document Banner (`ScannedDocumentBanner.tsx`):
-      - [x] Automatically flags raster image scans with zero vector text items and guides users to OCR.
-    - [x] Full Undo/Redo System:
-      - [x] Document-level snapshot history tracking text replacements, additions, shapes, whiteout, signatures, and annotations with keyboard shortcuts.
+    - [x] Direct Inline Text Editing & Drag Positioning (`EditPdfTool.tsx`):
+      - [x] Four-direction Move cursor (`cursor-move` / `cursor-grabbing`) on hover over selected text objects.
+      - [x] Primary pointer drag movement with >3px threshold, boundary clamping, and page center & neighbor snapping.
+      - [x] Keyboard arrow movement (1pt fine, 10pt with Shift).
+      - [x] Elimination of text overlap: full-width whiteout masking over canvas pixels, auto-expanding bounding boxes.
+      - [x] Contiguous line/phrase text grouping in `text-extractor.ts`.
+      - [x] Single-click selects text, double-click enters inline editing with auto-expanding input.
     - [x] Acceptance Test Suite (`test-sejda-editor.mjs`):
-      - [x] Verified real-time layout overflow detection and font scaling.
-      - [x] Verified in-place content stream surgery on real PDFs.
-      - [x] Verified Rule 6 cryptographic text operator excision with zero residual glyphs.
-      - [x] Verified multi-page document geometry and rotation preservation.
+      - [x] 8/8 comprehensive acceptance tests verified including drag positioning and coordinate relocation.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
-  - [x] Sejda test suite: `npm run test:sejda` (4/4 acceptance tests passed).
-  - [x] Frontend validation: `npm run typecheck` (passed), `npm run build` (28/28 static pages generated cleanly).
-  - [x] Backend test suite: `pytest` (43/43 passed in 13.67s).
+  - [x] Sejda test suite: `npm run test:sejda` (8/8 acceptance tests passed).
+  - [x] Frontend validation: `npm run typecheck` (passed).
+  - [x] Backend test suite: `pytest` (43/43 passed).
 
 ## Project Completion Status
 - All 9 core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are 100% completed, tested, and verified.

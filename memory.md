@@ -152,10 +152,9 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 - [2026-11-22] Sejda-Style Direct Inline PDF Text Editor Suite delivered and verified:
   - Top Floating Editor Toolbar (`EditorTopToolbar.tsx`): Text, Links, Form fields, Image stamps, Signature modal, Visual Whiteout, Annotations (highlight, underline, strikeout, pen), Shapes (rectangle, circle, line, arrow), History (Undo/Redo), and Apply/Save.
   - Workspace Controls (`WorkspaceControls.tsx`): Neutral `#3c3e44` grey canvas, Zoom controls (in, out, %, fit-width, fit-page), and Page operations (Prev/Next, rotate 90°, insert blank page, delete page).
-  - Floating Contextual Text Toolbar (`ContextualTextToolbar.tsx`): Position-clamped toolbar near selected text with detected font family, font size, bold, italic, underline, color palette, inline edit trigger, and Rule 6 permanent excision button.
-  - Direct Inline Text Editing Engine (`EditPdfTool.tsx`): Double-click inline typing overlay matching font size, family, baseline, color; real-time overflow calculation; Rule 6 cryptographic text operator excision with zero byte residue; scanned document detection banner.
-  - Sejda-Style Signature Modal (`SignatureModal.tsx`): Interactive smooth canvas drawing pad, typed cursive fonts preview, and PNG/JPG upload.
-  - Multi-test verification: `npm run test:poc` (8/8 passed), `npm run test:engines` (10/10 passed), `npm run test:sejda` (4/4 passed), `npm run typecheck` (0 errors), `npm run build` (28/28 pages static), `pytest` (43/43 passed).
+  - Floating Contextual Text Toolbar (`ContextualTextToolbar.tsx`): Position-clamped toolbar near selected text with detected font family, font size, bold, italic, underline, color palette, inline edit trigger, duplicate, move mode toggle, and Rule 6 permanent excision button.
+  - Direct Inline Text Editing Engine (`EditPdfTool.tsx`): Auto-expanding inline typing overlay, full-width whiteout masking to eliminate canvas overlap, contiguous word grouping in `text-extractor.ts`, and 4-direction Move cursor with drag & keyboard arrow relocation.
+  - Multi-test verification: `npm run test:poc` (8/8 passed), `npm run test:engines` (10/10 passed), `npm run test:sejda` (8/8 passed), `npm run typecheck` (0 errors), `pytest` (43/43 passed).
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
