@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { TextReplacementRequest, TextReplacementResult } from "./types";
 import { inflateStreamBytes, deflateStreamBytes } from "./stream-utils";
 import { calculateTextOverflow } from "./detector";
-import { exciseTextFromTjArrays, reflowTextIntoLines } from "./tj-parser";
+import { exciseTextFromStreamStr, reflowTextIntoLines } from "./tj-parser";
 
 export async function exciseAndReplaceContentStreamText(
   pdfBytes: ArrayBuffer,
@@ -19,7 +19,7 @@ export async function exciseAndReplaceContentStreamText(
     const page = pages[pageIndex];
     const { width: pageWidth, height: pageHeight } = page.getSize();
 
-    // 1. Content Stream Operator Excision
+    // 1. Content Stream Operator Excision (ISO 32000-1 string delimiters, hex, & TJ arrays)
     const contentsRef = page.node.Contents();
     let excised = false;
 
@@ -29,11 +29,6 @@ export async function exciseAndReplaceContentStreamText(
         contentsObj.constructor.name === "PDFArray"
           ? contentsObj.asArray().map((ref: any) => doc.context.lookup(ref))
           : [contentsObj];
-
-      const targetHex = Array.from(new TextEncoder().encode(req.targetText))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("")
-        .toUpperCase();
 
       for (const stream of streams) {
         if (!stream.contents) continue;
@@ -47,35 +42,19 @@ export async function exciseAndReplaceContentStreamText(
           inflated = stream.contents;
         }
 
-        let streamStr = new TextDecoder("latin1").decode(inflated);
-        const literalPattern = `(${req.targetText}) Tj`;
-        const hexPattern = `<${targetHex}> Tj`;
+        const streamStr = new TextDecoder("latin1").decode(inflated);
+        const surgeryResult = exciseTextFromStreamStr(
+          streamStr,
+          req.targetText,
+          req.originalParts
+        );
 
-        if (streamStr.includes(literalPattern)) {
-          streamStr = streamStr.replace(literalPattern, "() Tj");
+        if (surgeryResult.excised) {
           excised = true;
-        } else if (streamStr.includes(hexPattern)) {
-          streamStr = streamStr.replace(hexPattern, "<> Tj");
-          excised = true;
-        } else {
-          // Attempt TJ array excision
-          const tjResult = exciseTextFromTjArrays(streamStr, req.targetText);
-          if (tjResult.excised) {
-            streamStr = tjResult.updatedStr;
-            excised = true;
-          } else if (streamStr.includes(`(${req.targetText})`)) {
-            streamStr = streamStr.replace(`(${req.targetText})`, "()");
-            excised = true;
-          } else if (streamStr.includes(`<${targetHex}>`)) {
-            streamStr = streamStr.replace(`<${targetHex}>`, "<>");
-            excised = true;
-          }
-        }
-
-        if (excised) {
-          const updatedBytes = new TextEncoder().encode(streamStr);
-          stream.contents = isCompressed ? await deflateStreamBytes(updatedBytes) : updatedBytes;
-          break;
+          const updatedBytes = new TextEncoder().encode(surgeryResult.updatedStr);
+          stream.contents = isCompressed
+            ? await deflateStreamBytes(updatedBytes)
+            : updatedBytes;
         }
       }
     }
@@ -99,36 +78,51 @@ export async function exciseAndReplaceContentStreamText(
       b = parseInt(req.textColor.substring(5, 7), 16) / 255;
     }
 
-    // Default positioning in middle of page if not specified
     const x = req.x ?? 50;
     const y = req.y ?? pageHeight - 150;
 
-    const lines = reflowTextIntoLines(
-      req.replacementText,
-      Math.max(estimatedOriginalWidth * 2, 400),
-      exportFontSize
-    );
-    const lineHeight = exportFontSize * 1.25;
+    // When replacing text with new content (non-empty), draw a clean visual knockout rectangle
+    // over the original text bounding box to guarantee zero ghosting or character overlap.
+    // For pure redactions (empty replacement text), content stream excision alone handles removal per Rule 6.
+    if (req.replacementText && req.replacementText.trim()) {
+      page.drawRectangle({
+        x: Math.max(0, x - 1),
+        y: Math.max(0, y - 2),
+        width: estimatedOriginalWidth + 2,
+        height: exportFontSize * 1.25,
+        color: rgb(1, 1, 1),
+      });
 
-    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-      if (lines[lineIdx] && lines[lineIdx].trim()) {
-        page.drawText(lines[lineIdx], {
-          x,
-          y: y - lineIdx * lineHeight,
-          size: exportFontSize,
-          font: fallbackFont,
-          color: rgb(r, g, b),
-        });
+      const lines = reflowTextIntoLines(
+        req.replacementText,
+        Math.max(estimatedOriginalWidth * 2, 400),
+        exportFontSize
+      );
+      const lineHeight = exportFontSize * 1.25;
+
+      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        if (lines[lineIdx] && lines[lineIdx].trim()) {
+          page.drawText(lines[lineIdx], {
+            x,
+            y: y - lineIdx * lineHeight,
+            size: exportFontSize,
+            font: fallbackFont,
+            color: rgb(r, g, b),
+          });
+        }
       }
     }
 
     results.push({
-      success: true,
+      success: excised || (req.replacementText.trim().length > 0),
       page: req.page,
       originalText: req.targetText,
       replacementText: req.replacementText,
       originalBbox: { x, y, width: estimatedOriginalWidth, height: req.fontSize ?? 16 },
-      replacementBbox: { width: estimatedOriginalWidth * overflow.scaleFactor, height: req.fontSize ?? 16 },
+      replacementBbox: {
+        width: estimatedOriginalWidth * overflow.scaleFactor,
+        height: req.fontSize ?? 16,
+      },
       overflowDetected: overflow.overflowDetected,
       scaleFactor: overflow.scaleFactor,
       adjustedFontSize: overflow.adjustedFontSize,

@@ -166,10 +166,16 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] Contiguous line/phrase text grouping in `text-extractor.ts`.
       - [x] Single-click selects text, double-click enters inline editing with auto-expanding input.
     - [x] Acceptance Test Suite (`test-sejda-editor.mjs`):
-      - [x] 9/9 comprehensive acceptance tests verified including drag positioning, coordinate relocation, module imports, and zoom coordinate scaling.
+      - [x] 10/10 comprehensive acceptance tests verified including drag positioning, coordinate relocation, module imports, zoom coordinate scaling, and zero-overlap export regression test.
+    - [x] Critical Export Overlap Defect Fix:
+      - [x] Surgical content stream excision of complex PDF text with delimiters, escaped parentheses `\(` and `\)`, hex strings `<...>`, and multi-token `TJ` arrays.
+      - [x] Substring matching for prefixes (e.g. preserving `: ` when replacing `NURJAHAN (24Y/F)`) permanently excising target text.
+      - [x] Multi-token `originalParts` tracking and constituent word fallback excision.
+      - [x] Background knockout guarantee during replacement insertion ensuring zero character overlap.
+      - [x] Acceptance Test 10 verified in `test-sejda-editor.mjs`.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
-  - [x] Sejda test suite: `npm run test:sejda` (9/9 acceptance tests passed).
+  - [x] Sejda test suite: `npm run test:sejda` (10/10 acceptance tests passed).
   - [x] Frontend validation: `npm run typecheck` (passed).
   - [x] Backend test suite: `pytest` (43/43 passed).
 

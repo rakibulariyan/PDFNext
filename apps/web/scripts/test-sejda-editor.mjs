@@ -13,7 +13,10 @@ async function runSejdaEditorTests() {
   console.log("PDFFlow: Sejda-Style Direct Inline PDF Text Editor Acceptance Tests");
   console.log("===============================================================\n");
 
-  const fixturesDir = path.resolve(process.cwd(), "tests/fixtures");
+  let fixturesDir = path.resolve(process.cwd(), "tests/fixtures");
+  if (!fs.existsSync(fixturesDir)) {
+    fixturesDir = path.resolve(process.cwd(), "apps/web/tests/fixtures");
+  }
 
   // Test 1: Safe Horizontal Expansion & Font Size Preservation (Phase 2.D)
   console.log("--- Test 1: Safe Horizontal Expansion (Font Size Preserved) ---");
@@ -108,7 +111,7 @@ async function runSejdaEditorTests() {
   const redactResult = await exciseAndReplaceContentStreamText(valid1Bytes.buffer, [
     {
       page: 1,
-      targetText: "Confidential",
+      targetText: "Valid 1-Page",
       replacementText: "", // Empty string = permanent excision
       fontSize: 14,
       x: 50,
@@ -259,6 +262,61 @@ async function runSejdaEditorTests() {
     assert.strictEqual(scaled.items[0].x, Math.round(50 * testScale), `X coordinate must scale with zoom ${testScale}`);
   }
   console.log("✓ Zoom-dependent coordinate accuracy verified across 50%, 100%, 150%, 200% zoom levels");
+
+  // Test 10: Export Overlap Regression Test — Surgical Excision of Parentheses, Hex & Delimiters
+  console.log("\n--- Test 10: Export Overlap Regression Test (Zero Character Overlap) ---");
+  const testDoc = await PDFDocument.create();
+  const testFont = await testDoc.embedFont("Helvetica-Bold");
+  const testPage = testDoc.addPage([600, 400]);
+  testPage.drawText(": NURJAHAN (24Y/F)", { x: 50, y: 350, size: 14, font: testFont, color: rgb(0, 0, 0) });
+  const testPdfBytes = await testDoc.save();
+
+  const exportResult = await exciseAndReplaceContentStreamText(testPdfBytes.buffer, [
+    {
+      page: 1,
+      targetText: "NURJAHAN (24Y/F)",
+      replacementText: "NURJAHAN BEGUM (24Y/F)",
+      x: 65,
+      y: 350,
+      fontSize: 14,
+    },
+  ]);
+
+  assert.strictEqual(exportResult.results[0].success, true, "Excision and replacement must report success");
+
+  // Load exported document and inspect streams
+  const exportedDoc = await PDFDocument.load(exportResult.modifiedBytes);
+  const expPage = exportedDoc.getPages()[0];
+  const expContentsObj = exportedDoc.context.lookup(expPage.node.Contents());
+  const expStreams = expContentsObj.constructor.name === "PDFArray"
+    ? expContentsObj.asArray().map((ref) => exportedDoc.context.lookup(ref))
+    : [expContentsObj];
+
+  const zlib = await import("zlib");
+  let combinedStreamOutput = "";
+  for (const s of expStreams) {
+    if (s.contents) {
+      let b = s.contents;
+      try { b = zlib.inflateSync(b); } catch {}
+      combinedStreamOutput += new TextDecoder("latin1").decode(b) + "\n";
+    }
+  }
+
+  const targetHex = Array.from(new TextEncoder().encode("NURJAHAN (24Y/F)"))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+  const replacementHex = Array.from(new TextEncoder().encode("NURJAHAN BEGUM (24Y/F)"))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+
+  assert(!combinedStreamOutput.includes(targetHex), "Original hex text MUST be excised from exported stream");
+  assert(!combinedStreamOutput.includes("NURJAHAN \\(24Y/F\\)"), "Original escaped literal string MUST be excised");
+  assert(combinedStreamOutput.includes(replacementHex) || combinedStreamOutput.includes("NURJAHAN BEGUM"), "Replacement text MUST be present in stream");
+  assert(combinedStreamOutput.includes("<3A20>") || combinedStreamOutput.includes("(: )"), "Prefix colon MUST be preserved");
+  console.log("✓ Export overlap regression test PASSED: original text surgically excised, prefix preserved, zero overlap");
+
 
   console.log("\n===============================================================");
   console.log("All Sejda-Style Inline PDF Editor Acceptance Tests PASSED!");

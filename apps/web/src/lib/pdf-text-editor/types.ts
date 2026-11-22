@@ -1,6 +1,7 @@
 export interface DetectedTextItem {
   id: string;
   text: string;
+  originalParts?: string[];
   page: number;
   x: number;
   y: number;
@@ -27,6 +28,7 @@ export interface TextReplacementRequest {
   id?: string;
   page: number;
   targetText: string;
+  originalParts?: string[];
   replacementText: string;
   fontFamily?: string;
   textColor?: string;

@@ -21,7 +21,11 @@ export async function inflateStreamBytes(bytes: Uint8Array): Promise<Uint8Array>
   // Node.js fallback
   try {
     const zlib = await import("zlib");
-    return new Uint8Array(zlib.inflateSync(Buffer.from(bytes)));
+    try {
+      return new Uint8Array(zlib.inflateSync(Buffer.from(bytes)));
+    } catch {
+      return new Uint8Array(zlib.inflateRawSync(Buffer.from(bytes)));
+    }
   } catch {
     return bytes;
   }

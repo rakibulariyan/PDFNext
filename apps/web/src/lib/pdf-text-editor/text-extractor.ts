@@ -115,6 +115,7 @@ export async function extractTextFromPage(
       items.push({
         id: `txt_${page.pageNumber}_${i}_${Math.random().toString(36).substring(2, 7)}`,
         text: item.str,
+        originalParts: [item.str],
         page: page.pageNumber,
         x: Math.max(0, Math.round(x)),
         y: Math.max(0, Math.round(y)),
@@ -159,6 +160,7 @@ export async function extractTextFromPage(
         const needsSpace =
           xDistance > 1 && !prev.text.endsWith(" ") && !curr.text.startsWith(" ");
         prev.text = needsSpace ? `${prev.text} ${curr.text}` : `${prev.text}${curr.text}`;
+        prev.originalParts = [...(prev.originalParts || [prev.text]), curr.text];
         const newRight = Math.max(prev.x + prev.width, curr.x + curr.width);
         prev.width = Math.round(newRight - prev.x);
         const newPdfRight = Math.max(prev.pdfX + prev.pdfWidth, curr.pdfX + curr.pdfWidth);

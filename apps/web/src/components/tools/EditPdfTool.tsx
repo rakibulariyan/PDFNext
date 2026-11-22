@@ -462,6 +462,7 @@ export function EditPdfTool() {
       id: item.id,
       page: currentPage,
       targetText: item.text,
+      originalParts: item.originalParts,
       replacementText: inlineDraftText,
       textColor: item.color || "#000000",
       x: Math.max(0, Math.round(pdfX)),
@@ -532,6 +533,7 @@ export function EditPdfTool() {
         id: item.id,
         page: currentPage,
         targetText: item.text,
+        originalParts: item.originalParts,
         replacementText: targetReplacementText,
         textColor: existingReq?.textColor || item.color || "#000000",
         x: pdfX,
@@ -715,6 +717,7 @@ export function EditPdfTool() {
       id: selectedItem.id,
       page: currentPage,
       targetText: selectedItem.text,
+      originalParts: selectedItem.originalParts,
       replacementText: "", // Empty string guarantees zero replacement glyphs are injected
       textColor: "#000000",
       x: Math.max(0, Math.round(pdfX)),

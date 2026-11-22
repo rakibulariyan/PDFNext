@@ -155,6 +155,10 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Floating Contextual Text Toolbar (`ContextualTextToolbar.tsx`): Position-clamped toolbar near selected text with detected font family, font size, bold, italic, underline, color palette, inline edit trigger, duplicate, move mode toggle, and Rule 6 permanent excision button.
   - Direct Inline Text Editing Engine (`EditPdfTool.tsx`): Auto-expanding inline typing overlay, full-width whiteout masking to eliminate canvas overlap, contiguous word grouping in `text-extractor.ts`, and 4-direction Move cursor with drag & keyboard arrow relocation.
   - Multi-test verification: `npm run test:poc` (8/8 passed), `npm run test:engines` (10/10 passed), `npm run test:sejda` (8/8 passed), `npm run typecheck` (0 errors), `pytest` (43/43 passed).
+- [2026-11-22] Critical Export Text Overlap Defect Resolved:
+  - Root cause: Target string matching failed on ISO 32000-1 string delimiters (parentheses `\(` and `\)`) and hex `<...>` strings with adjacent prefixes (e.g., `: NURJAHAN (24Y/F)`), causing replacement text to be drawn on top of un-excised original text.
+  - Fix: Built universal surgical excision in `tj-parser.ts` and `stream-editor.ts` handling literal strings with escaped delimiters, hex strings with substring matching, and multi-token `TJ` arrays. Added constituent token tracking (`originalParts`) and background knockout guarantee on text replacement.
+  - Verified: Acceptance Test 10 in `test-sejda-editor.mjs` passed (10/10 tests passing). Exported PDF confirmed to have zero overlapping characters, prefix `: ` preserved, and original text permanently excised.
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
