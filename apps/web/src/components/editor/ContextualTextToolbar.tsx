@@ -11,6 +11,7 @@ import {
   Check,
   X,
   Copy,
+  Move,
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,8 @@ interface ContextualTextToolbarProps {
   onStartInlineEdit: () => void;
   onRedact: () => void;
   onDuplicate?: () => void;
+  isMoveMode?: boolean;
+  onToggleMoveMode?: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
@@ -78,6 +81,8 @@ export function ContextualTextToolbar({
   onStartInlineEdit,
   onRedact,
   onDuplicate,
+  isMoveMode = false,
+  onToggleMoveMode,
   onDelete,
   onClose,
 }: ContextualTextToolbarProps) {
@@ -254,6 +259,24 @@ export function ContextualTextToolbar({
         <Edit3 className="size-3" />
         <span>Edit</span>
       </Button>
+
+      {/* Move Action Control */}
+      {onToggleMoveMode && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onToggleMoveMode}
+          className={`h-7 px-2 text-xs font-semibold gap-1 rounded transition-colors ${
+            isMoveMode
+              ? "bg-blue-600 text-white shadow-sm"
+              : "text-zinc-300 hover:bg-zinc-800 hover:text-white"
+          }`}
+          title="Move text object (or drag directly)"
+        >
+          <Move className="size-3.5" />
+          <span>Move</span>
+        </Button>
+      )}
 
       {/* Redact (Rule 6 genuine content stream excision) */}
       <Button

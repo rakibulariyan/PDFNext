@@ -106,6 +106,24 @@ export function EditPdfTool() {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const inlineInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Drag, Hover & Movement States (Sejda-Style Positioning)
+  const [isMoveMode, setIsMoveMode] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const [dragDelta, setDragDelta] = useState<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const [alignmentGuides, setAlignmentGuides] = useState<{ x: number | null; y: number | null }>({
+    x: null,
+    y: null,
+  });
+  const dragStartRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    initialX: number;
+    initialY: number;
+    hasDragged: boolean;
+  } | null>(null);
+
   // Helper to push history
   const pushHistory = useCallback(
     (newAnnotations: AnyEditorAnnotation[], newReplacements: TextReplacementRequest[]) => {
@@ -150,39 +168,7 @@ export function EditPdfTool() {
     setInlineEditingId(null);
   }, [historyFuture, annotations, pendingReplacements]);
 
-  // Global Keyboard Shortcuts (Undo, Redo, Esc, Delete)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // If user is currently typing in an input or textarea, don't hijack keyboard shortcuts
-      const isInput =
-        document.activeElement?.tagName === "INPUT" ||
-        document.activeElement?.tagName === "TEXTAREA";
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
-        if (!isInput) {
-          e.preventDefault();
-          handleUndo();
-        }
-      } else if (
-        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "z") ||
-        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y")
-      ) {
-        if (!isInput) {
-          e.preventDefault();
-          handleRedo();
-        }
-      } else if (e.key === "Escape") {
-        if (inlineEditingId) {
-          setInlineEditingId(null);
-        } else {
-          setSelectedItemId(null);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleUndo, handleRedo, inlineEditingId]);
 
   // Load uploaded PDF document
   const handleFileSelected = async (files: File[]) => {
@@ -441,9 +427,26 @@ export function EditPdfTool() {
       isItalic: item.isItalic,
     };
 
+    const newWidth = Math.max(
+      item.width,
+      Math.round(item.width * (inlineDraftText.length / Math.max(item.text.length, 1)))
+    );
+
+    setDetectedItems((prev) =>
+      prev.map((it) =>
+        it.id === item.id
+          ? {
+              ...it,
+              width: newWidth,
+              pdfWidth: Math.round(newWidth / scale),
+            }
+          : it
+      )
+    );
+
     const updated = [
       ...pendingReplacements.filter(
-        (r) => !(r.page === currentPage && r.targetText === item.text)
+        (r) => !(r.page === currentPage && (r.id === item.id || r.targetText === item.text))
       ),
       newReq,
     ];
@@ -451,6 +454,208 @@ export function EditPdfTool() {
     pushHistory([...annotations], updated);
     setInlineEditingId(null);
   };
+
+  // Commit Movement of Text Object (Sejda-Style Drag & Keyboard Positioning)
+  const commitItemMovement = useCallback(
+    (item: DetectedTextItem, finalX: number, finalY: number) => {
+      if (!pdfCanvasRef.current || !fileBuffer) return;
+
+      const canvas = pdfCanvasRef.current;
+      const pdfX = Math.max(0, Math.round(finalX / scale));
+      const pdfY = Math.max(0, Math.round((canvas.height - (finalY + item.height)) / scale));
+
+      setDetectedItems((prev) =>
+        prev.map((it) =>
+          it.id === item.id
+            ? {
+                ...it,
+                x: finalX,
+                y: finalY,
+                pdfX,
+                pdfY,
+              }
+            : it
+        )
+      );
+
+      const existingReq = pendingReplacements.find(
+        (r) => r.page === currentPage && (r.id === item.id || r.targetText === item.text)
+      );
+
+      const targetReplacementText = existingReq ? existingReq.replacementText : item.text;
+      const newReq: TextReplacementRequest = {
+        id: item.id,
+        page: currentPage,
+        targetText: item.text,
+        replacementText: targetReplacementText,
+        textColor: existingReq?.textColor || item.color || "#000000",
+        x: pdfX,
+        y: pdfY,
+        fontSize: existingReq?.fontSize || item.fontSize,
+        originalWidth: Math.round(item.width / scale),
+        isBold: existingReq?.isBold ?? item.isBold,
+        isItalic: existingReq?.isItalic ?? item.isItalic,
+      };
+
+      const updated = [
+        ...pendingReplacements.filter(
+          (r) => !(r.page === currentPage && (r.id === item.id || r.targetText === item.text))
+        ),
+        newReq,
+      ];
+
+      pushHistory([...annotations], updated);
+    },
+    [scale, fileBuffer, currentPage, pendingReplacements, annotations, pushHistory]
+  );
+
+  const handleTextPointerDown = (item: DetectedTextItem, e: React.PointerEvent) => {
+    if (inlineEditingId === item.id) return;
+    if (e.button !== 0) return;
+
+    setSelectedItemId(item.id);
+    dragStartRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      initialX: item.x,
+      initialY: item.y,
+      hasDragged: false,
+    };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handleTextPointerMove = (item: DetectedTextItem, e: React.PointerEvent) => {
+    if (!dragStartRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - dragStartRef.current.startX;
+    const dy = e.clientY - dragStartRef.current.startY;
+
+    if (!dragStartRef.current.hasDragged && Math.hypot(dx, dy) > 3) {
+      dragStartRef.current.hasDragged = true;
+      setIsDragging(true);
+      setActiveDragId(item.id);
+    }
+
+    if (dragStartRef.current.hasDragged) {
+      const canvas = pdfCanvasRef.current;
+      const canvasWidth = canvas ? canvas.width : 800;
+      const canvasHeight = canvas ? canvas.height : 1000;
+
+      let targetX = dragStartRef.current.initialX + dx;
+      let targetY = dragStartRef.current.initialY + dy;
+
+      targetX = Math.max(0, Math.min(canvasWidth - item.width, targetX));
+      targetY = Math.max(0, Math.min(canvasHeight - item.height, targetY));
+
+      let guideX: number | null = null;
+      let guideY: number | null = null;
+
+      if (!e.altKey) {
+        const centerX = canvasWidth / 2;
+        const itemCenterX = targetX + item.width / 2;
+        if (Math.abs(itemCenterX - centerX) < 6) {
+          targetX = centerX - item.width / 2;
+          guideX = centerX;
+        }
+
+        for (const neighbor of detectedItems) {
+          if (neighbor.id === item.id) continue;
+          if (Math.abs(neighbor.x - targetX) < 5) {
+            targetX = neighbor.x;
+            guideX = neighbor.x;
+          }
+          if (Math.abs(neighbor.y - targetY) < 5) {
+            targetY = neighbor.y;
+            guideY = neighbor.y;
+          }
+        }
+      }
+
+      setAlignmentGuides({ x: guideX, y: guideY });
+      setDragDelta({
+        dx: targetX - dragStartRef.current.initialX,
+        dy: targetY - dragStartRef.current.initialY,
+      });
+    }
+  };
+
+  const handleTextPointerUp = (item: DetectedTextItem, e: React.PointerEvent) => {
+    if (!dragStartRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
+
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {}
+
+    if (dragStartRef.current.hasDragged) {
+      const finalX = dragStartRef.current.initialX + dragDelta.dx;
+      const finalY = dragStartRef.current.initialY + dragDelta.dy;
+      commitItemMovement(item, finalX, finalY);
+    }
+
+    dragStartRef.current = null;
+    setIsDragging(false);
+    setActiveDragId(null);
+    setDragDelta({ dx: 0, dy: 0 });
+    setAlignmentGuides({ x: null, y: null });
+  };
+
+  // Global Keyboard Shortcuts (Undo, Redo, Esc, Delete, Arrow-Key Move)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isInput =
+        document.activeElement?.tagName === "INPUT" ||
+        document.activeElement?.tagName === "TEXTAREA";
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        if (!isInput) {
+          e.preventDefault();
+          handleUndo();
+        }
+      } else if (
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "z") ||
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y")
+      ) {
+        if (!isInput) {
+          e.preventDefault();
+          handleRedo();
+        }
+      } else if (e.key === "Escape") {
+        if (inlineEditingId) {
+          setInlineEditingId(null);
+        } else {
+          setSelectedItemId(null);
+        }
+      } else if (
+        selectedItem &&
+        !inlineEditingId &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
+      ) {
+        if (!isInput) {
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 1;
+          const canvas = pdfCanvasRef.current;
+          const maxX = canvas ? canvas.width - selectedItem.width : 1000;
+          const maxY = canvas ? canvas.height - selectedItem.height : 1000;
+
+          let newX = selectedItem.x;
+          let newY = selectedItem.y;
+
+          if (e.key === "ArrowLeft") newX = Math.max(0, selectedItem.x - step);
+          if (e.key === "ArrowRight") newX = Math.min(maxX, selectedItem.x + step);
+          if (e.key === "ArrowUp") newY = Math.max(0, selectedItem.y - step);
+          if (e.key === "ArrowDown") newY = Math.min(maxY, selectedItem.y + step);
+
+          commitItemMovement(selectedItem, newX, newY);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleUndo, handleRedo, inlineEditingId, selectedItem, commitItemMovement]);
 
   // Redact and permanently excise selected text (Rule 6 Compliance)
   const handleRedactSelectedItem = () => {
@@ -1098,6 +1303,20 @@ export function EditPdfTool() {
                 onMouseLeave={stopDrawing}
               />
 
+              {/* Dynamic Alignment Guides Overlay (During Sejda-Style Drag) */}
+              {alignmentGuides.x !== null && (
+                <div
+                  className="absolute top-0 bottom-0 pointer-events-none z-40 border-l border-dashed border-blue-500"
+                  style={{ left: `${alignmentGuides.x}px` }}
+                />
+              )}
+              {alignmentGuides.y !== null && (
+                <div
+                  className="absolute left-0 right-0 pointer-events-none z-40 border-t border-dashed border-blue-500"
+                  style={{ top: `${alignmentGuides.y}px` }}
+                />
+              )}
+
               {/* Contextual Floating Text Toolbar (When Existing Text is Selected) */}
               {selectedItem && (
                 <ContextualTextToolbar
@@ -1121,6 +1340,8 @@ export function EditPdfTool() {
                   }}
                   onRedact={handleRedactSelectedItem}
                   onDuplicate={handleDuplicateSelectedItem}
+                  isMoveMode={isMoveMode}
+                  onToggleMoveMode={() => setIsMoveMode(!isMoveMode)}
                   onDelete={() => {
                     handleRedactSelectedItem();
                   }}
@@ -1131,44 +1352,78 @@ export function EditPdfTool() {
                 />
               )}
 
-              {/* Existing PDF Text Bounding Boxes (Hover Highlight, Selection Outline & Inline Editing) */}
+              {/* Existing PDF Text Bounding Boxes (Hover Highlight, Move Cursor & Natural Inline Editing) */}
               {detectedItems.map((item) => {
                 const isSelected = selectedItemId === item.id;
                 const isEditing = inlineEditingId === item.id;
                 const activeItemExpansion = isEditing ? currentExpansion : null;
-                const dynamicWidth = activeItemExpansion
-                  ? Math.max(item.width, activeItemExpansion.measuredWidth + 16)
-                  : item.width;
 
                 const queuedReq = currentPageReplacements.find(
-                  (r) => r.targetText === item.text
+                  (r) => r.id === item.id || r.targetText === item.text
                 );
                 const isQueued = !!queuedReq;
                 const isRedacted = queuedReq?.replacementText === "";
+
+                // Natural expanding width for editing or committed replacement
+                const replacementWidth =
+                  queuedReq && !isRedacted
+                    ? Math.max(
+                        item.width,
+                        Math.round(
+                          item.width *
+                            (queuedReq.replacementText.length / Math.max(item.text.length, 1))
+                        )
+                      ) + 12
+                    : item.width;
+
+                const dynamicWidth = isEditing
+                  ? activeItemExpansion
+                    ? Math.max(item.width, activeItemExpansion.measuredWidth + 16)
+                    : item.width
+                  : replacementWidth;
+
+                const itemRenderX = activeDragId === item.id ? item.x + dragDelta.dx : item.x;
+                const itemRenderY = activeDragId === item.id ? item.y + dragDelta.dy : item.y;
 
                 return (
                   <div
                     key={item.id}
                     onClick={(e) => handleSelectTextItem(item, e)}
                     onDoubleClick={(e) => handleDoubleClickTextItem(item, e)}
-                    title={`Click to select, double-click to edit: "${item.text}"`}
-                    className={`absolute z-20 transition-all group ${
+                    onPointerDown={(e) => handleTextPointerDown(item, e)}
+                    onPointerMove={(e) => handleTextPointerMove(item, e)}
+                    onPointerUp={(e) => handleTextPointerUp(item, e)}
+                    title={
+                      isEditing
+                        ? "Editing text inline"
+                        : isSelected || isMoveMode
+                        ? "Drag to move or double-click to edit"
+                        : `Click to select, double-click to edit: "${item.text}"`
+                    }
+                    className={`absolute z-20 transition-colors group select-none ${
                       isEditing
                         ? "ring-2 ring-blue-500 bg-white shadow-lg z-30"
                         : isSelected
-                        ? "ring-2 ring-primary bg-primary/15 border border-primary"
+                        ? "ring-2 ring-blue-500 bg-blue-500/10 border border-blue-500"
                         : isRedacted
                         ? "bg-rose-500/20 border border-rose-500"
                         : isQueued
                         ? "bg-emerald-500/20 border border-emerald-500"
-                        : "hover:border-dashed hover:border-blue-500 hover:bg-blue-500/10 cursor-pointer"
+                        : "hover:border-dashed hover:border-blue-500 hover:bg-blue-500/10"
                     }`}
                     style={{
-                      left: `${item.x}px`,
-                      top: `${item.y}px`,
-                      width: isEditing ? `${dynamicWidth}px` : `${item.width}px`,
-                      minWidth: `${item.width}px`,
+                      left: `${itemRenderX}px`,
+                      top: `${itemRenderY}px`,
+                      width: `${dynamicWidth}px`,
+                      minWidth: `${Math.max(item.width, dynamicWidth)}px`,
                       height: `${item.height}px`,
+                      cursor: isEditing
+                        ? "text"
+                        : isSelected || isMoveMode
+                        ? isDragging
+                          ? "grabbing"
+                          : "move"
+                        : "pointer",
                     }}
                   >
                     {/* INLINE EDITING OVERLAY (Natural Auto-Expanding Text Typing) */}
@@ -1215,22 +1470,26 @@ export function EditPdfTool() {
                       </div>
                     ) : (
                       <>
-                        {/* Display queued replacement text over original visual */}
+                        {/* Display queued replacement text over original visual with solid whiteout masking */}
                         {isQueued && !isRedacted && (
                           <div
-                            className="absolute inset-0 bg-white/95 px-0.5 flex items-center overflow-hidden whitespace-nowrap text-primary font-semibold"
+                            className="absolute inset-0 bg-white px-1 flex items-center whitespace-nowrap text-zinc-900 shadow-sm border border-emerald-500/40 rounded-sm z-10"
                             style={{
                               fontSize: `${item.fontSize * scale}px`,
                               fontFamily: item.fontFamily,
+                              fontWeight: item.isBold ? "bold" : "normal",
+                              fontStyle: item.isItalic ? "italic" : "normal",
+                              color: queuedReq?.textColor || item.color || "#000000",
+                              minWidth: "100%",
                             }}
                           >
                             {queuedReq?.replacementText}
                           </div>
                         )}
 
-                        {/* Redacted indicator */}
+                        {/* Redacted indicator with solid white background to excise canvas rendering */}
                         {isRedacted && (
-                          <div className="absolute inset-0 bg-rose-600/90 text-white text-[9px] font-bold flex items-center justify-center tracking-wider uppercase">
+                          <div className="absolute inset-0 bg-white border border-dashed border-rose-500 text-rose-600 text-[10px] font-bold flex items-center justify-center tracking-wider uppercase z-10">
                             [REDACTED]
                           </div>
                         )}
