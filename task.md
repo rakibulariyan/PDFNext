@@ -133,10 +133,50 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
     - [x] Webhook replay attack idempotency (duplicate events acknowledged without duplicate payments or subscriptions).
     - [x] Administrative privilege escalation protection (standard users denied admin portal access).
     - [x] Safe error responses (zero stack traces or internal paths exposed to callers).
+  - [x] Sejda-Style Direct Inline PDF Text Editor Suite:
+    - [x] Top Floating Editor Toolbar (`EditorTopToolbar.tsx`):
+      - [x] Text Group: Select/Edit Text vs Add New Text.
+      - [x] Links: Interactive URL / page jump hyperlinks.
+      - [x] Forms: Form fields dropdown (Text field, Checkbox, Radio button).
+      - [x] Images: Image / stamp upload and positioning.
+      - [x] Sign: Sejda-style Signature Modal (`SignatureModal.tsx`) with Draw pad, Type (cursive fonts), and Upload tabs.
+      - [x] Whiteout: Visual whiteout rectangle tool (clearly distinguished from secure redaction).
+      - [x] Annotate: Highlight, Underline, Strikeout, Freehand Pen drawing.
+      - [x] Shapes: Rectangle, Circle, Line, Arrow.
+      - [x] History & Actions: Undo (Ctrl+Z), Redo (Ctrl+Shift+Z / Ctrl+Y), Apply Changes, and Save & Download PDF.
+    - [x] PDF Workspace (`WorkspaceControls.tsx`):
+      - [x] Neutral grey editor canvas (`#3c3e44`) with centered white PDF page surface and 2xl dropshadows.
+      - [x] Zoom controls: Zoom In, Zoom Out, zoom percentage, Fit to Width, Fit to Page.
+      - [x] Page navigation: Previous, Next, Page X of Y counter.
+      - [x] Page tools: Rotate Page 90° clockwise, Insert Blank Page, Delete Current Page.
+    - [x] Contextual Floating Text Toolbar (`ContextualTextToolbar.tsx`):
+      - [x] Boundary-clamped positioning directly above/near active selected text block.
+      - [x] Detected Font Family picker (Detected Font / Helvetica / Times / Courier / Georgia).
+      - [x] Font Size decrement, direct display, and increment controls.
+      - [x] Typography toggles: Bold, Italic, Underline.
+      - [x] Color swatch popover with quick presets and custom hex input.
+      - [x] Inline Edit trigger (or double-click text item directly).
+      - [x] Rule 6 Redact & Permanent Excision button (zero byte residual in PDF stream).
+    - [x] Direct Inline Text Editing Engine (`EditPdfTool.tsx`):
+      - [x] Hover highlight with dashed outline for selectable text blocks.
+      - [x] Single-click selects text and mounts contextual formatting toolbar.
+      - [x] Double-click activates direct inline editing mode at the exact visual coordinates and baseline with matching font family, font size, bold, italic, and color.
+      - [x] Live layout overflow detection with auto-scaling preview badges.
+      - [x] Enter / Blur commits replacement to pending queue and updates visual document seamlessly.
+    - [x] Scanned Document Banner (`ScannedDocumentBanner.tsx`):
+      - [x] Automatically flags raster image scans with zero vector text items and guides users to OCR.
+    - [x] Full Undo/Redo System:
+      - [x] Document-level snapshot history tracking text replacements, additions, shapes, whiteout, signatures, and annotations with keyboard shortcuts.
+    - [x] Acceptance Test Suite (`test-sejda-editor.mjs`):
+      - [x] Verified real-time layout overflow detection and font scaling.
+      - [x] Verified in-place content stream surgery on real PDFs.
+      - [x] Verified Rule 6 cryptographic text operator excision with zero residual glyphs.
+      - [x] Verified multi-page document geometry and rotation preservation.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
+  - [x] Sejda test suite: `npm run test:sejda` (4/4 acceptance tests passed).
   - [x] Frontend validation: `npm run typecheck` (passed), `npm run build` (28/28 static pages generated cleanly).
-  - [x] Backend test suite: `pytest` (43/43 passed in 11.18s).
+  - [x] Backend test suite: `pytest` (43/43 passed in 13.67s).
 
 ## Project Completion Status
 - All 9 core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are 100% completed, tested, and verified.

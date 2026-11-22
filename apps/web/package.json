@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:engines": "node scripts/test-pdf-engines.mjs",
     "test:poc": "node scripts/poc-pdf-text-editor.mjs",
+    "test:sejda": "node scripts/test-sejda-editor.mjs",
     "generate:fixtures": "node scripts/create-test-fixtures.mjs"
   },
   "dependencies": {

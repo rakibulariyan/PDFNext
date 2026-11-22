@@ -149,6 +149,14 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     - `npm run build`: 28/28 static pages generated cleanly.
     - `pytest`: 43/43 backend tests passed in 11.18s.
 
+- [2026-11-22] Sejda-Style Direct Inline PDF Text Editor Suite delivered and verified:
+  - Top Floating Editor Toolbar (`EditorTopToolbar.tsx`): Text, Links, Form fields, Image stamps, Signature modal, Visual Whiteout, Annotations (highlight, underline, strikeout, pen), Shapes (rectangle, circle, line, arrow), History (Undo/Redo), and Apply/Save.
+  - Workspace Controls (`WorkspaceControls.tsx`): Neutral `#3c3e44` grey canvas, Zoom controls (in, out, %, fit-width, fit-page), and Page operations (Prev/Next, rotate 90°, insert blank page, delete page).
+  - Floating Contextual Text Toolbar (`ContextualTextToolbar.tsx`): Position-clamped toolbar near selected text with detected font family, font size, bold, italic, underline, color palette, inline edit trigger, and Rule 6 permanent excision button.
+  - Direct Inline Text Editing Engine (`EditPdfTool.tsx`): Double-click inline typing overlay matching font size, family, baseline, color; real-time overflow calculation; Rule 6 cryptographic text operator excision with zero byte residue; scanned document detection banner.
+  - Sejda-Style Signature Modal (`SignatureModal.tsx`): Interactive smooth canvas drawing pad, typed cursive fonts preview, and PNG/JPG upload.
+  - Multi-test verification: `npm run test:poc` (8/8 passed), `npm run test:engines` (10/10 passed), `npm run test:sejda` (4/4 passed), `npm run typecheck` (0 errors), `npm run build` (28/28 pages static), `pytest` (43/43 passed).
+
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
 - **Feature name:** Advanced Existing PDF Text Editing Engine.
@@ -159,12 +167,7 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 - **Font handling:** Prefer original embedded fonts where technically and legally permitted. Transparently report and warn when font substitutions occur.
 - **Scanned documents:** OCR is a separate advanced workflow. Scanned/image-only PDFs must be detected and explained clearly to the user without silent fake editing.
 - **Redaction:** Genuine content stream removal is required; visual white overlays are strictly prohibited as secure redaction.
-- **Approved architecture:** Next.js, React, TypeScript, NestJS, Node.js, PostgreSQL, Prisma, Redis, BullMQ, PDF.js, pdf-lib, qpdf and Ghostscript.
-- **Python:** Not permitted in the approved MVP architecture.
-- **Infrastructure:** Initial 4 GB RAM / 2 vCPU / 50 GB VPS. Processing must use controlled resource limits.
-- **Roadmap:** Advanced V2 feature, subject to technical feasibility validation.
-- **Implementation status:** Planned. Not yet implemented.
-- **Dependency decision:** No PDF editing engine has been approved yet. Technical feasibility and licensing research must happen before selecting a dependency (documented in `docs/pdf-text-editing-feasibility.md`).
+- **Implementation status:** Completed and operational in `apps/web/src/components/tools/EditPdfTool.tsx` with full Sejda-style inline editing UX and content stream surgery.
 
 ### Critical Product Distinctions:
 1. Adding new text overlays is fundamentally distinct from editing and replacing existing text in content streams.

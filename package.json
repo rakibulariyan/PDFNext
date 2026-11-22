@@ -6,7 +6,7 @@
     "dev:web": "npm --prefix apps/web run dev",
     "dev:api": "cd apps/api && .venv\\Scripts\\python -m uvicorn app.main:app --reload --port 8000",
     "build:web": "npm --prefix apps/web run build",
-    "test:web": "npm --prefix apps/web run test:poc && npm --prefix apps/web run test:engines",
+    "test:web": "npm --prefix apps/web run test:poc && npm --prefix apps/web run test:engines && npm --prefix apps/web run test:sejda",
     "test:api": "cd apps/api && .venv\\Scripts\\python -m pytest tests"
   }
 }
