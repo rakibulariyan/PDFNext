@@ -166,10 +166,10 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] Contiguous line/phrase text grouping in `text-extractor.ts`.
       - [x] Single-click selects text, double-click enters inline editing with auto-expanding input.
     - [x] Acceptance Test Suite (`test-sejda-editor.mjs`):
-      - [x] 8/8 comprehensive acceptance tests verified including drag positioning and coordinate relocation.
+      - [x] 9/9 comprehensive acceptance tests verified including drag positioning, coordinate relocation, module imports, and zoom coordinate scaling.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
-  - [x] Sejda test suite: `npm run test:sejda` (8/8 acceptance tests passed).
+  - [x] Sejda test suite: `npm run test:sejda` (9/9 acceptance tests passed).
   - [x] Frontend validation: `npm run typecheck` (passed).
   - [x] Backend test suite: `pytest` (43/43 passed).
 
