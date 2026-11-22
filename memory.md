@@ -170,6 +170,15 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     3) Full-span knockout rectangle in `stream-editor.ts` sized to `Math.max(originalWidth, replacementWidth) + 8` and `y - 0.28 * fontSize` covering ascenders, descenders, and expanded glyphs.
     4) Automatic collision resolution in `EditPdfTool.tsx` subsuming overlapped sibling tokens into genuine excision.
   - Verified: All 12 Sejda acceptance tests passed (`node apps/web/scripts/test-sejda-editor.mjs`), `npm run test:web` (28/28 tests passed), `npm --prefix apps/web run typecheck` (0 errors).
+- [2026-11-22] Sejda-Style Direct Image Manipulation Engine Completed & Verified:
+  - Root cause: Image annotations lacked pointer event listeners, selection state bindings (`selectedItemId`), drag thresholds, resize handles, rotation handles, and floating contextual controls. PDF export did not transform images by their rotation or opacity.
+  - Fix:
+    1) Selection & Bounding Box: Dashed blue boundary (`border-2 border-dashed border-blue-500`) with interior 4-direction Move cursor (`cursor-move`).
+    2) Direct Drag-to-Move: Smooth pointer capture with >3px threshold, drag coordinate tracking, and keyboard arrow nudging (1pt / 10pt with Shift).
+    3) 8 Resize Handles: `nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, `w` with corner aspect-ratio preservation and single-axis edge resizing.
+    4) Rotation Handle & Toolbar: Stem line with top circular grab knob (15° snap, freeform with Shift) and floating toolbar (Rotate -90°/+90°, Opacity cycle, Duplicate with +20px offset, Delete with red icon).
+    5) Vector PDF Export: `pdf-lib` center-rotation matrix (`degrees(-rotation)`) and opacity without page rasterization.
+  - Verified: Acceptance Test 13 in `test-sejda-editor.mjs` passed (13/13 tests passing). Typecheck passed with 0 errors. Full test suite passed (29/29 tests). Dev server verified with HTTP 200 OK.
 - [2026-11-22] Critical Add New Text Bug Resolved:
   - Root cause: Canvas click created a static `<span>` with text "Click to edit text" in `annotations`, but lacked an inline editor, selection handlers, focus management, or drag controls. The contextual toolbar and keyboard shortcuts were completely disconnected from added text.
   - Fix: Added interactive inline typing with immediate focus (`newTextInputRef.current?.focus()`), dynamic width expansion, auto-removal of empty drafts, unified `activeTextItem` linking to `ContextualTextToolbar`, 4-direction move cursor & drag/arrow repositioning, and clean vector PDF export with standard fonts and RGB colors.

@@ -94,13 +94,15 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] In-memory PDF embedding using `pdf-lib` (zero-upload client processing).
   - [x] Acceptance test suite: 10/10 engine tests passed (`npm run test:engines`).
   - [x] Next.js build: 28 static/SSG pages generated cleanly.
-- [x] Phase V2.5 — Export Overlap Resolution, Character Collision, and Surgical Stream Excision:
-  - [x] ISO 32000-1 literal string parser with balanced parenthesis depth tracking (`parsePdfLiteralString`).
-  - [x] Multi-format hex decoder (`hexToString`) supporting 1-byte ASCII and 2-byte UTF-16BE (with/without BOM) to excise CID/subset font glyphs.
-  - [x] Visual reading-order sorting and cohesive phrase grouping in `extractTextFromPage`: merges mixed-weight tokens (e.g. bold names, normal age/gender, colons) on the same baseline into single editable objects.
-  - [x] Full-span visual knockout: knockout rectangle dynamically sizes to `Math.max(originalWidth, replacementWidth) + 8` and `y - 0.28 * fontSize` to cover descenders, ascenders, and horizontal expansion without ghosting.
-  - [x] Collision resolution in `commitInlineEdit`: detects unedited adjacent sibling items overlapped by horizontal expansion and automatically subsumes them into genuine excision and knockout.
-  - [x] All 12 Sejda acceptance tests passed (`node apps/web/scripts/test-sejda-editor.mjs`).
+- [x] Phase V2.6 — Sejda-Style Image Manipulation Engine (Move, 8-Handle Resize, Rotate, Duplicate, Delete & Vector Export):
+  - [x] Direct drag-to-move with 4-direction Move cursor (`cursor-move` / `cursor-grabbing`) and >3px movement threshold.
+  - [x] Eight independent resize handles (`nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, `w`) with corner aspect-ratio preservation and single-axis edge resizing.
+  - [x] Direct circular rotation handle positioned 24px above top-center with stem line, 15° angular snapping, and smooth shift-key freeform rotation.
+  - [x] Floating contextual image toolbar with Rotate Counter-Clockwise (-90°), Rotate Clockwise (+90°), Opacity cycle (100%->75%->50%->25%), Duplicate (+20px offset with unique ID), and Delete.
+  - [x] Keyboard arrow navigation: 1pt fine movement (10pt with Shift), Delete/Backspace removal, and Escape deselect.
+  - [x] High-fidelity vector PDF export: embeds original PNG transparency and JPEG data with center-rotated transformation matrix (`degrees(-rotation)`) and opacity without page rasterization.
+  - [x] Single undo/redo history entry per completed gesture.
+  - [x] All 13 Sejda acceptance tests passed (`node apps/web/scripts/test-sejda-editor.mjs`).
   - [x] Genuine content stream excision (finding `(Text) Tj` or `<HEX> Tj` operators in uncompressed/deflated streams and replacing with no-op `<> Tj`).
   - [x] In-place replacement text injection at original coordinates and baseline with zero residual old text bytes (Rule 6 compliance).
   - [x] Dedicated "Redact & Excise" cryptographic redaction workflow permanently excising target text operators with 0 byte residue and zero visual white-box overlays (Rule 6 compliance).

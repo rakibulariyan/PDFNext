@@ -144,6 +144,15 @@ export interface ImageStampAnnotation {
   width: number;
   height: number;
   name?: string;
+  rotation?: number;
+  opacity?: number;
+  flipHorizontal?: boolean;
+  flipVertical?: boolean;
+  aspectRatio?: number;
+  pdfX?: number;
+  pdfY?: number;
+  pdfWidth?: number;
+  pdfHeight?: number;
 }
 
 export interface SignatureAnnotation {
@@ -156,6 +165,16 @@ export interface SignatureAnnotation {
   y: number;
   width: number;
   height: number;
+  name?: string;
+  rotation?: number;
+  opacity?: number;
+  flipHorizontal?: boolean;
+  flipVertical?: boolean;
+  aspectRatio?: number;
+  pdfX?: number;
+  pdfY?: number;
+  pdfWidth?: number;
+  pdfHeight?: number;
 }
 
 export interface WhiteoutAnnotation {

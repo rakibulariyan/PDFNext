@@ -13,6 +13,10 @@ import {
   ExternalLink,
   ShieldAlert,
   Sparkles,
+  RotateCw,
+  RotateCcw,
+  Copy,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -322,6 +326,16 @@ export function EditPdfTool() {
       (currentPageAnnotations.find(
         (a) => a.id === selectedItemId && a.type === "text"
       ) as TextAnnotation) || null
+    );
+  }, [selectedItemId, currentPageAnnotations]);
+
+  // Selected image or signature annotation lookup
+  const selectedImage = useMemo(() => {
+    if (!selectedItemId) return null;
+    return (
+      (currentPageAnnotations.find(
+        (a) => a.id === selectedItemId && (a.type === "image" || a.type === "signature")
+      ) as ImageStampAnnotation | SignatureAnnotation) || null
     );
   }, [selectedItemId, currentPageAnnotations]);
 
@@ -945,12 +959,63 @@ export function EditPdfTool() {
             pushHistory(updated, [...pendingReplacements]);
           }
         }
+      } else if (
+        selectedImage &&
+        !inlineEditingId &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
+      ) {
+        if (!isInput) {
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 1;
+          const canvas = pdfCanvasRef.current;
+          const maxX = canvas ? canvas.width - selectedImage.width : 2000;
+          const maxY = canvas ? canvas.height - selectedImage.height : 2000;
+
+          let newX = selectedImage.x;
+          let newY = selectedImage.y;
+          if (e.key === "ArrowLeft") newX = Math.max(0, selectedImage.x - step);
+          if (e.key === "ArrowRight") newX = Math.min(maxX, selectedImage.x + step);
+          if (e.key === "ArrowUp") newY = Math.max(0, selectedImage.y - step);
+          if (e.key === "ArrowDown") newY = Math.min(maxY, selectedImage.y + step);
+
+          const canvasHeight = canvas ? canvas.height : 1000;
+          const pdfX = Math.max(0, Math.round(newX / scale));
+          const pdfY = Math.max(0, Math.round((canvasHeight - (newY + selectedImage.height)) / scale));
+
+          const updated = annotations.map((a) =>
+            a.id === selectedImage.id
+              ? { ...a, x: newX, y: newY, pdfX, pdfY }
+              : a
+          );
+          setAnnotations(updated);
+          pushHistory(updated, [...pendingReplacements]);
+        }
+      } else if (
+        selectedImage &&
+        !inlineEditingId &&
+        (e.key === "Delete" || e.key === "Backspace") &&
+        !isInput
+      ) {
+        e.preventDefault();
+        handleDeleteAnnotation(selectedImage.id);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleUndo, handleRedo, inlineEditingId, selectedItem, commitItemMovement]);
+  }, [
+    handleUndo,
+    handleRedo,
+    inlineEditingId,
+    selectedItem,
+    commitItemMovement,
+    activeTextItem,
+    selectedAnnotation,
+    selectedImage,
+    scale,
+    annotations,
+    pendingReplacements,
+  ]);
 
   // Redact and permanently excise selected text (Rule 6 Compliance)
   const handleRedactSelectedItem = () => {
@@ -1235,6 +1300,254 @@ export function EditPdfTool() {
     }
   };
 
+  // Image Transformations: Move, Resize, Rotate, Duplicate, Opacity
+  const handleRotateImage = (imgId: string, deltaDeg: number) => {
+    const updated = annotations.map((a) => {
+      if (a.id === imgId && (a.type === "image" || a.type === "signature")) {
+        const currentRot = a.rotation || 0;
+        const newRot = ((currentRot + deltaDeg) % 360 + 360) % 360;
+        return { ...a, rotation: newRot };
+      }
+      return a;
+    });
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
+  };
+
+  const handleCycleOpacity = (imgId: string) => {
+    const updated = annotations.map((a) => {
+      if (a.id === imgId && (a.type === "image" || a.type === "signature")) {
+        const current = typeof a.opacity === "number" ? a.opacity : 1;
+        const next = current <= 0.26 ? 1 : current <= 0.51 ? 0.25 : current <= 0.76 ? 0.5 : 0.75;
+        return { ...a, opacity: next };
+      }
+      return a;
+    });
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
+  };
+
+  const handleDuplicateImage = (imgId: string) => {
+    const target = annotations.find((a) => a.id === imgId) as (ImageStampAnnotation | SignatureAnnotation | undefined);
+    if (!target) return;
+    const canvas = pdfCanvasRef.current;
+    const maxX = canvas ? canvas.width - target.width : 2000;
+    const maxY = canvas ? canvas.height - target.height : 2000;
+    const newId = `img_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const newImg: ImageStampAnnotation = {
+      ...target,
+      type: "image",
+      id: newId,
+      x: Math.min(maxX, target.x + 20),
+      y: Math.min(maxY, target.y + 20),
+    };
+    const updated = [...annotations, newImg];
+    setAnnotations(updated);
+    setSelectedItemId(newId);
+    pushHistory(updated, [...pendingReplacements]);
+  };
+
+  const handleImagePointerDown = (
+    img: ImageStampAnnotation | SignatureAnnotation,
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    setSelectedItemId(img.id);
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const startX = img.x;
+    const startY = img.y;
+    let hasMoved = false;
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      const dx = (moveEvt.clientX - startClientX) / scale;
+      const dy = (moveEvt.clientY - startClientY) / scale;
+      if (!hasMoved && Math.hypot(dx, dy) > 3) {
+        hasMoved = true;
+      }
+      if (hasMoved) {
+        const canvas = pdfCanvasRef.current;
+        const maxX = canvas ? canvas.width - 20 : 2000;
+        const maxY = canvas ? canvas.height - 20 : 2000;
+        const nextX = Math.max(0, Math.min(maxX, Math.round(startX + dx)));
+        const nextY = Math.max(0, Math.min(maxY, Math.round(startY + dy)));
+
+        setAnnotations((prev) =>
+          prev.map((a) => (a.id === img.id ? { ...a, x: nextX, y: nextY } : a))
+        );
+      }
+    };
+
+    const onPointerUp = (upEvt: PointerEvent) => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      if (hasMoved) {
+        const dx = (upEvt.clientX - startClientX) / scale;
+        const dy = (upEvt.clientY - startClientY) / scale;
+        const canvas = pdfCanvasRef.current;
+        const canvasHeight = canvas ? canvas.height : 1000;
+        const finalX = Math.max(0, Math.round(startX + dx));
+        const finalY = Math.max(0, Math.round(startY + dy));
+        const pdfX = Math.max(0, Math.round(finalX / scale));
+        const pdfY = Math.max(0, Math.round((canvasHeight - (finalY + img.height)) / scale));
+
+        setAnnotations((prev) => {
+          const updated = prev.map((a) =>
+            a.id === img.id ? { ...a, x: finalX, y: finalY, pdfX, pdfY } : a
+          );
+          pushHistory(updated, [...pendingReplacements]);
+          return updated;
+        });
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
+
+  const handleResizePointerDown = (
+    img: ImageStampAnnotation | SignatureAnnotation,
+    handle: "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w",
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const startX = img.x;
+    const startY = img.y;
+    const startW = img.width;
+    const startH = img.height;
+    const aspectRatio = img.aspectRatio || (startW / Math.max(1, startH));
+    let hasMoved = false;
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      const dx = (moveEvt.clientX - startClientX) / scale;
+      const dy = (moveEvt.clientY - startClientY) / scale;
+      if (!hasMoved && Math.hypot(dx, dy) > 2) {
+        hasMoved = true;
+      }
+      if (hasMoved) {
+        let newX = startX;
+        let newY = startY;
+        let newW = startW;
+        let newH = startH;
+        const keepAspect = !moveEvt.shiftKey;
+
+        if (handle === "se") {
+          newW = Math.max(24, startW + dx);
+          newH = keepAspect ? Math.round(newW / aspectRatio) : Math.max(24, startH + dy);
+        } else if (handle === "e") {
+          newW = Math.max(24, startW + dx);
+        } else if (handle === "s") {
+          newH = Math.max(24, startH + dy);
+        } else if (handle === "sw") {
+          newW = Math.max(24, startW - dx);
+          newH = keepAspect ? Math.round(newW / aspectRatio) : Math.max(24, startH + dy);
+          newX = startX + (startW - newW);
+        } else if (handle === "w") {
+          newW = Math.max(24, startW - dx);
+          newX = startX + (startW - newW);
+        } else if (handle === "ne") {
+          newW = Math.max(24, startW + dx);
+          newH = keepAspect ? Math.round(newW / aspectRatio) : Math.max(24, startH - dy);
+          newY = startY + (startH - newH);
+        } else if (handle === "n") {
+          newH = Math.max(24, startH - dy);
+          newY = startY + (startH - newH);
+        } else if (handle === "nw") {
+          newW = Math.max(24, startW - dx);
+          newH = keepAspect ? Math.round(newW / aspectRatio) : Math.max(24, startH - dy);
+          newX = startX + (startW - newW);
+          newY = startY + (startH - newH);
+        }
+
+        setAnnotations((prev) =>
+          prev.map((a) =>
+            a.id === img.id
+              ? { ...a, x: Math.max(0, newX), y: Math.max(0, newY), width: newW, height: newH }
+              : a
+          )
+        );
+      }
+    };
+
+    const onPointerUp = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      if (hasMoved) {
+        setAnnotations((prev) => {
+          const current = prev.find((a) => a.id === img.id) as (ImageStampAnnotation | SignatureAnnotation | undefined);
+          if (current) {
+            const canvas = pdfCanvasRef.current;
+            const canvasHeight = canvas ? canvas.height : 1000;
+            const pdfX = Math.max(0, Math.round(current.x / scale));
+            const pdfY = Math.max(0, Math.round((canvasHeight - (current.y + current.height)) / scale));
+            const pdfWidth = Math.round(current.width / scale);
+            const pdfHeight = Math.round(current.height / scale);
+
+            const updated = prev.map((a) =>
+              a.id === img.id ? { ...a, pdfX, pdfY, pdfWidth, pdfHeight } : a
+            );
+            pushHistory(updated, [...pendingReplacements]);
+            return updated;
+          }
+          return prev;
+        });
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
+
+  const handleRotatePointerDown = (
+    img: ImageStampAnnotation | SignatureAnnotation,
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+
+    const canvas = pdfCanvasRef.current;
+    if (!canvas) return;
+    const canvasRect = canvas.getBoundingClientRect();
+    const centerX = canvasRect.left + (img.x + img.width / 2) * scale;
+    const centerY = canvasRect.top + (img.y + img.height / 2) * scale;
+    let hasMoved = false;
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      hasMoved = true;
+      const angleRad = Math.atan2(moveEvt.clientY - centerY, moveEvt.clientX - centerX);
+      const angleDeg = (angleRad * 180) / Math.PI + 90;
+      const normalized = ((angleDeg % 360) + 360) % 360;
+      const finalAngle = moveEvt.shiftKey ? Math.round(normalized) : Math.round(normalized / 15) * 15 % 360;
+
+      setAnnotations((prev) =>
+        prev.map((a) => (a.id === img.id ? { ...a, rotation: finalAngle } : a))
+      );
+    };
+
+    const onPointerUp = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      if (hasMoved) {
+        setAnnotations((prev) => {
+          pushHistory(prev, [...pendingReplacements]);
+          return prev;
+        });
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
+
   // Image Upload handler
   const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = e.target.files?.[0];
@@ -1243,18 +1556,31 @@ export function EditPdfTool() {
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string;
-      const newImg: ImageStampAnnotation = {
-        id: `img_${Date.now()}`,
-        type: "image",
-        page: currentPage,
-        dataUrl,
-        x: 80,
-        y: 80,
-        width: 140,
-        height: 90,
-        name: uploadedFile.name,
+      const imgObj = new Image();
+      imgObj.onload = () => {
+        const aspect = imgObj.naturalWidth / Math.max(1, imgObj.naturalHeight);
+        const w = Math.min(220, Math.max(80, Math.round(160 * aspect)));
+        const h = Math.round(w / aspect);
+        const newImg: ImageStampAnnotation = {
+          id: `img_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          type: "image",
+          page: currentPage,
+          dataUrl,
+          x: 100,
+          y: 100,
+          width: w,
+          height: h,
+          aspectRatio: aspect,
+          rotation: 0,
+          opacity: 1,
+          name: uploadedFile.name,
+        };
+        setSelectedItemId(newImg.id);
+        const updated = [...annotations, newImg];
+        setAnnotations(updated);
+        pushHistory(updated, [...pendingReplacements]);
       };
-      pushHistory([...annotations, newImg], [...pendingReplacements]);
+      imgObj.src = dataUrl;
     };
     reader.readAsDataURL(uploadedFile);
   };
@@ -1267,7 +1593,7 @@ export function EditPdfTool() {
     height: number;
   }) => {
     const newSig: SignatureAnnotation = {
-      id: `sig_${Date.now()}`,
+      id: `sig_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: "signature",
       page: currentPage,
       dataUrl: sig.dataUrl,
@@ -1276,16 +1602,24 @@ export function EditPdfTool() {
       y: 100,
       width: sig.width,
       height: sig.height,
+      aspectRatio: sig.width / Math.max(1, sig.height),
+      rotation: 0,
+      opacity: 1,
     };
-    pushHistory([...annotations, newSig], [...pendingReplacements]);
+    setSelectedItemId(newSig.id);
+    const updated = [...annotations, newSig];
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
   };
 
   // Delete Annotation
   const handleDeleteAnnotation = (id: string) => {
-    pushHistory(
-      annotations.filter((a) => a.id !== id),
-      [...pendingReplacements]
-    );
+    if (selectedItemId === id) {
+      setSelectedItemId(null);
+    }
+    const updated = annotations.filter((a) => a.id !== id);
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
   };
 
   // Save & Apply Changes (Genuine Content Stream Surgery + Overlays)
@@ -1420,7 +1754,7 @@ export function EditPdfTool() {
             }
           }
 
-          // 4. Signatures & Images
+          // 4. Signatures & Images (Vector preservation with rotation, opacity, and aspect ratio)
           const pageImages = annotations.filter(
             (a) =>
               a.page === pageNum &&
@@ -1432,15 +1766,39 @@ export function EditPdfTool() {
               .embedPng(imageBytes)
               .catch(() => pdfDoc.embedJpg(imageBytes));
 
-            const pdfX = img.x * scaleX;
-            const pdfY = height - (img.y + img.height) * scaleY;
+            const imgW = img.width * scaleX;
+            const imgH = img.height * scaleY;
+            const imgPdfX = img.x * scaleX;
+            const imgPdfY = height - (img.y + img.height) * scaleY;
+            const rotDeg = ((img.rotation || 0) % 360 + 360) % 360;
+            const opacity = typeof img.opacity === "number" ? img.opacity : 1;
 
-            page.drawImage(embeddedImg, {
-              x: Math.max(0, pdfX),
-              y: Math.max(0, pdfY),
-              width: img.width * scaleX,
-              height: img.height * scaleY,
-            });
+            if (rotDeg !== 0) {
+              const cx = imgPdfX + imgW / 2;
+              const cy = imgPdfY + imgH / 2;
+              const rad = (rotDeg * Math.PI) / 180;
+              const cos = Math.cos(rad);
+              const sin = Math.sin(rad);
+              const rx = cx - ((imgW / 2) * cos - (imgH / 2) * sin);
+              const ry = cy - ((imgW / 2) * sin + (imgH / 2) * cos);
+
+              page.drawImage(embeddedImg, {
+                x: rx,
+                y: ry,
+                width: imgW,
+                height: imgH,
+                rotate: degrees(-rotDeg),
+                opacity,
+              });
+            } else {
+              page.drawImage(embeddedImg, {
+                x: Math.max(0, imgPdfX),
+                y: Math.max(0, imgPdfY),
+                width: imgW,
+                height: imgH,
+                opacity,
+              });
+            }
           }
 
           // 5. Interactive AcroForm Fields
@@ -2082,32 +2440,171 @@ export function EditPdfTool() {
                 .filter((a) => a.type === "signature" || a.type === "image")
                 .map((anno) => {
                   const img = anno as SignatureAnnotation | ImageStampAnnotation;
+                  const isSelected = selectedItemId === img.id;
+                  const rotation = img.rotation || 0;
+                  const opacity = typeof img.opacity === "number" ? img.opacity : 1;
+
                   return (
                     <div
                       key={img.id}
-                      className="absolute z-25 group border border-dashed border-primary/40 p-0.5 rounded bg-white/40"
+                      data-image-id={img.id}
+                      data-selected={isSelected}
+                      className={`absolute z-30 group select-none transition-shadow ${
+                        isSelected
+                          ? "border-2 border-dashed border-blue-500 rounded bg-blue-500/5 shadow-md"
+                          : "border border-transparent hover:border-dashed hover:border-blue-400/60 rounded cursor-pointer"
+                      }`}
                       style={{
                         left: `${img.x}px`,
                         top: `${img.y}px`,
                         width: `${img.width}px`,
                         height: `${img.height}px`,
+                        transform: `rotate(${rotation}deg)`,
+                        transformOrigin: "center center",
+                        opacity: opacity,
+                      }}
+                      onPointerDown={(e) => handleImagePointerDown(img, e)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedItemId(img.id);
                       }}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={img.dataUrl}
-                        alt="Stamp"
-                        className="w-full h-full object-contain pointer-events-none"
-                      />
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteAnnotation(img.id);
+                        alt={img.name || "Image Stamp"}
+                        draggable={false}
+                        className={`w-full h-full object-contain pointer-events-none select-none ${
+                          isSelected ? "cursor-move" : "cursor-pointer"
+                        }`}
+                        style={{
+                          transform: `${img.flipHorizontal ? "scaleX(-1)" : ""} ${img.flipVertical ? "scaleY(-1)" : ""}`.trim() || undefined,
                         }}
-                        className="absolute -top-3 -right-3 size-4 bg-destructive text-white rounded-full text-[9px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        ✕
-                      </button>
+                      />
+
+                      {/* Selected Image Controls, Floating Toolbar, & 8 Resize Handles */}
+                      {isSelected && (
+                        <>
+                          {/* Floating Contextual Image Toolbar */}
+                          <div
+                            className="absolute left-1/2 -top-12 -translate-x-1/2 flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl rounded-xl px-2 py-1 z-50 pointer-events-auto"
+                            style={{ transform: `translateX(-50%) rotate(${-rotation}deg)` }}
+                            onPointerDown={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              title="Rotate Counter-Clockwise (-90°)"
+                              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRotateImage(img.id, -90);
+                              }}
+                            >
+                              <RotateCcw className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Rotate Clockwise (+90°)"
+                              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRotateImage(img.id, 90);
+                              }}
+                            >
+                              <RotateCw className="size-3.5" />
+                            </button>
+                            <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                            <button
+                              type="button"
+                              title={`Opacity: ${Math.round(opacity * 100)}% (Click to cycle)`}
+                              className="px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCycleOpacity(img.id);
+                              }}
+                            >
+                              {Math.round(opacity * 100)}%
+                            </button>
+                            <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                            <button
+                              type="button"
+                              title="Duplicate Image"
+                              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDuplicateImage(img.id);
+                              }}
+                            >
+                              <Copy className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Delete Image"
+                              className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteAnnotation(img.id);
+                              }}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+
+                          {/* Rotation Handle (Stem + Circular Knob) */}
+                          <div
+                            className="absolute left-1/2 -top-6 w-px h-6 bg-blue-500 -translate-x-1/2 pointer-events-none"
+                          />
+                          <div
+                            title="Drag to Rotate (Shift for freeform)"
+                            className="absolute left-1/2 -top-8 -translate-x-1/2 size-4 bg-white border-2 border-blue-600 rounded-full shadow-md cursor-grab active:cursor-grabbing hover:scale-125 transition-transform flex items-center justify-center z-40"
+                            onPointerDown={(e) => handleRotatePointerDown(img, e)}
+                          >
+                            <div className="size-1.5 bg-blue-600 rounded-full pointer-events-none" />
+                          </div>
+
+                          {/* 8 Resize Handles */}
+                          {/* Top-Left */}
+                          <div
+                            className="absolute -top-1.5 -left-1.5 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nwse-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "nw", e)}
+                          />
+                          {/* Top-Center */}
+                          <div
+                            className="absolute -top-1.5 left-1/2 -translate-x-1/2 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ns-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "n", e)}
+                          />
+                          {/* Top-Right */}
+                          <div
+                            className="absolute -top-1.5 -right-1.5 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nesw-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "ne", e)}
+                          />
+                          {/* Middle-Right */}
+                          <div
+                            className="absolute top-1/2 -translate-y-1/2 -right-1.5 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ew-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "e", e)}
+                          />
+                          {/* Bottom-Right */}
+                          <div
+                            className="absolute -bottom-1.5 -right-1.5 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nwse-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "se", e)}
+                          />
+                          {/* Bottom-Center */}
+                          <div
+                            className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ns-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "s", e)}
+                          />
+                          {/* Bottom-Left */}
+                          <div
+                            className="absolute -bottom-1.5 -left-1.5 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-nesw-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "sw", e)}
+                          />
+                          {/* Middle-Left */}
+                          <div
+                            className="absolute top-1/2 -translate-y-1/2 -left-1.5 size-3 bg-white border-2 border-blue-600 rounded-sm shadow-sm cursor-ew-resize hover:scale-125 transition-transform z-40"
+                            onPointerDown={(e) => handleResizePointerDown(img, "w", e)}
+                          />
+                        </>
+                      )}
                     </div>
                   );
                 })}
