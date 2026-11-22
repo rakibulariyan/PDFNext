@@ -3,8 +3,10 @@ import path from "path";
 import assert from "assert";
 import zlib from "zlib";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { detectScannedDocument, calculateTextOverflow } from "../src/lib/pdf-text-editor/detector.js";
-import { findTjArrays, exciseTextFromTjArrays, reflowTextIntoLines } from "../src/lib/pdf-text-editor/tj-parser.js";
+import createJiti from "jiti";
+const jiti = createJiti(import.meta.url);
+const { detectScannedDocument, calculateTextOverflow } = jiti("../src/lib/pdf-text-editor/detector.ts");
+const { findTjArrays, exciseTextFromTjArrays, reflowTextIntoLines } = jiti("../src/lib/pdf-text-editor/tj-parser.ts");
 
 async function runProofOfConcept() {
   console.log("===============================================================");

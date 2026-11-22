@@ -5,6 +5,15 @@ const nextConfig = {
     // Canvas is not needed in browser client bundles
     config.resolve.alias.canvas = false;
     config.resolve.alias.encoding = false;
+    config.resolve.extensions = [
+      ".tsx",
+      ".ts",
+      ".jsx",
+      ".js",
+      ".mjs",
+      ".json",
+      ...(config.resolve.extensions || []),
+    ];
     return config;
   },
 };

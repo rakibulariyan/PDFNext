@@ -117,12 +117,14 @@ export function EditPdfTool() {
   });
   const dragStartRef = useRef<{
     pointerId: number;
+    targetEl?: HTMLElement;
     startX: number;
     startY: number;
     initialX: number;
     initialY: number;
     hasDragged: boolean;
   } | null>(null);
+  const activeRenderTaskRef = useRef<any>(null);
 
   // Helper to push history
   const pushHistory = useCallback(
@@ -213,30 +215,60 @@ export function EditPdfTool() {
     let isMounted = true;
     setIsExtractingText(true);
 
+    if (activeRenderTaskRef.current) {
+      try {
+        activeRenderTaskRef.current.cancel();
+      } catch {}
+      activeRenderTaskRef.current = null;
+    }
+
     pdfJsDoc.getPage(currentPage).then(async (page: any) => {
       if (!isMounted) return;
 
       const viewport = page.getViewport({ scale });
-      const canvas = pdfCanvasRef.current!;
-      const context = canvas.getContext("2d")!;
+      const canvas = pdfCanvasRef.current;
+      if (!canvas) return;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+
       canvas.width = viewport.width;
       canvas.height = viewport.height;
 
-      const dCanvas = drawCanvasRef.current!;
-      dCanvas.width = viewport.width;
-      dCanvas.height = viewport.height;
-      const dCtx = dCanvas.getContext("2d")!;
-
-      // Restore drawings if any
-      const savedData = pageDrawings.current.get(currentPage);
-      if (savedData) {
-        dCtx.putImageData(savedData, 0, 0);
-      } else {
-        dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
+      const dCanvas = drawCanvasRef.current;
+      if (dCanvas) {
+        dCanvas.width = viewport.width;
+        dCanvas.height = viewport.height;
+        const dCtx = dCanvas.getContext("2d");
+        if (dCtx) {
+          const savedData = pageDrawings.current.get(currentPage);
+          if (savedData) {
+            dCtx.putImageData(savedData, 0, 0);
+          } else {
+            dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
+          }
+        }
       }
 
-      await page.render({ canvasContext: context, viewport }).promise;
+      // Render page canvas with cancellation support
+      const renderTask = page.render({ canvasContext: context, viewport });
+      activeRenderTaskRef.current = renderTask;
 
+      try {
+        await renderTask.promise;
+      } catch (err: any) {
+        if (err?.name === "RenderingCancelledException") {
+          return;
+        }
+        console.error("[EditPdfTool] Page canvas render error:", err);
+      } finally {
+        if (activeRenderTaskRef.current === renderTask) {
+          activeRenderTaskRef.current = null;
+        }
+      }
+
+      if (!isMounted) return;
+
+      // Extract text from page with diagnostic error handling
       try {
         const { items, isScanned } = await extractTextFromPage(page, viewport);
         if (isMounted) {
@@ -244,17 +276,30 @@ export function EditPdfTool() {
           setIsScannedPage(isScanned);
           setIsExtractingText(false);
         }
-      } catch {
+      } catch (err) {
+        console.error("[EditPdfTool] Text extraction error:", err);
         if (isMounted) {
           setDetectedItems([]);
           setIsScannedPage(false);
           setIsExtractingText(false);
+          setErrorMessage(
+            "Text layer extraction encountered an issue. Vector PDF is displayed, but some text blocks may not be editable."
+          );
         }
       }
+    }).catch((pageErr: any) => {
+      console.error("[EditPdfTool] Failed to load page:", pageErr);
+      if (isMounted) setIsExtractingText(false);
     });
 
     return () => {
       isMounted = false;
+      if (activeRenderTaskRef.current) {
+        try {
+          activeRenderTaskRef.current.cancel();
+        } catch {}
+        activeRenderTaskRef.current = null;
+      }
     };
   }, [pdfJsDoc, currentPage, scale]);
 
@@ -516,15 +561,13 @@ export function EditPdfTool() {
     setSelectedItemId(item.id);
     dragStartRef.current = {
       pointerId: e.pointerId,
+      targetEl: e.currentTarget as HTMLElement,
       startX: e.clientX,
       startY: e.clientY,
       initialX: item.x,
       initialY: item.y,
       hasDragged: false,
     };
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {}
   };
 
   const handleTextPointerMove = (item: DetectedTextItem, e: React.PointerEvent) => {
@@ -533,10 +576,14 @@ export function EditPdfTool() {
     const dx = e.clientX - dragStartRef.current.startX;
     const dy = e.clientY - dragStartRef.current.startY;
 
+    // Start drag and capture pointer ONLY after exceeding the 3px movement threshold
     if (!dragStartRef.current.hasDragged && Math.hypot(dx, dy) > 3) {
       dragStartRef.current.hasDragged = true;
       setIsDragging(true);
       setActiveDragId(item.id);
+      try {
+        dragStartRef.current.targetEl?.setPointerCapture(e.pointerId);
+      } catch {}
     }
 
     if (dragStartRef.current.hasDragged) {
@@ -585,11 +632,10 @@ export function EditPdfTool() {
   const handleTextPointerUp = (item: DetectedTextItem, e: React.PointerEvent) => {
     if (!dragStartRef.current || dragStartRef.current.pointerId !== e.pointerId) return;
 
-    try {
-      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-    } catch {}
-
     if (dragStartRef.current.hasDragged) {
+      try {
+        dragStartRef.current.targetEl?.releasePointerCapture(e.pointerId);
+      } catch {}
       const finalX = dragStartRef.current.initialX + dragDelta.dx;
       const finalY = dragStartRef.current.initialY + dragDelta.dy;
       commitItemMovement(item, finalX, finalY);
@@ -1400,7 +1446,7 @@ export function EditPdfTool() {
                         ? "Drag to move or double-click to edit"
                         : `Click to select, double-click to edit: "${item.text}"`
                     }
-                    className={`absolute z-20 transition-colors group select-none ${
+                    className={`absolute z-20 transition-colors group select-none pointer-events-auto bg-transparent ${
                       isEditing
                         ? "ring-2 ring-blue-500 bg-white shadow-lg z-30"
                         : isSelected
@@ -1409,7 +1455,7 @@ export function EditPdfTool() {
                         ? "bg-rose-500/20 border border-rose-500"
                         : isQueued
                         ? "bg-emerald-500/20 border border-emerald-500"
-                        : "hover:border-dashed hover:border-blue-500 hover:bg-blue-500/10"
+                        : "hover:border-dashed hover:border-blue-500 hover:bg-blue-500/15"
                     }`}
                     style={{
                       left: `${itemRenderX}px`,

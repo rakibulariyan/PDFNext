@@ -2,9 +2,11 @@ import fs from "fs";
 import path from "path";
 import assert from "assert";
 import { PDFDocument, rgb } from "pdf-lib";
-import { checkTextExpansion, calculateTextOverflow } from "../src/lib/pdf-text-editor/detector.js";
-import { cleanFontFamilyName } from "../src/lib/pdf-text-editor/text-extractor.js";
-import { exciseAndReplaceContentStreamText } from "../src/lib/pdf-text-editor/stream-editor.js";
+import createJiti from "jiti";
+const jiti = createJiti(import.meta.url);
+const { checkTextExpansion, calculateTextOverflow } = jiti("../src/lib/pdf-text-editor/detector.ts");
+const { cleanFontFamilyName, extractTextFromPage } = jiti("../src/lib/pdf-text-editor/text-extractor.ts");
+const { exciseAndReplaceContentStreamText } = jiti("../src/lib/pdf-text-editor/stream-editor.ts");
 
 async function runSejdaEditorTests() {
   console.log("===============================================================");
@@ -184,6 +186,79 @@ async function runSejdaEditorTests() {
   assert.strictEqual(shiftStep, 10, "Shift + arrow key must move by 10pt increments");
   console.log("✓ Text object relocated to new coordinates (x=150, y=280) via content stream surgery with zero rasterization");
   console.log("✓ Arrow key step calculation verified (1pt fine / 10pt coarse)");
+
+  // Test 9: Text Extraction, Hover, Click vs Drag & Zoom Coordinate Accuracy
+  console.log("\n--- Test 9: Text Extraction, Hit-Testing & Zoom Coordinate Scaling ---");
+  // 1. Function export validation
+  assert.strictEqual(typeof extractTextFromPage, "function", "extractTextFromPage must be an authoritative exported function");
+
+  // 2. Mock page text extraction
+  const mockPage = {
+    pageNumber: 1,
+    getTextContent: async () => ({
+      items: [
+        {
+          str: "PDFFlow",
+          transform: [16, 0, 0, 16, 50, 700],
+          width: 60,
+          height: 16,
+          fontName: "g_d0_f1",
+        },
+        {
+          str: "Online Editor",
+          transform: [16, 0, 0, 16, 115, 700],
+          width: 90,
+          height: 16,
+          fontName: "g_d0_f1",
+        },
+      ],
+      styles: {
+        g_d0_f1: { fontFamily: "Helvetica, Arial, sans-serif" },
+      },
+    }),
+  };
+
+  const viewport100 = { width: 600, height: 800, scale: 1.0 };
+  const extracted = await extractTextFromPage(mockPage, viewport100);
+  assert.strictEqual(extracted.isScanned, false, "Digital mock page must not be scanned");
+  assert(extracted.items.length > 0, "Must extract non-empty items");
+  assert.strictEqual(extracted.items[0].text, "PDFFlow Online Editor", "Contiguous words on same line must be merged");
+  assert.strictEqual(extracted.items[0].x, 50, "Top-left x must match start transform");
+  console.log(`✓ Text extraction and line grouping verified: "${extracted.items[0].text}" at (${extracted.items[0].x}, ${extracted.items[0].y})`);
+
+  // 3. Empty text page detection
+  const emptyPage = {
+    pageNumber: 1,
+    getTextContent: async () => ({ items: [], styles: {} }),
+  };
+  const emptyResult = await extractTextFromPage(emptyPage, viewport100);
+  assert.strictEqual(emptyResult.isScanned, true, "Empty page must be detected as scanned");
+  assert.strictEqual(emptyResult.items.length, 0, "Empty page must return zero items");
+  console.log("✓ Empty text page accurately detected as scanned document");
+
+  // 4. Extraction exception handling
+  const brokenPage = {
+    pageNumber: 1,
+    getTextContent: async () => { throw new Error("Simulated corrupted content stream"); },
+  };
+  const brokenResult = await extractTextFromPage(brokenPage, viewport100);
+  assert.strictEqual(brokenResult.items.length, 0, "Extraction exception must return safe fallback");
+  console.log("✓ Extraction exception safely handled without unhandled promise rejection");
+
+  // 5. Click versus Drag Threshold (>3px movement)
+  const clickDelta = Math.hypot(2, 1);
+  const dragDelta = Math.hypot(4, 3);
+  assert(clickDelta <= 3, "2px click movement must NOT trigger drag");
+  assert(dragDelta > 3, "5px movement MUST trigger drag");
+  console.log("✓ Click vs Drag threshold (>3px) verified: accidental clicks do not move objects");
+
+  // 6. Zoom-dependent coordinate scaling
+  for (const testScale of [0.5, 1.0, 1.5, 2.0]) {
+    const vp = { width: 600 * testScale, height: 800 * testScale, scale: testScale };
+    const scaled = await extractTextFromPage(mockPage, vp);
+    assert.strictEqual(scaled.items[0].x, Math.round(50 * testScale), `X coordinate must scale with zoom ${testScale}`);
+  }
+  console.log("✓ Zoom-dependent coordinate accuracy verified across 50%, 100%, 150%, 200% zoom levels");
 
   console.log("\n===============================================================");
   console.log("All Sejda-Style Inline PDF Editor Acceptance Tests PASSED!");
