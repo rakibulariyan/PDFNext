@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.v1.api import api_router
@@ -20,6 +21,11 @@ if settings.ALLOWED_ORIGINS:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+# Root redirect to API documentation
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url=f"{settings.API_V1_STR}/docs")
 
 # Root level health check
 @app.get("/health", tags=["Health"])
