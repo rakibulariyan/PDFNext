@@ -26,5 +26,28 @@ if settings.ALLOWED_ORIGINS:
 def root_health():
     return {"status": "ok", "service": settings.PROJECT_NAME}
 
+@app.on_event("startup")
+def on_startup():
+    import os
+    from app.db.base import Base
+    from app.db.session import engine, SessionLocal
+    import app.models  # noqa: F401
+    from app.api.v1.endpoints.plans import ensure_default_plans
+    from app.api.v1.endpoints.admin import ensure_default_tools
+
+    # Ensure tables exist in local development
+    Base.metadata.create_all(bind=engine)
+
+    # Ensure storage root exists
+    os.makedirs(settings.STORAGE_ROOT, exist_ok=True)
+
+    # Seed default tools and plans
+    db = SessionLocal()
+    try:
+        ensure_default_plans(db)
+        ensure_default_tools(db)
+    finally:
+        db.close()
+
 # Versioned API routes
 app.include_router(api_router, prefix=settings.API_V1_STR)

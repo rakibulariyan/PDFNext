@@ -50,6 +50,9 @@ storage/
 temp/
 /var/lib/pdfflow/
 *.log
+*.db
+*.sqlite
+*.sqlite3
 
 # OS & Editors
 .DS_Store
