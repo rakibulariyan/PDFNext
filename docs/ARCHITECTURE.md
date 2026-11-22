@@ -101,3 +101,22 @@ Track:
 - Cleanup failures.
 - Payment webhook failures.
 Do not log document contents, passwords, raw tokens or payment secrets.
+
+## 10. Advanced Existing PDF Text Editing Feasibility & Technical Architecture
+
+### 10.1 Technical Feasibility & Library Assessment
+Genuine existing PDF text editing requires replacing text within low-level PDF content streams while preserving font dictionaries, character encodings, and layout geometry.
+
+Critical technical distinctions:
+1. **PDF.js is a renderer, not a writer:** `pdfjs-dist` excels at rendering pages onto HTML5 canvas and extracting text layout bounding boxes via `getTextContent()`. However, PDF.js cannot mutate or serialize PDF content streams. Furthermore, its text layer does not provide low-level font program binaries or character spacing instructions.
+2. **pdf-lib does not support in-place text replacement:** While `pdf-lib` is an excellent library for assembly, merging, stamping watermarks, and adding annotations, it cannot search, parse, or replace arbitrary existing text in content streams. Using `page.drawText()` naively places an opaque string over existing text, which leaves the original text underneath, duplicates searchable text, and fails security redaction.
+3. **qpdf Role:** `qpdf` is utilized for low-level structural linearization, object stream decompression, and encryption/decryption inspection, but does not provide high-level font subset re-encoding or text reflow logic.
+4. **Feasibility Reference:** Detailed engine evaluations, subset font dilemmas, and proof-of-concept requirements are documented in `docs/pdf-text-editing-feasibility.md`.
+
+### 10.2 Architectural Implementation Strategy (TypeScript Stack)
+To maintain the approved Node.js / TypeScript architecture without introducing unauthorized commercial dependencies or heavy unvetted C++ addons:
+- **Client (Next.js):** PDF.js renders high-resolution pages and an interactive selection layer with bounding box overlays. The user edits text in a focused floating toolbar.
+- **Server (NestJS / Node.js Worker):** Operates on decompressed content stream tokens, locates exact text operators (`Tj`/`TJ`), excises original glyph streams, checks glyph availability in the font table (via `fontkit`), and injects replacement text with identical baseline coordinates.
+- **Font Subsetting & Fallbacks:** If the replacement text contains characters absent from an embedded subset font, the engine falls back to a compatible open-source font and notifies the user with a transparent substitution warning.
+- **Scanned Document Detection:** Pages with image-only payloads are detected and routed with explicit notifications that OCR is required rather than direct text editing.
+

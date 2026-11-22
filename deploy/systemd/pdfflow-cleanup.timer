@@ -1,0 +1,10 @@
+[Unit]
+Description=Run PDFFlow Cleanup Service Every 15 Minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+Unit=pdfflow-cleanup.service
+
+[Install]
+WantedBy=timers.target

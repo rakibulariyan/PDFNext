@@ -33,6 +33,7 @@ This repository is the source of truth for building PDFFlow. Read `AGENTS.md` fi
 | `docs/DEPLOYMENT.md` | aaPanel production deployment |
 | `docs/DEVELOPMENT_ROADMAP.md` | Milestones and release gates |
 | `docs/TESTING.md` | Test strategy and acceptance criteria |
+| `docs/pdf-text-editing-feasibility.md` | Feasibility analysis for in-place PDF text editing engine |
 | `docs/decisions/ADR-001-architecture.md` | Architecture decision record |
 
 ## Working rule

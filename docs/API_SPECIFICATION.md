@@ -123,3 +123,29 @@ Suggested codes:
 - RATE_LIMITED
 
 Do not expose stack traces, filesystem paths, SQL errors or secrets.
+
+## 8. Proposed API Capabilities — Advanced PDF Text Editing (Planned V2)
+
+*Note: These endpoints represent planned architectural contracts for the V2 Advanced PDF Editor. They are not active in the MVP.*
+
+### Endpoints Overview:
+- `POST /api/v1/editor/sessions`
+  - Initializes an interactive document editing session from an uploaded file reference.
+  - Returns `session_id`, page count, and document dimensions.
+- `GET /api/v1/editor/sessions/{id}/metadata`
+  - Returns PDF version, encryption status, embedded font summary, and scanned/image-only classification.
+- `GET /api/v1/editor/sessions/{id}/pages/{page}/text-objects`
+  - Streams extracted text spans with coordinates, bounding boxes, and transform matrices.
+- `GET /api/v1/editor/sessions/{id}/styles`
+  - Resolves detailed style metadata for a selected text region (font family, weight, point size, color, baseline, and subset font encoding).
+- `POST /api/v1/editor/sessions/{id}/operations`
+  - Submits a text replacement instruction:
+    `{ "page": 1, "target_text_id": "...", "replacement_text": "...", "style_overrides": { ... } }`
+  - Returns validation result, overflow warnings, and font substitution notices.
+- `GET /api/v1/editor/sessions/{id}/status`
+  - Polls asynchronous text stream mutation and PDF generation progress.
+- `POST /api/v1/editor/sessions/{id}/save`
+  - Finalizes content stream changes, runs structural validation via qpdf, and generates output file.
+- `GET /api/v1/editor/sessions/{id}/download`
+  - Authorizes and streams the final edited PDF document.
+

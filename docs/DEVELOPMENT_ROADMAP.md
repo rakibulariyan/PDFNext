@@ -96,12 +96,26 @@ Exit gate: permission matrix tests pass; every write is audited.
 - Security/load/browser tests.
 - Private beta.
 
-## Deferred V1/V2
-- OCR.
-- Office conversions.
-- PDF editor.
-- Redaction.
-- Workflows.
-- Batch processing.
-- Cloud Drive.
-- 2 GB files.
+## Deferred Post-MVP Roadmap (V1 & V2)
+
+### V1 — Basic Annotation & Overlay Editor
+- Basic PDF editor.
+- Add text overlays.
+- Add images.
+- Freehand drawing and shapes.
+- Highlight, underline, and strikeout annotations.
+- Basic document editing.
+
+### V2 — Advanced PDF Editor (Existing Text Editing Engine)
+- Existing text selection and text block detection.
+- Original font and style metadata detection (family, size, weight, color, matrix).
+- Existing text replacement in content streams.
+- Font preservation and transparent fallback substitution.
+- Layout-aware text editing with overflow detection.
+- Advanced text formatting toolbar.
+- Scanned document detection (explaining OCR requirement).
+- OCR-based scanned document editing (separate workflow).
+- Genuine content removal and cryptographic redaction (no white box overlays).
+- Office conversions (Word, Excel, PowerPoint).
+- Cloud Drive integrations.
+

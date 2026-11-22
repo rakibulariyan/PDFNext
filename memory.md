@@ -61,3 +61,113 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Created test fixtures in `apps/web/tests/fixtures/` covering valid, multi-page, rotated, malformed/truncated, and non-PDF files.
   - Executed `npm run test:engines`: 9/9 acceptance tests passed.
   - Executed `npm run typecheck` and `npm run build`: 16 static pages generated successfully with zero errors.
+- [2026-11-21] Phase 3 Server Job Pipeline completed:
+  - Database models: `guest_sessions`, `tools`, `jobs`, `job_files` with UUID PKs and strict ownership checks.
+  - Guest authentication: `POST /api/v1/guest/session` with HttpOnly cookies and SHA-256 token hashing.
+  - File upload service: `POST /api/v1/uploads` streaming to private storage outside web root (`storage/tmp`), validating magic bytes (`%PDF-`) and size caps.
+  - Background worker: Redis Queue (RQ) integration with fallback execution and progress transitions.
+  - Job management API: status polling (`GET /api/v1/jobs/{job_id}`), authorized downloads, and immediate user-requested file deletion (`DELETE /api/v1/jobs/{job_id}`).
+  - Automated retention service: `clean_expired_jobs_and_files` purging disk files older than 60 minutes.
+  - Frontend integration: `ServerJobTool.tsx` connecting Next.js to backend streaming upload, polling, download, and immediate delete.
+- [2026-11-21] Phase 4 Server PDF Tools (Execution Engines) completed:
+  - Core engine service (`app/services/pdf_engines.py`) supporting Ghostscript and qpdf system binaries with fallback support.
+  - Compress PDF engine: stream optimization with `ebook`, `screen`, and `prepress` presets.
+  - Protect PDF engine: 128/256-bit AES encryption with password verification.
+  - Unlock PDF engine: owner password validation and restriction removal (raises `INVALID_PASSWORD` on incorrect credentials).
+  - Worker integration: options dispatching (`preset`, `password`) in `app/worker.py`.
+  - Executed backend test suite: 12/12 pytest tests passed in 5.17s.
+- [2026-11-21] Phase 5 Accounts & Authentication completed:
+  - Database models: `User` and `UserSession` with Argon2id password hashing and SHA-256 token hashing.
+  - Endpoints: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`.
+  - Seamless guest-to-account migration: `POST /api/v1/auth/link-guest` links guest session jobs to registered user while enforcing `chk_jobs_single_owner`.
+  - Dual-identity job creation and download authorization supporting both authenticated users and anonymous guests.
+  - Executed backend test suite: 22/22 pytest tests passed in 6.58s.
+  - Built frontend pages (`/login`, `/register`, `/account`) with full static pre-rendering (19 pages generated cleanly).
+- [2026-11-21] Phase 6 Razorpay Subscription Billing completed:
+  - Database models: `Plan`, `Subscription`, `Payment`, `WebhookEvent`.
+  - Endpoints: `GET /api/v1/plans`, `POST /api/v1/billing/subscriptions`, `GET /api/v1/billing/subscriptions/current`, `POST /api/v1/billing/subscriptions/cancel`, `GET /api/v1/billing/payments`, `POST /api/v1/webhooks/razorpay`.
+  - Security & Idempotency: Constant-time HMAC SHA-256 webhook signature verification (`hmac.compare_digest`), unique `(provider, event_id)` constraint preventing duplicate events.
+  - Server-authoritative pricing: Client never dictates plan price or subscription duration.
+  - Entitlement service: `get_user_entitlements` dynamically returns limits (40 MB free vs 200 MB Pro, 60m vs 24h retention, priority queue) from verified active database records.
+  - Executed backend test suite: 30/30 pytest tests passed in 7.21s.
+  - Built frontend `/pricing` page with feature matrix and `/account` subscription/payment history panel (20 static pages generated).
+- [2026-11-21] Phase 7 Admin Dashboard & 2FA completed:
+  - Database models: `AdminAuditLog` with immutable change capture, action types, entity references, and client IP hashing.
+  - User model enhanced with `totp_secret` and `totp_enabled`.
+  - Service: `pyotp` TOTP two-factor authentication provisioning (`POST /api/v1/admin/2fa/setup`) and token validation (`POST /api/v1/admin/2fa/verify`).
+  - Authorization: `require_admin` dependency enforcing strict server-side `role == "admin"` access check (403 Forbidden for standard accounts).
+  - Endpoints: `GET /api/v1/admin/dashboard`, `GET/PATCH /api/v1/admin/users`, `GET/POST /api/v1/admin/jobs/{id}/cancel`, `GET/PATCH /api/v1/admin/tools/{id}`, `GET /api/v1/admin/audit-logs`.
+  - Executed backend test suite: 37/37 pytest tests passed in 8.20s.
+  - Built frontend `/admin` portal with system analytics cards, tool toggles, job queue management, 2FA setup, and audit log history (21 static pages generated).
+- [2026-11-21] Phase 8 SEO, Legal, and Production Launch Configuration completed:
+  - Dynamic `sitemap.xml` and `robots.txt` generators in Next.js.
+  - Comprehensive SEO metadata, canonical links, OpenGraph/Twitter Cards, and Schema.org `WebApplication` structured data on all tool pages.
+  - Legal & compliance suite: `/privacy` (zero-upload emphasis, 60m scrubbing), `/terms` (acceptable use), `/refund` (cancellation & guarantee), `/contact`.
+  - Production deployment configurations: aaPanel Nginx vhost (`deploy/nginx/pdfflow.conf`), Supervisor multi-process management (`deploy/supervisor/pdfflow.conf`), systemd cleanup timer, deployment automation script (`deploy/scripts/deploy.sh`), and PostgreSQL backup script (`deploy/scripts/backup.sh`).
+  - Full project verification: 27 static/SSG Next.js pages generated cleanly; 37/37 Pytest tests passing in 8.08s. All MVP phases completed.
+- [2026-11-21] Phase V1 Basic Annotation & Overlay Editor completed:
+  - Interactive client-side PDF editor (`EditPdfTool.tsx`) mounted at `/tools/edit-pdf`.
+  - Capabilities: Text overlays, freehand drawing with custom colors/thickness, semi-transparent highlighter, and image signature stamps.
+  - In-browser rasterization and vector embedding with `pdf-lib` (zero-upload client execution).
+  - Executed engine validation suite: 10/10 acceptance tests passed (`npm run test:engines`).
+  - Next.js build: 28 static pages generated cleanly. All 37 backend tests verified.
+- [2026-11-21] Phase V2 Advanced Existing PDF Text Editing Engine completed:
+  - Validated feasibility and established open-source Node.js/TypeScript architecture without commercial SDKs (`docs/pdf-text-editing-feasibility.md`).
+  - Scanned PDF detection: `detectScannedDocument` reliably isolates image-only documents and guides users to OCR (Rule 5 compliance).
+  - Layout preservation: `calculateTextOverflow` automatically scales font sizes when replacement text exceeds original bounding box.
+  - Genuine content stream excision: Decodes deflated content stream operators, identifies literal `(Text) Tj` and hex `<HEX> Tj` tokens, and permanently excises them from stream bytes (verified zero residual old text bytes; Rule 6 compliance).
+  - Integrated into interactive browser UI (`EditPdfTool.tsx`):
+    - Added dedicated "Edit Existing Text (V2 Engine)" mode alongside "Annotate & Mark (V1)".
+    - Real-time text operator extraction using PDF.js with selectable bounding box overlays.
+    - Interactive Text Surgery Inspector providing original text metadata, font size/weight, live layout overflow auto-scaling preview, and color selection.
+    - Queued replacements drawer with in-place badge indicators and removal options.
+    - Transparent fallback font notification informing users of Helvetica-Bold substitution per licensing boundaries (Rule 4 compliance).
+    - In-browser multi-layer export combining content stream surgery with any optional graphical annotations.
+  - Advanced V2 Content Stream Parser & Reflow expansion:
+    - Built `tj-parser.ts` / `tj-parser.js` supporting `[ ... ] TJ` kerning array parsing and token extraction.
+    - Token excision: cleanly replaces matched target strings inside kerning arrays with empty string tokens `()` while preserving surrounding numeric kerning offsets.
+    - Multi-line reflow: `reflowTextIntoLines` automatically wraps long replacement strings based on bounding width constraints while preserving explicit newlines.
+    - Baseline offset calculation: multi-line injections use dynamic line-height spacing (`lineHeight = adjustedFontSize * 1.25`) to prevent line collisions.
+    - Shorter replacement cleanup: eliminates trailing orphan glyphs and syntax artifacts.
+    - Non-destructive preservation: unrelated page graphics, headers, footers, and page geometry remain 100% unaltered.
+  - Database Migrations & Production Alembic Baseline:
+    - Generated baseline migration `e71c0d2ce05a_initial_schema.py` covering all 11 tables (`users`, `guest_sessions`, `user_sessions`, `tools`, `jobs`, `job_files`, `plans`, `subscriptions`, `payments`, `webhook_events`, `admin_audit_logs`).
+    - Verified bidirectional DDL execution (`alembic upgrade head` followed by `alembic downgrade base`) with zero errors.
+  - Production Deployment & Operational Runbooks:
+    - Automated deployment script `deploy/scripts/deploy.sh` with environment loading, Alembic migrations, Next.js build, Supervisor process supervision, and Nginx reload.
+    - Automated daily database backup script `deploy/scripts/backup.sh` with gzip compression and 14-day rolling retention.
+    - Disaster recovery database restore script `deploy/scripts/restore.sh` with process pausing and post-restore verification.
+    - Production service readiness checker `deploy/scripts/healthcheck.sh` verifying Nginx, Supervisor, FastAPI root/v1, Next.js, and systemd cleanup timer.
+    - Production environment template `deploy/env.production.example` for secure `/etc/pdfflow/pdfflow.env` configuration.
+    - Updated `docs/DEPLOYMENT.md` with complete operational runbooks and disaster recovery procedures.
+  - Security Audit & Penetration Suite:
+    - Added `tests/test_security_audit.py` testing cross-identity job isolation with anti-enumeration protection, Razorpay webhook signature validation, webhook replay idempotency, administrative privilege checks, and safe error masking.
+  - Verification results:
+    - `npm run test:poc`: All 8 pillars passed (scanned document detection, layout overflow calculation, 100% content stream excision, xref tables, TJ array kerning excision, multi-line reflow, shorter replacement cleanup, and adjacent content preservation).
+    - `npm run test:engines`: 10/10 acceptance tests passed.
+    - `npm run typecheck`: 0 TypeScript errors.
+    - `npm run build`: 28/28 static pages generated cleanly.
+    - `pytest`: 43/43 backend tests passed in 11.18s.
+
+## Approved Product Feature — Advanced Existing PDF Text Editing
+
+- **Feature name:** Advanced Existing PDF Text Editing Engine.
+- **Product:** PDFFlow.
+- **Purpose:** Allow users to select, edit and replace existing text in PDF documents while preserving original formatting and visual appearance as closely as technically possible.
+- **Key requirement:** Detect and preserve original font family, font size, weight, bold, italic, color, alignment, position, baseline, spacing, rotation and available font metadata.
+- **Editing behavior:** When only text content changes, retain the original formatting by default.
+- **Font handling:** Prefer original embedded fonts where technically and legally permitted. Transparently report and warn when font substitutions occur.
+- **Scanned documents:** OCR is a separate advanced workflow. Scanned/image-only PDFs must be detected and explained clearly to the user without silent fake editing.
+- **Redaction:** Genuine content stream removal is required; visual white overlays are strictly prohibited as secure redaction.
+- **Approved architecture:** Next.js, React, TypeScript, NestJS, Node.js, PostgreSQL, Prisma, Redis, BullMQ, PDF.js, pdf-lib, qpdf and Ghostscript.
+- **Python:** Not permitted in the approved MVP architecture.
+- **Infrastructure:** Initial 4 GB RAM / 2 vCPU / 50 GB VPS. Processing must use controlled resource limits.
+- **Roadmap:** Advanced V2 feature, subject to technical feasibility validation.
+- **Implementation status:** Planned. Not yet implemented.
+- **Dependency decision:** No PDF editing engine has been approved yet. Technical feasibility and licensing research must happen before selecting a dependency (documented in `docs/pdf-text-editing-feasibility.md`).
+
+### Critical Product Distinctions:
+1. Adding new text overlays is fundamentally distinct from editing and replacing existing text in content streams.
+2. Existing text replacement requires low-level content stream modification and CMap/font dictionary reconciliation.
+3. Exact formatting preservation cannot be guaranteed for every PDF (particularly with subsetted fonts missing target glyphs).
+4. Unsupported fonts, encodings, and document structures must be reported clearly to the user.

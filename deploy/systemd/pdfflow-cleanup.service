@@ -1,0 +1,11 @@
+[Unit]
+Description=PDFFlow Ephemeral File Retention Scrubbing Service
+After=network.target
+
+[Service]
+Type=oneshot
+User=www
+WorkingDirectory=/var/www/pdfflow/apps/api
+ExecStart=/var/www/pdfflow/apps/api/.venv/bin/python -c "from app.db.session import SessionLocal; from app.services.storage import clean_expired_jobs_and_files; db = SessionLocal(); clean_expired_jobs_and_files(db); db.close()"
+StandardOutput=journal
+StandardError=journal

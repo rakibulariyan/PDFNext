@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test:engines": "node scripts/test-pdf-engines.mjs",
+    "test:poc": "node scripts/poc-pdf-text-editor.mjs",
     "generate:fixtures": "node scripts/create-test-fixtures.mjs"
   },
   "dependencies": {

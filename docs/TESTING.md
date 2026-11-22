@@ -55,3 +55,36 @@ Record:
 - Success/failure reason.
 
 Do not publish performance claims until measured on representative devices and server hardware.
+
+## Advanced PDF Text Editing Test Matrix (Planned V2)
+
+*Note: These are planned test requirements for the V2 Advanced Text Editing Engine, not completed test results.*
+
+### Target Document Matrix:
+1. Standard Arial text PDF.
+2. Bold and italic text PDF.
+3. Diverse font sizes within single paragraph.
+4. Colored text (RGB and CMYK).
+5. Fully embedded fonts.
+6. Subset fonts (e.g. `ABCDEE+FontName`).
+7. Multi-column editorial layout PDF.
+8. Rotated text blocks (90°, 270°).
+9. Mixed text and image page layouts.
+10. Scanned / image-only PDF (no text stream).
+11. Encrypted / password-restricted PDF.
+12. Unusual character encoding (custom ToUnicode CMap).
+13. Longer replacement text (tests overflow detection and reflow limits).
+14. Shorter replacement text (tests whitespace and trailing operator cleanup).
+15. Multilingual documents (diacritics, Cyrillic, non-Latin scripts).
+
+### Acceptance Criteria:
+- Existing text can be selected interactively where supported.
+- Original formatting metadata (family, size, weight, color, baseline, transform) is captured accurately.
+- Original formatting is preserved wherever technically supported.
+- Unsupported or subset-missing fonts trigger transparent user warnings.
+- Text overflow beyond original bounding box is detected and flagged.
+- Unrelated page content, graphics, and adjacent text remains unmodified.
+- Generated PDF remains structurally valid (`qpdf --check` passes).
+- Original content is genuinely excised or replaced in the content stream, not obscured with white rectangles.
+- Zero false claims of perfect formatting preservation when font substitution occurs.
+

@@ -163,3 +163,21 @@ Add OTP, coupon and workflow tables only when those features enter an approved m
 
 ## 4. Rolling quota
 Count successful billable server jobs in the previous 24 hours for the authenticated user or guest identity. Do not reset counters using cron. Protect concurrent job creation with a transaction/locking strategy or atomic quota reservation to prevent parallel requests bypassing the limit.
+
+## 5. Future Data Requirements — Advanced PDF Text Editing Engine (Planned V2)
+
+*Note: In accordance with project policy, these schema requirements are documented for architectural planning only and must not be implemented until technical feasibility and design approval are finalized.*
+
+### Planned Entity Requirements:
+1. **pdf_edit_sessions:**
+   - Tracks active editing workflows, associated document file reference, page count, and expiration timestamp.
+2. **text_edit_operations:**
+   - Records discrete edit operations (page index, original text, replacement text, bounding box coordinates `[x, y, width, height]`).
+   - Stores undo/redo state sequence numbers.
+3. **font_style_metadata (JSONB):**
+   - Stores captured original font attributes: font family, postscript name, font size, font weight, italic/bold flags, color (RGB/HEX/CMYK), character spacing, text matrix transforms, and original text baseline.
+4. **font_substitutions:**
+   - Logs whether the replacement text required font fallback substitution (e.g. subset font missing glyphs), recording the original font name, fallback font used, and missing character codes.
+5. **Storage Constraint:**
+   - Do not store raw document text contents or entire PDF stream binaries inside the database. Store references to private temporary file storage paths and minimal operational metadata only.
+

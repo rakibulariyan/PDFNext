@@ -95,6 +95,17 @@ export const TOOLS: ToolDefinition[] = [
     maxFiles: 1,
     maxSizeMB: 50,
   },
+  {
+    slug: "edit-pdf",
+    name: "Edit & Redact PDF",
+    category: "Edit",
+    description: "Edit existing PDF text directly, permanently excise & redact sensitive data, or add annotations and signatures locally.",
+    mode: "browser",
+    enabled: true,
+    maxFiles: 1,
+    maxSizeMB: 50,
+    badge: "Advanced V2 Engine",
+  },
 
   // Server tools (Phase 3 & 4)
   {

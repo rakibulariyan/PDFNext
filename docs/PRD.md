@@ -134,3 +134,154 @@ Initial suggested limits, to be validated with load testing:
 
 ## 9. Release gates
 A tool is launch-ready only when valid files, malformed files, boundary sizes, password-protected files where relevant, cancellation, timeout and download authorization have been tested.
+
+---
+
+# 10. Advanced Existing PDF Text Editing Engine
+
+### Feature overview
+
+Allow users to upload an existing PDF, select existing text, edit or replace it, and preserve its original visual formatting wherever technically supported.
+
+This is a genuine existing-text editing feature, not merely an overlay text tool.
+
+### Core capabilities
+
+#### A. Existing text selection
+- Select existing text.
+- Select text blocks.
+- Double-click to edit.
+- Highlight selected text.
+- Display text bounding boxes.
+- Identify page and text position.
+
+#### B. Original style detection
+Inspect and capture:
+- Font family.
+- Original font name.
+- Font size.
+- Font weight.
+- Bold.
+- Italic.
+- Text color.
+- Text opacity where available.
+- Text alignment.
+- Character spacing.
+- Word spacing.
+- Line spacing where applicable.
+- Text rotation.
+- Text rendering mode.
+- Text bounding box.
+- X and Y coordinates.
+- Baseline position.
+- Text direction.
+- Underline and detectable visual decorations.
+- Embedded font information.
+- Font encoding.
+- Character mapping where available.
+
+Store the detected properties as original style metadata.
+
+#### C. Formatting preservation
+When replacing text, preserve:
+- Original font whenever available.
+- Original font size.
+- Bold and italic.
+- Original color.
+- Alignment.
+- Text position.
+- Baseline.
+- Rotation.
+- Spacing.
+- Surrounding document layout.
+
+Changing text alone must not automatically reset its other formatting properties.
+
+#### D. Editing toolbar
+Include:
+- Font family.
+- Font size.
+- Bold.
+- Italic.
+- Underline where supported.
+- Text color.
+- Alignment.
+- Character spacing where supported.
+- Undo.
+- Redo.
+
+Populate toolbar values from the selected text's detected formatting metadata.
+
+#### E. Text replacement
+- Identify the original text object.
+- Identify font resource and encoding.
+- Reuse original font where possible.
+- Calculate replacement text dimensions.
+- Preserve original bounding box where possible.
+- Maintain alignment and baseline.
+- Detect overflow.
+- Prevent unwanted overlap.
+- Preserve unrelated PDF content.
+- Validate the output.
+
+Do not simply place replacement text over the original text.  
+Do not leave duplicate or hidden searchable original text in the resulting document.
+
+#### F. Font handling
+Support evaluation of:
+- Standard PDF fonts.
+- Embedded fonts.
+- Embedded subset fonts.
+- Available system fonts.
+- Licensed fonts.
+- Compatible fallback fonts.
+
+Font preservation priority:
+1. Reuse original embedded font when technically and legally permitted.
+2. Reuse the original font resource when supported.
+3. Use compatible fallback fonts when necessary.
+4. Notify the user when substitution occurs.
+
+Never claim exact font preservation after substitution.
+
+#### G. Scanned PDF detection
+Identify:
+- Text-based PDFs.
+- Image-based scanned PDFs.
+- Hybrid PDFs.
+
+For scanned PDFs:
+- Detect image-based content.
+- Explain that image text is not directly editable.
+- Treat OCR as a separate advanced workflow.
+- Allow text region identification.
+- Communicate OCR limitations.
+
+Do not silently apply OCR.
+
+#### H. Proper text removal and redaction
+- Remove or replace original text content appropriately.
+- Do not use white rectangles as a substitute for secure redaction.
+- Check that removed text is not still extractable.
+- Keep genuine redaction as a separate operation.
+
+#### I. User experience
+Include:
+- PDF upload.
+- PDF preview.
+- Page navigation.
+- Zoom.
+- Text selection.
+- Text editing overlay.
+- Selection bounding box.
+- Formatting toolbar.
+- Live preview.
+- Undo and redo.
+- Save changes.
+- Download edited PDF.
+- Font substitution warnings.
+- Overflow warnings.
+- Unsupported document warnings.
+- Scanned PDF detection.
+- Processing progress.
+

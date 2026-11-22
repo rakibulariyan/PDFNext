@@ -1,9 +1,19 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, Layers, FileText, ArrowRight } from "lucide-react";
+import { ShieldCheck, Layers, ArrowRight, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 export function Navbar() {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetch("/api/v1/auth/me", { credentials: "include" })
+      .then((res) => setIsAuthenticated(res.ok))
+      .catch(() => setIsAuthenticated(false));
+  }, []);
+
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center justify-between">
@@ -49,9 +59,20 @@ export function Navbar() {
             <ShieldCheck className="size-3.5 text-success" />
             <span>Zero-Upload Client Processing</span>
           </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/login">Sign In</Link>
-          </Button>
+
+          {isAuthenticated ? (
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/account" className="flex items-center gap-1.5">
+                <User className="size-3.5" />
+                <span>Account</span>
+              </Link>
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/login">Sign In</Link>
+            </Button>
+          )}
+
           <Button size="sm" asChild>
             <Link href="/#tools">
               Get Started

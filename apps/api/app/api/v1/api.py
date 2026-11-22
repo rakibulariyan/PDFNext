@@ -1,5 +1,13 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import health
+from app.api.v1.endpoints import health, guest, uploads, jobs, auth, plans, billing, webhooks, admin
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["Health"])
+api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
+api_router.include_router(admin.router, prefix="/admin", tags=["Admin"])
+api_router.include_router(plans.router, prefix="/plans", tags=["Plans"])
+api_router.include_router(billing.router, prefix="/billing", tags=["Billing"])
+api_router.include_router(webhooks.router, prefix="/webhooks", tags=["Webhooks"])
+api_router.include_router(guest.router, prefix="/guest", tags=["Guest Session"])
+api_router.include_router(uploads.router, prefix="/uploads", tags=["Uploads"])
+api_router.include_router(jobs.router, prefix="/jobs", tags=["Jobs"])

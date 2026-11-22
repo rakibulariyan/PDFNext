@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     STORAGE_ROOT: str = Field(default="./storage/tmp")
     GUEST_FILE_RETENTION_MINUTES: int = 60
 
+    # Razorpay Billing
+    RAZORPAY_KEY_ID: str = Field(default="rzp_test_placeholder")
+    RAZORPAY_KEY_SECRET: str = Field(default="rzp_secret_placeholder")
+    RAZORPAY_WEBHOOK_SECRET: str = Field(default="rzp_webhook_secret_placeholder")
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

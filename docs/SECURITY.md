@@ -80,3 +80,22 @@ URL-to-PDF is excluded from MVP. If added later:
 - Publish retention periods.
 - Retain payment/tax records only as legally required.
 - Do not send document content or sensitive filenames to analytics.
+
+## Advanced PDF Text Editing and Redaction Security
+
+When implementing genuine in-place PDF text editing and redaction:
+
+1. **Genuine Content Removal vs. Visual Overlays:**
+   - Drawing a white rectangle over text (`drawRectangle`) or overlaying text does NOT redact content.
+   - Text operators (`Tj`, `TJ`, `\'`, `\"`) in the PDF content stream must be genuinely parsed and excised.
+   - The engine must verify with automated extractors that removed text is completely unextractable from the generated document.
+2. **Hidden Residual Text & Ghost Layers:**
+   - Replacing text must not leave duplicate, hidden, or zero-opacity searchable layers underneath.
+3. **Font Embedding & Licensing Security:**
+   - Extracting or re-embedding proprietary system fonts must adhere to font vendor license agreements.
+   - Use vetted open-source font fallbacks (OFL / Apache 2.0) to prevent intellectual property violations.
+4. **Content Stream Parser Sandboxing:**
+   - Low-level stream surgery must be constrained by strict memory caps (< 256 MB per document) and execution timeouts (< 60s) to prevent parser crash exploits or infinite loops on cyclic PDF dictionary trees.
+5. **Output Integrity Verification:**
+   - All modified PDF outputs must pass `qpdf --check` validation to ensure xref tables, stream lengths, and object offsets remain structurally valid and untampered.
+

@@ -105,6 +105,19 @@ Do not upgrade or pin framework versions based solely on this document. Select s
 - Do not implement URL-to-PDF in MVP. If introduced later, implement SSRF defenses and network isolation first.
 - Admin routes require server-side role checks and TOTP 2FA before production launch.
 
+## Advanced Existing PDF Text Editing Rules
+1. Do not confuse adding text with replacing existing text.
+2. Preserve original formatting whenever technically possible.
+3. Inspect original font and text metadata before editing.
+4. Never silently substitute fonts; notify user when fallback substitution occurs.
+5. Detect scanned PDFs separately; do not silently attempt OCR.
+6. Do not use white overlays as secure redaction; genuine content stream excision is required.
+7. Do not claim unsupported editing capabilities.
+8. Verify PDF editing engine licensing before integrating any new engine.
+9. Follow the approved Node.js / TypeScript architecture.
+10. Read `docs/pdf-text-editing-feasibility.md` before implementing this feature.
+
+
 ## Definition of done
 A task is complete only when:
 1. Requirements and scope are understood.

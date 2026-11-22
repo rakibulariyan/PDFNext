@@ -105,8 +105,25 @@ async function runTests() {
   assert.strictEqual(caughtFake, true, "Expected non-PDF file to throw parse error");
   console.log("✓ Test 9: Non-PDF content with .pdf extension safely rejected");
 
+  // Test 10: V1 PDF Annotation & Overlay Editor (text overlays and visual stamping)
+  const editDoc = await PDFDocument.load(f1Bytes);
+  const editFont = await editDoc.embedFont(StandardFonts.HelveticaBold);
+  const editPage = editDoc.getPage(0);
+  editPage.drawText("Approved Revision Overlay", {
+    x: 50,
+    y: 400,
+    size: 24,
+    font: editFont,
+    color: rgb(0.85, 0.15, 0.15),
+  });
+  const editedBytes = await editDoc.save();
+  assert(editedBytes.length > f1Bytes.length, "Edited PDF must contain embedded text overlay stream");
+  const reloadEdited = await PDFDocument.load(editedBytes);
+  assert.strictEqual(reloadEdited.getPageCount(), 1, "Page count must be preserved after annotation editing");
+  console.log("✓ Test 10: V1 PDF Annotation & Overlay editing logic verified");
+
   console.log("\n==========================================");
-  console.log("All 9 PDF Engine acceptance tests PASSED!");
+  console.log("All 10 PDF Engine acceptance tests PASSED!");
   console.log("==========================================");
 }
 

@@ -63,33 +63,39 @@ Required configuration includes:
 - STORAGE_ROOT
 
 ## 7. Deployment sequence
-1. Provision OS and patch packages.
-2. Configure non-root deploy user and SSH keys.
-3. Configure firewall.
+1. Provision OS (Ubuntu 24.04 LTS) and patch packages (`apt update && apt upgrade -y`).
+2. Configure non-root deploy user (`www`) and SSH keys.
+3. Configure firewall (`ufw allow OpenSSH`, `ufw allow 'Nginx Full'`, `ufw enable`).
 4. Install aaPanel and Nginx.
-5. Install supported Node.js and Python runtime.
-6. Install PostgreSQL and Redis, bind locally.
-7. Create database/user with least privilege.
-8. Create private storage directories and ownership.
-9. Deploy code from Git.
-10. Install dependencies in isolated environments.
-11. Configure environment files.
-12. Run Alembic migrations.
-13. Build frontend.
-14. Configure Supervisor.
-15. Configure Nginx and SSL.
-16. Verify health/readiness endpoints.
-17. Verify upload, processing, download and cleanup.
-18. Verify backup and restore.
+5. Install Node.js 20.x LTS and Python 3.12+ runtimes.
+6. Install PostgreSQL and Redis, bind strictly to `127.0.0.1`.
+7. Create database `pdfflow` and dedicated user with least privilege.
+8. Create private storage directories (`/var/lib/pdfflow/storage/tmp`) with `0700` permissions owned by `www:www`.
+9. Clone repository to `/var/www/pdfflow`.
+10. Copy production environment template `deploy/env.production.example` to `/etc/pdfflow/pdfflow.env` and configure live secrets (`chmod 600 /etc/pdfflow/pdfflow.env`).
+11. Run automated deployment script:
+   ```bash
+   sudo /var/www/pdfflow/deploy/scripts/deploy.sh
+   ```
+12. Verify all services and endpoints using the readiness checker:
+   ```bash
+   sudo /var/www/pdfflow/deploy/scripts/healthcheck.sh
+   ```
 
 ## 8. Backups and recovery
-- Daily PostgreSQL logical backup.
-- Offsite encrypted backup.
-- Retain 14 daily and 8 weekly copies as an initial policy.
-- Back up deployment configuration and migration history.
-- Do not back up ephemeral uploaded PDFs.
-- Test restore regularly.
-- Document recovery steps and expected recovery time.
+- **Automated Daily Backup:**
+  Configured via cron job executing daily at 02:00 AM UTC:
+  ```bash
+  0 2 * * * /var/www/pdfflow/deploy/scripts/backup.sh >> /var/log/pdfflow-backup.log 2>&1
+  ```
+- **Retention:**
+  14-day automatic rolling retention with encrypted offsite archiving.
+- **Disaster Recovery Restore:**
+  To restore the database from a compressed backup:
+  ```bash
+  sudo /var/www/pdfflow/deploy/scripts/restore.sh /var/backups/pdfflow/postgres/pdfflow_db_YYYYMMDD_HHMMSS.sql.gz
+  ```
+- Do not back up ephemeral uploaded PDFs in `/var/lib/pdfflow/storage/tmp`; only database records, migration history, and configs are archived.
 
 ## 9. Resource controls
 - One worker initially.
