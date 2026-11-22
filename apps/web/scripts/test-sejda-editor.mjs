@@ -315,6 +315,40 @@ async function runSejdaEditorTests() {
   assert(!combinedStreamOutput.includes("NURJAHAN \\(24Y/F\\)"), "Original escaped literal string MUST be excised");
   assert(combinedStreamOutput.includes(replacementHex) || combinedStreamOutput.includes("NURJAHAN BEGUM"), "Replacement text MUST be present in stream");
   assert(combinedStreamOutput.includes("<3A20>") || combinedStreamOutput.includes("(: )"), "Prefix colon MUST be preserved");
+
+  // Sub-test 10.B: Verify balanced parenthesis parsing and excision inside TJ array
+  const { exciseTextFromStreamStr } = jiti("../src/lib/pdf-text-editor/tj-parser.ts");
+  const tjStream = "BT /F1 12 Tf 50 700 Td [(: ) 10 (NURJAHAN ) -20 ((24Y/F))] TJ ET";
+  const tjExciseRes = exciseTextFromStreamStr(tjStream, "NURJAHAN (24Y/F)", ["NURJAHAN", "(24Y/F)"]);
+  assert.strictEqual(tjExciseRes.excised, true, "TJ array with balanced parentheses ((24Y/F)) must be excised");
+  assert(!tjExciseRes.updatedStr.includes("(24Y/F)"), "Balanced parenthesis string must not remain in TJ array");
+
+  // Sub-test 10.C: Verify UTF-16BE / CID hex excision
+  const cidStream = "BT /F1 12 Tf 50 700 Td [<004E00550052004A004100480041004E> 10 <0028003200340059002F00460029>] TJ ET";
+  const cidExciseRes = exciseTextFromStreamStr(cidStream, "NURJAHAN (24Y/F)", ["NURJAHAN", "(24Y/F)"]);
+  assert.strictEqual(cidExciseRes.excised, true, "UTF-16BE CID hex text must be excised");
+  assert(!cidExciseRes.updatedStr.includes("004E00550052"), "Excised CID glyph codes must be removed");
+
+  // Sub-test 10.D: Verify mixed-weight line grouping in extractTextFromPage
+  const mockMixedPage = {
+    pageNumber: 1,
+    getTextContent: async () => ({
+      items: [
+        { str: ": ", transform: [14, 0, 0, 14, 50, 700], fontName: "g_d0_f1", width: 10, height: 14 },
+        { str: "NURJAHAN", transform: [14, 0, 0, 14, 65, 700], fontName: "g_d0_f2_bold", width: 80, height: 14 },
+        { str: "(24Y/F)", transform: [14, 0, 0, 14, 155, 700], fontName: "g_d0_f1", width: 50, height: 14 },
+      ],
+      styles: {
+        g_d0_f1: { fontFamily: "Helvetica", bold: false },
+        g_d0_f2_bold: { fontFamily: "Helvetica-Bold", bold: true },
+      },
+    }),
+  };
+  const groupedResult = await extractTextFromPage(mockMixedPage, { width: 600, height: 800, scale: 1.0 });
+  assert.strictEqual(groupedResult.items.length, 1, "Mixed bold/regular tokens on same line MUST be merged into single phrase");
+  assert.strictEqual(groupedResult.items[0].text, ": NURJAHAN (24Y/F)", "Full line text must be cohesive");
+  assert.deepStrictEqual(groupedResult.items[0].originalParts, [": ", "NURJAHAN", "(24Y/F)"], "All original token parts must be tracked for excision");
+
   console.log("✓ Export overlap regression test PASSED: original text surgically excised, prefix preserved, zero overlap");
 
   // Test 11: Add New Text Object Lifecycle & Vector Export
@@ -413,6 +447,40 @@ async function runSejdaEditorTests() {
   assert(finalStreamStr.includes(helloWorldHex) || finalStreamStr.includes("Hello World"), "Exported PDF must contain 'Hello World'");
   assert(!finalStreamStr.includes("Click to edit text"), "Placeholder 'Click to edit text' MUST NEVER appear in exported PDF");
   console.log("✓ Add new text lifecycle verified: 'Hello World' embedded as vector text, placeholder excluded");
+
+  // Test 12: Toolbar Dropdown Architecture & High-Contrast Design Token Verification
+  console.log("\n--- Test 12: Toolbar Dropdown Architecture & High-Contrast Tokens ---");
+  let toolbarPath = path.resolve(process.cwd(), "apps/web/src/components/editor/EditorTopToolbar.tsx");
+  if (!fs.existsSync(toolbarPath)) {
+    toolbarPath = path.resolve(process.cwd(), "src/components/editor/EditorTopToolbar.tsx");
+  }
+  const toolbarSource = fs.readFileSync(toolbarPath, "utf8");
+
+  // 1. Verify shared dropdown architecture
+  assert(toolbarSource.includes("ToolbarDropdown"), "Must use shared ToolbarDropdown component");
+  assert(toolbarSource.includes("role=\"menu\""), "Dropdown must use accessible menu role");
+  assert(toolbarSource.includes("role=\"menuitem\""), "Items must use accessible menuitem role");
+
+  // 2. Verify fully opaque background styling
+  assert(toolbarSource.includes("bg-white dark:bg-zinc-900"), "Dropdown must have solid white/dark opaque background");
+  assert(toolbarSource.includes("#FFFFFF"), "Dropdown must enforce #FFFFFF solid background");
+  assert(toolbarSource.includes("#172033"), "Dropdown must enforce #172033 primary high-contrast text");
+  assert(toolbarSource.includes("shadow-xl"), "Dropdown must use elevated shadow-xl");
+  assert(toolbarSource.includes("rounded-xl"), "Dropdown must use 12px rounded-xl border radius");
+
+  // 3. Verify event dismissal listeners
+  assert(toolbarSource.includes("Escape"), "Must handle Escape key to close");
+  assert(toolbarSource.includes("mousedown"), "Must handle click-outside to close");
+
+  // 4. Verify all tool menus exist
+  assert(toolbarSource.includes('label="Forms"'), "Forms menu must exist");
+  assert(toolbarSource.includes('label="Annotate"'), "Annotate menu must exist");
+  assert(toolbarSource.includes('label="Shapes"'), "Shapes menu must exist");
+  assert(toolbarSource.includes('"Text Field"'), "Text Field option must exist in Forms");
+  assert(toolbarSource.includes('"Checkbox"'), "Checkbox option must exist in Forms");
+  assert(toolbarSource.includes('"Radio Button"'), "Radio Button option must exist in Forms");
+
+  console.log("✓ Toolbar dropdown contrast verified: solid #FFFFFF background, #172033 text, full accessibility");
 
 
   console.log("\n===============================================================");

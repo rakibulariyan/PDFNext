@@ -89,6 +89,30 @@ export function ContextualTextToolbar({
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showFontPicker, setShowFontPicker] = useState(false);
 
+  // Close open popovers on outside click or Escape
+  React.useEffect(() => {
+    if (!showColorPicker && !showFontPicker) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowColorPicker(false);
+        setShowFontPicker(false);
+      }
+    };
+
+    const handlePointerDown = () => {
+      setShowColorPicker(false);
+      setShowFontPicker(false);
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [showColorPicker, showFontPicker]);
+
   // Position clamping: If close to top page margin (y < 52), reposition below the text
   const topPos = y < 52 ? y + itemHeight + 8 : Math.max(8, y - 46);
   const leftPos = Math.max(8, x);

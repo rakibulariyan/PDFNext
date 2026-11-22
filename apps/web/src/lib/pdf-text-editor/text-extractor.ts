@@ -136,6 +136,15 @@ export async function extractTextFromPage(
       });
     }
 
+    // Sort items into natural visual reading order: top-to-bottom, then left-to-right
+    items.sort((a, b) => {
+      const lineDiff = Math.abs(a.y - b.y);
+      if (lineDiff <= Math.max(4, Math.min(a.height, b.height) * 0.4)) {
+        return a.x - b.x;
+      }
+      return a.y - b.y;
+    });
+
     // Merge contiguous text items on the same baseline into cohesive text lines/phrases
     const groupedItems: DetectedTextItem[] = [];
     for (const curr of items) {
@@ -144,17 +153,18 @@ export async function extractTextFromPage(
         continue;
       }
       const prev = groupedItems[groupedItems.length - 1];
-      const sameLine = Math.abs(curr.y - prev.y) <= Math.max(3, prev.height * 0.35);
-      const sameFont = prev.fontName === curr.fontName;
-      const sameSize = Math.abs(prev.fontSize - curr.fontSize) <= 1.5;
+      const sameLine = Math.abs(curr.y - prev.y) <= Math.max(4, prev.height * 0.45);
+      const sameSize = Math.abs(prev.fontSize - curr.fontSize) <= 3.0;
       const xDistance = curr.x - (prev.x + prev.width);
-      // Items on same line with normal word spacing
+
+      // Cohesive phrase grouping:
+      // Merge items on the same baseline with normal word/column spacing (up to 30px or 2.5x font size).
+      // Enables unified selection and editing of lines with mixed weights (e.g. bold name + normal age/colon).
       const isContiguous =
         sameLine &&
-        sameFont &&
         sameSize &&
-        xDistance >= -6 &&
-        xDistance <= prev.fontSize * scale * 1.5;
+        xDistance >= -8 &&
+        xDistance <= Math.max(30 * scale, prev.fontSize * scale * 2.5);
 
       if (isContiguous) {
         const needsSpace =
@@ -165,6 +175,8 @@ export async function extractTextFromPage(
         prev.width = Math.round(newRight - prev.x);
         const newPdfRight = Math.max(prev.pdfX + prev.pdfWidth, curr.pdfX + curr.pdfWidth);
         prev.pdfWidth = Math.round(newPdfRight - prev.pdfX);
+        // Retain bold or styled attribute if any part is bold
+        if (curr.isBold) prev.isBold = true;
       } else {
         groupedItems.push(curr);
       }

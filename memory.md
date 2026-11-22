@@ -159,6 +159,17 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Root cause: Target string matching failed on ISO 32000-1 string delimiters (parentheses `\(` and `\)`) and hex `<...>` strings with adjacent prefixes (e.g., `: NURJAHAN (24Y/F)`), causing replacement text to be drawn on top of un-excised original text.
   - Fix: Built universal surgical excision in `tj-parser.ts` and `stream-editor.ts` handling literal strings with escaped delimiters, hex strings with substring matching, and multi-token `TJ` arrays. Added constituent token tracking (`originalParts`) and background knockout guarantee on text replacement.
   - Verified: Acceptance Test 10 in `test-sejda-editor.mjs` passed (10/10 tests passing). Exported PDF confirmed to have zero overlapping characters, prefix `: ` preserved, and original text permanently excised.
+- [2026-11-22] Critical Export Character Overlap & Collision Fix (Balanced Parens, CID Hex & Phrase Grouping):
+  - Root cause: 
+    1) PDF.js returned line tokens out of visual reading order and fragmented mixed-weight lines (e.g. bold name + regular age `(24Y/F)`) because `sameFont` was strictly required.
+    2) Naive regex broke on balanced parentheses `((24Y/F))` and 2-byte UTF-16BE CID hex encodings in `TJ` arrays.
+    3) When replacement text expanded horizontally, adjacent unedited tokens were not excised, and knockout rectangle was bounded only to original width rather than replacement width.
+  - Fix:
+    1) Robust reading-order sorting and cohesive phrase grouping in `text-extractor.ts` across font-weight transitions on the same baseline.
+    2) Depth-aware ISO 32000-1 literal string parser (`parsePdfLiteralString`) and multi-byte UTF-16BE hex matching in `tj-parser.ts`.
+    3) Full-span knockout rectangle in `stream-editor.ts` sized to `Math.max(originalWidth, replacementWidth) + 8` and `y - 0.28 * fontSize` covering ascenders, descenders, and expanded glyphs.
+    4) Automatic collision resolution in `EditPdfTool.tsx` subsuming overlapped sibling tokens into genuine excision.
+  - Verified: All 12 Sejda acceptance tests passed (`node apps/web/scripts/test-sejda-editor.mjs`), `npm run test:web` (28/28 tests passed), `npm --prefix apps/web run typecheck` (0 errors).
 - [2026-11-22] Critical Add New Text Bug Resolved:
   - Root cause: Canvas click created a static `<span>` with text "Click to edit text" in `annotations`, but lacked an inline editor, selection handlers, focus management, or drag controls. The contextual toolbar and keyboard shortcuts were completely disconnected from added text.
   - Fix: Added interactive inline typing with immediate focus (`newTextInputRef.current?.focus()`), dynamic width expansion, auto-removal of empty drafts, unified `activeTextItem` linking to `ContextualTextToolbar`, 4-direction move cursor & drag/arrow repositioning, and clean vector PDF export with standard fonts and RGB colors.

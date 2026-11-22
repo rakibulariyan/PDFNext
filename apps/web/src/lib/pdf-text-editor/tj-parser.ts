@@ -30,10 +30,94 @@ export function unescapePdfLiteral(str: string): string {
 }
 
 /**
- * Convert hex string (e.g. "4E55524A") into decoded ASCII/Latin1 string
+ * Robust ISO 32000-1 PDF literal string parser supporting balanced parentheses
+ */
+export function parsePdfLiteralString(
+  content: string,
+  startIndex: number
+): { raw: string; value: string; endIndex: number } | null {
+  if (content[startIndex] !== "(") return null;
+  let depth = 0;
+  let escaped = false;
+  let raw = "";
+  let value = "";
+
+  for (let i = startIndex; i < content.length; i++) {
+    const ch = content[i];
+    raw += ch;
+
+    if (escaped) {
+      if (ch === "n") value += "\n";
+      else if (ch === "r") value += "\r";
+      else if (ch === "t") value += "\t";
+      else if (ch === "b") value += "\b";
+      else if (ch === "f") value += "\f";
+      else if (ch === "(" || ch === ")" || ch === "\\") value += ch;
+      else value += ch;
+      escaped = false;
+      continue;
+    }
+
+    if (ch === "\\") {
+      escaped = true;
+      continue;
+    }
+
+    if (ch === "(") {
+      depth++;
+      if (depth > 1) {
+        value += ch;
+      }
+    } else if (ch === ")") {
+      depth--;
+      if (depth === 0) {
+        return { raw, value, endIndex: i + 1 };
+      }
+      value += ch;
+    } else {
+      value += ch;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Convert hex string into decoded string supporting ASCII and UTF-16BE (with/without BOM)
  */
 export function hexToString(hex: string): string {
   const clean = hex.replace(/\s+/g, "");
+  if (!clean) return "";
+
+  // UTF-16BE BOM: FEFF
+  if (clean.toUpperCase().startsWith("FEFF")) {
+    let str = "";
+    for (let i = 4; i < clean.length; i += 4) {
+      str += String.fromCharCode(parseInt(clean.substring(i, i + 4), 16) || 0);
+    }
+    return str;
+  }
+
+  // UTF-16BE without BOM (common in subset fonts where every first byte of pair is 00)
+  if (clean.length >= 4 && clean.length % 4 === 0) {
+    let isUtf16 = true;
+    for (let i = 0; i < clean.length; i += 4) {
+      const highByte = parseInt(clean.substring(i, i + 2), 16);
+      if (highByte !== 0) {
+        isUtf16 = false;
+        break;
+      }
+    }
+    if (isUtf16) {
+      let str = "";
+      for (let i = 0; i < clean.length; i += 4) {
+        str += String.fromCharCode(parseInt(clean.substring(i, i + 4), 16) || 0);
+      }
+      return str;
+    }
+  }
+
+  // Standard 1-byte Latin1/ASCII
   let str = "";
   for (let i = 0; i < clean.length; i += 2) {
     str += String.fromCharCode(parseInt(clean.substring(i, i + 2), 16) || 0);
@@ -42,7 +126,7 @@ export function hexToString(hex: string): string {
 }
 
 /**
- * Convert string into uppercase hex pairs
+ * Convert string into uppercase hex pairs (1-byte ASCII)
  */
 export function stringToHex(str: string): string {
   return Array.from(new TextEncoder().encode(str))
@@ -52,24 +136,68 @@ export function stringToHex(str: string): string {
 }
 
 /**
- * Tokenize a TJ array contents inside [ ... ]
+ * Generate all plausible hex representations for a string (1-byte ASCII, 2-byte UTF-16BE)
+ */
+export function stringToHexVariants(str: string): string[] {
+  const asciiHex = stringToHex(str);
+  let utf16Hex = "";
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    utf16Hex += code.toString(16).padStart(4, "0").toUpperCase();
+  }
+  return [asciiHex, utf16Hex, "FEFF" + utf16Hex];
+}
+
+/**
+ * Tokenize a TJ array contents inside [ ... ] using ISO 32000-1 literal & hex parsing
  */
 export function tokenizeTjArray(content: string): TjToken[] {
   const tokens: TjToken[] = [];
-  const regex = /\((?:[^()\\]|\\.)*\)|<[0-9a-fA-F\s]+>|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g;
-  let match: RegExpExecArray | null;
+  let i = 0;
 
-  while ((match = regex.exec(content)) !== null) {
-    const raw = match[0];
-    if (raw.startsWith("(")) {
-      const value = unescapePdfLiteral(raw.slice(1, -1));
-      tokens.push({ type: "string", value, raw });
-    } else if (raw.startsWith("<")) {
-      const value = hexToString(raw.slice(1, -1));
-      tokens.push({ type: "hex", value, raw });
-    } else {
-      tokens.push({ type: "number", value: raw, raw });
+  while (i < content.length) {
+    const ch = content[i];
+
+    // Whitespace
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
     }
+
+    // Literal String: ( ... )
+    if (ch === "(") {
+      const parsed = parsePdfLiteralString(content, i);
+      if (parsed) {
+        tokens.push({ type: "string", value: parsed.value, raw: parsed.raw });
+        i = parsed.endIndex;
+        continue;
+      }
+    }
+
+    // Hex String: < ... >
+    if (ch === "<") {
+      const closeIdx = content.indexOf(">", i);
+      if (closeIdx !== -1) {
+        const raw = content.slice(i, closeIdx + 1);
+        const hexBody = raw.slice(1, -1);
+        const value = hexToString(hexBody);
+        tokens.push({ type: "hex", value, raw });
+        i = closeIdx + 1;
+        continue;
+      }
+    }
+
+    // Number (kerning offset or displacement)
+    const numMatch = content.slice(i).match(/^[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/);
+    if (numMatch && numMatch[0].length > 0) {
+      const raw = numMatch[0];
+      tokens.push({ type: "number", value: raw, raw });
+      i += raw.length;
+      continue;
+    }
+
+    // Skip unknown token character
+    i++;
   }
 
   return tokens;
@@ -166,7 +294,7 @@ export function exciseTextFromTjArrays(
     const filteredTokens = tokens.filter((t) => {
       if (t.type === "number") return true;
       const val = t.value.trim();
-      if (val.length > 0 && targetText.includes(val)) {
+      if (val.length > 0 && (targetText.includes(val) || normTarget.includes(val.replace(/\s+/g, "")))) {
         return false;
       }
       return true;
@@ -202,24 +330,42 @@ export function exciseTextFromStreamStr(
   }
 
   for (const currentTarget of targetsToExcise) {
-    const targetHex = stringToHex(currentTarget);
+    const hexVariants = stringToHexVariants(currentTarget);
 
-    // 1. Literal Tj, ', " operators: (STRING) Tj
-    const literalTjRegex = /\(((?:[^()\\]|\\.)*)\)\s*(Tj|'|")/g;
-    modified = modified.replace(literalTjRegex, (match, literalContent, op) => {
-      const unescaped = unescapePdfLiteral(literalContent);
-      if (unescaped === currentTarget) {
-        excised = true;
-        return `() ${op}`;
+    // 1. Literal Tj, ', " operators: (STRING) Tj with balanced parentheses support
+    // Scan for `(` followed by Tj / ' / "
+    let i = 0;
+    while (i < modified.length) {
+      if (modified[i] === "(") {
+        const parsed = parsePdfLiteralString(modified, i);
+        if (parsed) {
+          const afterLiteral = modified.slice(parsed.endIndex).match(/^\s*(Tj|'|")/);
+          if (afterLiteral) {
+            const op = afterLiteral[1];
+            const opLen = afterLiteral[0].length;
+            const matchFull = modified.slice(i, parsed.endIndex + opLen);
+
+            if (parsed.value === currentTarget) {
+              excised = true;
+              const rep = `() ${op}`;
+              modified = modified.slice(0, i) + rep + modified.slice(parsed.endIndex + opLen);
+              i += rep.length;
+              continue;
+            } else if (parsed.value.includes(currentTarget)) {
+              excised = true;
+              const updatedVal = parsed.value.replace(currentTarget, "");
+              const rep = `(${escapePdfLiteral(updatedVal)}) ${op}`;
+              modified = modified.slice(0, i) + rep + modified.slice(parsed.endIndex + opLen);
+              i += rep.length;
+              continue;
+            }
+          }
+          i = parsed.endIndex;
+          continue;
+        }
       }
-      if (unescaped.includes(currentTarget)) {
-        excised = true;
-        const updatedText = unescaped.replace(currentTarget, "");
-        const newLiteral = escapePdfLiteral(updatedText);
-        return `(${newLiteral}) ${op}`;
-      }
-      return match;
-    });
+      i++;
+    }
 
     // 2. Hex Tj, ', " operators: <HEX> Tj
     const hexTjRegex = /<([0-9a-fA-F\s]+)>\s*(Tj|'|")/g;
@@ -255,9 +401,11 @@ export function exciseTextFromStreamStr(
       excised = true;
     }
 
-    if (modified.includes(`<${targetHex}>`)) {
-      modified = modified.replace(new RegExp(`<${targetHex}>`, "gi"), "<>");
-      excised = true;
+    for (const hVar of hexVariants) {
+      if (modified.includes(`<${hVar}>`)) {
+        modified = modified.replace(new RegExp(`<${hVar}>`, "gi"), "<>");
+        excised = true;
+      }
     }
   }
 
@@ -305,12 +453,11 @@ export function reflowTextIntoLines(
   let currentLine = "";
 
   for (const word of words) {
-    if (!currentLine) {
-      currentLine = word;
-    } else if ((currentLine + " " + word).length <= maxCharsPerLine) {
-      currentLine += " " + word;
+    const testLine = currentLine ? `${currentLine} ${word}` : word;
+    if (testLine.length <= maxCharsPerLine) {
+      currentLine = testLine;
     } else {
-      lines.push(currentLine);
+      if (currentLine) lines.push(currentLine);
       currentLine = word;
     }
   }
@@ -319,5 +466,5 @@ export function reflowTextIntoLines(
     lines.push(currentLine);
   }
 
-  return lines;
+  return lines.length > 0 ? lines : [text];
 }

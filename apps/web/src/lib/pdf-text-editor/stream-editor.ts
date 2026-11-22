@@ -81,15 +81,24 @@ export async function exciseAndReplaceContentStreamText(
     const x = req.x ?? 50;
     const y = req.y ?? pageHeight - 150;
 
+    // Calculate total visual coverage bounds for knockout
+    const approxCharWidth = exportFontSize * 0.65;
+    const replacementWidth = Math.max(
+      estimatedOriginalWidth,
+      (req.replacementText?.length || 0) * approxCharWidth
+    );
+    const knockoutWidth = Math.max(estimatedOriginalWidth, replacementWidth) + 8;
+    const knockoutHeight = Math.max(exportFontSize * 1.35, 16);
+    const knockoutY = Math.max(0, y - exportFontSize * 0.28);
+
     // When replacing text with new content (non-empty), draw a clean visual knockout rectangle
-    // over the original text bounding box to guarantee zero ghosting or character overlap.
-    // For pure redactions (empty replacement text), content stream excision alone handles removal per Rule 6.
+    // spanning both original bounding box and new replacement width to guarantee zero ghosting or character overlap.
     if (req.replacementText && req.replacementText.trim()) {
       page.drawRectangle({
-        x: Math.max(0, x - 1),
-        y: Math.max(0, y - 2),
-        width: estimatedOriginalWidth + 2,
-        height: exportFontSize * 1.25,
+        x: Math.max(0, x - 2),
+        y: knockoutY,
+        width: knockoutWidth,
+        height: knockoutHeight,
         color: rgb(1, 1, 1),
       });
 

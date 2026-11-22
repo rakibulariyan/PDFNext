@@ -531,23 +531,58 @@ export function EditPdfTool() {
       Math.round(item.width * (inlineDraftText.length / Math.max(item.text.length, 1)))
     );
 
+    // Collision resolution: if expanded text overlaps adjacent unedited items on the same baseline,
+    // automatically subsume their original content into excision to avoid character collision.
+    const overlappedSiblings = detectedItems.filter(
+      (it) =>
+        it.page === currentPage &&
+        it.id !== item.id &&
+        Math.abs(it.y - item.y) <= Math.max(4, item.height * 0.45) &&
+        it.x >= item.x &&
+        it.x <= item.x + newWidth
+    );
+
+    const siblingExcisionReqs: TextReplacementRequest[] = overlappedSiblings.map((sib) => ({
+      id: sib.id,
+      page: currentPage,
+      targetText: sib.text,
+      originalParts: sib.originalParts,
+      replacementText: "", // Genuine excision + knockout
+      textColor: "#000000",
+      x: Math.max(0, Math.round(sib.x / scale)),
+      y: Math.max(0, Math.round((canvas.height - (sib.y + sib.height)) / scale)),
+      fontSize: sib.fontSize,
+      originalWidth: Math.round(sib.width / scale),
+      isBold: sib.isBold,
+      isItalic: sib.isItalic,
+    }));
+
     setDetectedItems((prev) =>
-      prev.map((it) =>
-        it.id === item.id
-          ? {
-              ...it,
-              width: newWidth,
-              pdfWidth: Math.round(newWidth / scale),
-            }
-          : it
-      )
+      prev
+        .filter((it) => !overlappedSiblings.some((sib) => sib.id === it.id))
+        .map((it) =>
+          it.id === item.id
+            ? {
+                ...it,
+                width: newWidth,
+                pdfWidth: Math.round(newWidth / scale),
+              }
+            : it
+        )
     );
 
     const updated = [
       ...pendingReplacements.filter(
-        (r) => !(r.page === currentPage && (r.id === item.id || r.targetText === item.text))
+        (r) =>
+          !(
+            r.page === currentPage &&
+            (r.id === item.id ||
+              r.targetText === item.text ||
+              overlappedSiblings.some((sib) => sib.id === r.id || sib.text === r.targetText))
+          )
       ),
       newReq,
+      ...siblingExcisionReqs,
     ];
 
     pushHistory([...annotations], updated);
@@ -1272,7 +1307,10 @@ export function EditPdfTool() {
           activeBuffer,
           pendingReplacements
         );
-        activeBuffer = surgeryResult.modifiedBytes.buffer as ArrayBuffer;
+        activeBuffer = surgeryResult.modifiedBytes.buffer.slice(
+          surgeryResult.modifiedBytes.byteOffset,
+          surgeryResult.modifiedBytes.byteOffset + surgeryResult.modifiedBytes.byteLength
+        ) as ArrayBuffer;
 
         const fontSubstituted = surgeryResult.results.some((r) => r.fontSubstituted);
         if (fontSubstituted) {

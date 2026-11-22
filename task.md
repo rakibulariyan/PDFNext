@@ -94,10 +94,13 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] In-memory PDF embedding using `pdf-lib` (zero-upload client processing).
   - [x] Acceptance test suite: 10/10 engine tests passed (`npm run test:engines`).
   - [x] Next.js build: 28 static/SSG pages generated cleanly.
-- [x] Phase V2 — Advanced Existing PDF Text Editing Engine:
-  - [x] Technical feasibility report (`docs/pdf-text-editing-feasibility.md`).
-  - [x] Scanned document detection (`detectScannedDocument`) recommending OCR when 0 extractable text items are found (Rule 5 compliance).
-  - [x] Layout overflow calculation & auto-scaling (`calculateTextOverflow`).
+- [x] Phase V2.5 — Export Overlap Resolution, Character Collision, and Surgical Stream Excision:
+  - [x] ISO 32000-1 literal string parser with balanced parenthesis depth tracking (`parsePdfLiteralString`).
+  - [x] Multi-format hex decoder (`hexToString`) supporting 1-byte ASCII and 2-byte UTF-16BE (with/without BOM) to excise CID/subset font glyphs.
+  - [x] Visual reading-order sorting and cohesive phrase grouping in `extractTextFromPage`: merges mixed-weight tokens (e.g. bold names, normal age/gender, colons) on the same baseline into single editable objects.
+  - [x] Full-span visual knockout: knockout rectangle dynamically sizes to `Math.max(originalWidth, replacementWidth) + 8` and `y - 0.28 * fontSize` to cover descenders, ascenders, and horizontal expansion without ghosting.
+  - [x] Collision resolution in `commitInlineEdit`: detects unedited adjacent sibling items overlapped by horizontal expansion and automatically subsumes them into genuine excision and knockout.
+  - [x] All 12 Sejda acceptance tests passed (`node apps/web/scripts/test-sejda-editor.mjs`).
   - [x] Genuine content stream excision (finding `(Text) Tj` or `<HEX> Tj` operators in uncompressed/deflated streams and replacing with no-op `<> Tj`).
   - [x] In-place replacement text injection at original coordinates and baseline with zero residual old text bytes (Rule 6 compliance).
   - [x] Dedicated "Redact & Excise" cryptographic redaction workflow permanently excising target text operators with 0 byte residue and zero visual white-box overlays (Rule 6 compliance).
