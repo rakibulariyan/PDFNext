@@ -138,11 +138,11 @@ export async function extractTextFromPage(
 
     // Sort items into natural visual reading order: top-to-bottom, then left-to-right
     items.sort((a, b) => {
-      const lineDiff = Math.abs(a.y - b.y);
-      if (lineDiff <= Math.max(4, Math.min(a.height, b.height) * 0.4)) {
+      const lineDiff = Math.abs(a.pdfY - b.pdfY);
+      if (lineDiff <= 3.5) {
         return a.x - b.x;
       }
-      return a.y - b.y;
+      return b.pdfY - a.pdfY; // higher pdfY = higher on page (earlier in reading order)
     });
 
     // Merge contiguous text items on the same baseline into cohesive text lines/phrases
@@ -153,18 +153,23 @@ export async function extractTextFromPage(
         continue;
       }
       const prev = groupedItems[groupedItems.length - 1];
-      const sameLine = Math.abs(curr.y - prev.y) <= Math.max(4, prev.height * 0.45);
-      const sameSize = Math.abs(prev.fontSize - curr.fontSize) <= 3.0;
+      // Baseline matching: identical or near-identical PDF baseline (within 3.5pt) or bottom baseline (within 5px)
+      const sameBaseline =
+        Math.abs(curr.pdfY - prev.pdfY) <= 3.5 ||
+        Math.abs(curr.y + curr.height - (prev.y + prev.height)) <= 5.0;
+
+      // Allow mixed weights and font size variations on same line (e.g. 14pt name + 10pt age/gender)
+      const reasonableFontSize = Math.abs(prev.fontSize - curr.fontSize) <= 6.5;
       const xDistance = curr.x - (prev.x + prev.width);
 
       // Cohesive phrase grouping:
-      // Merge items on the same baseline with normal word/column spacing (up to 30px or 2.5x font size).
+      // Merge items on the same baseline with normal word/column spacing (up to 35px or 3x font size).
       // Enables unified selection and editing of lines with mixed weights (e.g. bold name + normal age/colon).
       const isContiguous =
-        sameLine &&
-        sameSize &&
+        sameBaseline &&
+        reasonableFontSize &&
         xDistance >= -8 &&
-        xDistance <= Math.max(30 * scale, prev.fontSize * scale * 2.5);
+        xDistance <= Math.max(35 * scale, prev.fontSize * scale * 3.0);
 
       if (isContiguous) {
         const needsSpace =
@@ -177,6 +182,11 @@ export async function extractTextFromPage(
         prev.pdfWidth = Math.round(newPdfRight - prev.pdfX);
         // Retain bold or styled attribute if any part is bold
         if (curr.isBold) prev.isBold = true;
+        // Use unified vertical bounds to encompass both parts
+        const newTop = Math.min(prev.y, curr.y);
+        const newBottom = Math.max(prev.y + prev.height, curr.y + curr.height);
+        prev.y = newTop;
+        prev.height = newBottom - newTop;
       } else {
         groupedItems.push(curr);
       }

@@ -509,6 +509,15 @@ export function EditPdfTool() {
       (r) => r.page === item.page && r.targetText === item.text
     );
     setInlineDraftText(existing ? existing.replacementText : item.text);
+
+    // If Text tool is active, clicking existing text enters inline editing immediately (Sejda-style)
+    if (activeTool === "text") {
+      setInlineEditingId(item.id);
+      setTimeout(() => {
+        inlineInputRef.current?.focus();
+        inlineInputRef.current?.select();
+      }, 50);
+    }
   };
 
   const handleDoubleClickTextItem = (item: DetectedTextItem, e: React.MouseEvent) => {
@@ -599,6 +608,7 @@ export function EditPdfTool() {
           it.id === item.id
             ? {
                 ...it,
+                text: inlineDraftText,
                 width: newWidth,
                 pdfWidth: Math.round(newWidth / scale),
               }
@@ -3065,16 +3075,16 @@ export function EditPdfTool() {
                         ? "Drag to move or double-click to edit"
                         : `Click to select, double-click to edit: "${item.text}"`
                     }
-                    className={`absolute z-20 transition-colors group select-none pointer-events-auto bg-transparent ${
+                    className={`absolute z-20 transition-colors group select-none pointer-events-auto ${
                       isEditing
-                        ? "ring-2 ring-blue-500 bg-white shadow-lg z-30"
+                        ? "ring-2 ring-blue-500 bg-white z-30"
                         : isSelected
                         ? "ring-2 ring-blue-500 bg-blue-500/10 border border-blue-500"
                         : isRedacted
-                        ? "bg-rose-500/20 border border-rose-500"
+                        ? "bg-white border border-rose-500"
                         : isQueued
-                        ? "bg-emerald-500/20 border border-emerald-500"
-                        : "hover:border-dashed hover:border-blue-500 hover:bg-blue-500/15"
+                        ? "bg-white hover:border-dashed hover:border-blue-400"
+                        : "bg-transparent hover:border-dashed hover:border-blue-500 hover:bg-blue-500/15"
                     }`}
                     style={{
                       left: `${itemRenderX}px`,
@@ -3091,9 +3101,9 @@ export function EditPdfTool() {
                         : "pointer",
                     }}
                   >
-                    {/* INLINE EDITING OVERLAY (Natural Auto-Expanding Text Typing) */}
+                    {/* INLINE EDITING OVERLAY (True In-Place Sejda-Style Text Typing) */}
                     {isEditing ? (
-                      <div className="relative flex items-center w-full h-full">
+                      <div className="relative flex items-center w-full h-full bg-white">
                         <input
                           ref={inlineInputRef}
                           type="text"
@@ -3107,7 +3117,7 @@ export function EditPdfTool() {
                             }
                           }}
                           onBlur={() => commitInlineEdit(item)}
-                          className="w-full px-1 py-0 border border-blue-500 rounded-sm outline-none bg-white text-zinc-900 font-sans shadow-sm"
+                          className="w-full h-full px-0.5 py-0 border-none outline-none bg-white text-zinc-900 shadow-none m-0 leading-none"
                           style={{
                             fontFamily: item.fontFamily,
                             fontSize: `${item.fontSize * scale}px`,
@@ -3135,10 +3145,10 @@ export function EditPdfTool() {
                       </div>
                     ) : (
                       <>
-                        {/* Display queued replacement text over original visual with solid whiteout masking */}
+                        {/* Display committed replacement text seamlessly in-place with solid background masking */}
                         {isQueued && !isRedacted && (
                           <div
-                            className="absolute inset-0 bg-white px-1 flex items-center whitespace-nowrap text-zinc-900 shadow-sm border border-emerald-500/40 rounded-sm z-10"
+                            className="absolute inset-0 bg-white px-0.5 flex items-center whitespace-nowrap text-zinc-900 z-10"
                             style={{
                               fontSize: `${item.fontSize * scale}px`,
                               fontFamily: item.fontFamily,
@@ -3146,6 +3156,8 @@ export function EditPdfTool() {
                               fontStyle: item.isItalic ? "italic" : "normal",
                               color: queuedReq?.textColor || item.color || "#000000",
                               minWidth: "100%",
+                              height: "100%",
+                              lineHeight: `${item.height}px`,
                             }}
                           >
                             {queuedReq?.replacementText}

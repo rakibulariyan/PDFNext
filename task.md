@@ -208,9 +208,17 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] Persistent vector SVG layer (`<svg className="absolute inset-0 ..."><path ... /></svg>`) providing crisp vector rendering without zoom pixelation.
       - [x] Vector PDF export via `pdf-lib` (`page.drawLine` and `page.drawRectangle`) replacing raster canvas capture.
       - [x] Acceptance Test 16 verified in `test-sejda-editor.mjs`.
+    - [x] Phase V2.10 — True In-Place Existing PDF Text Editing (Sejda-Style):
+      - [x] Cohesive baseline extraction in `text-extractor.ts`: replaced viewport top-edge `y` sorting with true font baseline `pdfY` sorting (`Math.abs(curr.pdfY - prev.pdfY) <= 3.5 || Math.abs((curr.y + curr.height) - (prev.y + prev.height)) <= 5.0`).
+      - [x] Multi-size tolerance up to 6.5pt: groups mixed-font lines (e.g. 14pt bold name + 10pt regular age/gender `MANJUWARA KHATUN (24Y/F)`) into a single coherent text block while tracking constituent tokens in `originalParts`.
+      - [x] In-place inline editor overlay in `EditPdfTool.tsx`: seamless inline input matching exact font family, size, weight, style, and color, masking canvas pixels cleanly with zero layout shift or floating box artifacts.
+      - [x] Post-confirmation in-place rendering: seamlessly renders modified text matching document typography without intrusive borders or colored background boxes.
+      - [x] Single-click selection to inline edit: clicking existing text while `activeTool === "text"` enters inline editing directly (reproducing Sejda's workflow).
+      - [x] Stream excision & zero-overlap export: excises all constituent tokens (`MANJUWARA KHATUN ` and `(24Y/F)`) and embeds replacement with knockout guarantee.
+      - [x] Acceptance Test 17 verified in `test-sejda-editor.mjs`.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
-  - [x] Sejda test suite: `npm run test:sejda` (16/16 acceptance tests passed).
+  - [x] Sejda test suite: `npm run test:sejda` (17/17 acceptance tests passed).
   - [x] Frontend validation: `npm run typecheck` (passed with 0 errors).
   - [x] Backend test suite: `pytest` (43/43 passed).
 

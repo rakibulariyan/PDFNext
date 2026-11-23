@@ -179,6 +179,20 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     4) Rotation Handle & Toolbar: Stem line with top circular grab knob (15° snap, freeform with Shift) and floating toolbar (Rotate -90°/+90°, Opacity cycle, Duplicate with +20px offset, Delete with red icon).
     5) Vector PDF Export: `pdf-lib` center-rotation matrix (`degrees(-rotation)`) and opacity without page rasterization.
   - Verified: Acceptance Test 13 in `test-sejda-editor.mjs` passed (13/13 tests passing). Typecheck passed with 0 errors. Full test suite passed (29/29 tests). Dev server verified with HTTP 200 OK.
+- [2026-11-23] True In-Place Existing PDF Text Editing (Sejda-Style):
+  - Root cause for duplicate/overlapping text appearance:
+    1) Line fragmentation in extractor: `extractTextFromPage` previously required `fontSize` difference `<= 3.0` and compared top-edge `y` coordinates. On lines with mixed weights/sizes (e.g. 14pt `MANJUWARA KHATUN ` and 10pt `(24Y/F)` on the same PDF baseline `pdfY=350`), the line was fragmented into two independent items. Selecting and editing the name created a replacement while the orphaned second item remained visible on canvas and in export.
+    2) Clunky inline input overlay: The inline editor input had `font-sans` in its class name, heavy blue borders, and shadows that made it appear like a separate disconnected widget floating over the document rather than natural in-place text.
+    3) Post-confirmation styling: When committed, `isQueued` items rendered an emerald-green border and background with a bottom pill summary, visually appearing like an unmerged duplicate text object.
+    4) Text state synchronization: `commitInlineEdit` did not update `it.text` on the detected item, leaving the original text in state.
+  - Fix:
+    1) Robust baseline grouping: In `text-extractor.ts`, items are sorted by PDF baseline `pdfY` and merged if on the same baseline (`Math.abs(curr.pdfY - prev.pdfY) <= 3.5 || Math.abs((curr.y + curr.height) - (prev.y + prev.height)) <= 5.0`) within word distance (`<= 35*scale` or `3*fontSize`) and font size delta (`<= 6.5pt`). This unifies `MANJUWARA KHATUN (24Y/F)` into a single logical text block with all token parts recorded in `originalParts`.
+    2) True in-place inline editor: Cleaned up the input layer with `border-none bg-white text-zinc-900 leading-none p-0 m-0` and exact typography (`fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `color`), seamlessly masking the canvas text underneath.
+    3) Seamless confirmed appearance: Replaced the green bordered box with seamless in-place document text (`bg-white` masking canvas pixels, exact typography, normal hover/select states).
+    4) Synchronized item state: `commitInlineEdit` now updates `it.text = inlineDraftText` and expands `it.width`.
+    5) Top toolbar integration: Clicking existing text when the Text tool is active immediately enters inline editing in-place.
+    6) Full content stream surgery: `exciseAndReplaceContentStreamText` excises all original parts (`MANJUWARA KHATUN ` and `(24Y/F)`) from the content stream and draws the replacement once at the original baseline.
+  - Verified: Acceptance Test 17 in `test-sejda-editor.mjs` passed (17/17 tests passing). Full web test suite passed (35/35 tests). TypeScript check passed with 0 errors. Dev server verified on `http://localhost:3000/tools/edit-pdf`.
 - [2026-11-23] Freehand Drawing and Highlight Annotations Shared History, Undo/Redo & Vector Export:
   - Root cause for disabled Undo button:
     1) Freehand drawing (`pen`) and highlighting were previously drawn onto an HTML `<canvas>` ref (`drawCanvasRef`) and stored as a raster `ImageData` inside a `useRef<Map<number, ImageData>>` (`pageDrawings.current`).
