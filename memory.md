@@ -179,6 +179,20 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     4) Rotation Handle & Toolbar: Stem line with top circular grab knob (15° snap, freeform with Shift) and floating toolbar (Rotate -90°/+90°, Opacity cycle, Duplicate with +20px offset, Delete with red icon).
     5) Vector PDF Export: `pdf-lib` center-rotation matrix (`degrees(-rotation)`) and opacity without page rasterization.
   - Verified: Acceptance Test 13 in `test-sejda-editor.mjs` passed (13/13 tests passing). Typecheck passed with 0 errors. Full test suite passed (29/29 tests). Dev server verified with HTTP 200 OK.
+- [2026-11-23] Freehand Drawing and Highlight Annotations Shared History, Undo/Redo & Vector Export:
+  - Root cause for disabled Undo button:
+    1) Freehand drawing (`pen`) and highlighting were previously drawn onto an HTML `<canvas>` ref (`drawCanvasRef`) and stored as a raster `ImageData` inside a `useRef<Map<number, ImageData>>` (`pageDrawings.current`).
+    2) `pushHistory` was never called during or after drawing, and `annotations` state was never updated.
+    3) As a result, `historyPast` remained empty (`[]`), causing `canUndo = historyPast.length > 0` in `EditorTopToolbar.tsx` to remain `false` (`disabled={!canUndo}`).
+    4) Export was rasterizing drawings via canvas `toDataURL("image/png")` causing blurriness and pixelation.
+  - Fix:
+    1) Unified annotation model: Created `FreehandAnnotation` and extended `HighlightAnnotation` in `types.ts` with trajectory points `DrawingPoint[]` and `strokeWidth`.
+    2) Vector drawing capture: `currentStrokePointsRef` collects raw coordinates during pointer movement. On `pointerup`, it calculates bounding boxes and commits directly to `annotations` via `pushHistory(updated, [...pendingReplacements])`, immediately enabling Undo.
+    3) Shared Undo/Redo: Undoing pops from `historyPast` and pushes to `historyFuture`, cleanly removing strokes; Redoing restores them. Creating a new annotation clears the Redo branch (`setHistoryFuture([])`).
+    4) Direct manipulation & styling: Added selection, drag-to-move (>3px threshold, shifts all trajectory points and bounding box), arrow-key nudging (1pt / 10pt with Shift), Delete/Backspace key support, and contextual floating toolbar for stroke width, opacity, color palette (#dc2626, #facc15, #3b82f6, #16a34a, #000000), duplication, and deletion.
+    5) Persistent SVG Vector Layer: Rendered via `<svg><path d={generateSvgPath(stroke.points)} ... /></svg>` with zero raster blur at any zoom level.
+    6) Vector PDF Export: Replaced raster canvas export with `pdf-lib` vector operators (`page.drawLine` and `page.drawRectangle`) with precise opacity and color.
+  - Verified: Acceptance Test 16 in `test-sejda-editor.mjs` passed (16/16 tests passing). Full web test suite passed (34/34 tests). TypeScript check passed with 0 errors. Dev server verified with HTTP 200 OK.
 - [2026-11-23] Sejda-Style Whiteout Tool Completed & Verified:
   - Direct click-and-drag drawing in all 4 directions with dashed live preview (`whiteoutDraft`).
   - Crosshair cursor and instruction banner ("Click and drag on the page to cover an area. Press ESC to cancel.").

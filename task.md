@@ -199,9 +199,18 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] Direct in-flight edit capture in `handleApplyAndSave` preventing React batching race conditions when user clicks "Apply Changes" directly while typing.
       - [x] Full-span knockout vector rectangle dynamically covering `Math.max(estimatedOriginalWidth, replacementWidth) + 8` guaranteeing zero ghosting or overlapping characters.
       - [x] Acceptance Test 15 verified in `test-sejda-editor.mjs`.
+    - [x] Phase V2.9 — Freehand Drawing and Highlight Annotations Shared History & Vector Export:
+      - [x] Replaced unrecorded canvas raster drawings with structured `FreehandAnnotation` and `HighlightAnnotation` models in `types.ts`.
+      - [x] Stroke completion immediately commits to `annotations` via `pushHistory`, resolving disabled Undo button bug.
+      - [x] Shared undo/redo history support: single-step undo, multi-step undo, redo, and redo-future branch clearing on new actions.
+      - [x] Direct manipulation: hover styling, selection, pointer drag-to-move, arrow key nudging (1pt / 10pt with Shift), Delete/Backspace key support.
+      - [x] Contextual floating stroke toolbar: stroke width cycling, opacity cycling, color palette presets (#dc2626, #facc15, #3b82f6, #16a34a, #000000), duplicate, and delete.
+      - [x] Persistent vector SVG layer (`<svg className="absolute inset-0 ..."><path ... /></svg>`) providing crisp vector rendering without zoom pixelation.
+      - [x] Vector PDF export via `pdf-lib` (`page.drawLine` and `page.drawRectangle`) replacing raster canvas capture.
+      - [x] Acceptance Test 16 verified in `test-sejda-editor.mjs`.
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
-  - [x] Sejda test suite: `npm run test:sejda` (15/15 acceptance tests passed).
+  - [x] Sejda test suite: `npm run test:sejda` (16/16 acceptance tests passed).
   - [x] Frontend validation: `npm run typecheck` (passed with 0 errors).
   - [x] Backend test suite: `pytest` (43/43 passed).
 

@@ -49,6 +49,8 @@ import {
   WhiteoutAnnotation,
   ShapeAnnotation,
   HighlightAnnotation,
+  FreehandAnnotation,
+  DrawingPoint,
 } from "@/lib/pdf-text-editor/types";
 
 interface HistorySnapshot {
@@ -93,7 +95,7 @@ export function EditPdfTool() {
 
   // Freehand Drawing State
   const [isDrawing, setIsDrawing] = useState(false);
-  const pageDrawings = useRef<Map<number, ImageData>>(new Map());
+  const currentStrokePointsRef = useRef<DrawingPoint[]>([]);
 
   // Processing & Export State
   const [isProcessing, setIsProcessing] = useState(false);
@@ -195,7 +197,6 @@ export function EditPdfTool() {
     setInlineEditingId(null);
     setHistoryPast([]);
     setHistoryFuture([]);
-    pageDrawings.current.clear();
 
     try {
       const buffer = await selected.arrayBuffer();
@@ -251,12 +252,7 @@ export function EditPdfTool() {
         dCanvas.height = viewport.height;
         const dCtx = dCanvas.getContext("2d");
         if (dCtx) {
-          const savedData = pageDrawings.current.get(currentPage);
-          if (savedData) {
-            dCtx.putImageData(savedData, 0, 0);
-          } else {
-            dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
-          }
+          dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
         }
       }
 
@@ -355,6 +351,21 @@ export function EditPdfTool() {
     );
   }, [selectedItemId, currentPageAnnotations]);
 
+  // Selected stroke / highlight annotation lookup
+  const selectedStroke = useMemo(() => {
+    if (!selectedItemId) return null;
+    return (
+      (currentPageAnnotations.find(
+        (a) =>
+          a.id === selectedItemId &&
+          (a.type === "freehand" ||
+            a.type === "highlight" ||
+            a.type === "underline" ||
+            a.type === "strikeout")
+      ) as FreehandAnnotation | HighlightAnnotation) || null
+    );
+  }, [selectedItemId, currentPageAnnotations]);
+
   // Unified active text item (Existing or New text for toolbar & interaction)
   const activeTextItem = useMemo(() => {
     if (selectedItem) {
@@ -419,25 +430,9 @@ export function EditPdfTool() {
     });
   }, [selectedItem, inlineDraftText, detectedItems]);
 
-  // Save current freehand drawing to memory
-  const saveCurrentDrawing = () => {
-    if (!drawCanvasRef.current) return;
-    const ctx = drawCanvasRef.current.getContext("2d");
-    if (ctx) {
-      const imgData = ctx.getImageData(
-        0,
-        0,
-        drawCanvasRef.current.width,
-        drawCanvasRef.current.height
-      );
-      pageDrawings.current.set(currentPage, imgData);
-    }
-  };
-
   // Page Navigation
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > totalPages) return;
-    saveCurrentDrawing();
     setSelectedItemId(null);
     setInlineEditingId(null);
     setCurrentPage(newPage);
@@ -1066,6 +1061,53 @@ export function EditPdfTool() {
       ) {
         e.preventDefault();
         handleDeleteAnnotation(selectedImage.id);
+      } else if (
+        selectedStroke &&
+        !inlineEditingId &&
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key) &&
+        !isInput
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        let dx = 0;
+        let dy = 0;
+        if (e.key === "ArrowUp") dy = -step;
+        if (e.key === "ArrowDown") dy = step;
+        if (e.key === "ArrowLeft") dx = -step;
+        if (e.key === "ArrowRight") dx = step;
+
+        const updated = annotations.map((a) => {
+          if (a.id !== selectedStroke.id) return a;
+          if (a.type === "freehand") {
+            const movedPoints = a.points.map((p: DrawingPoint) => ({ x: p.x + dx, y: p.y + dy }));
+            return {
+              ...a,
+              x: a.x + dx,
+              y: a.y + dy,
+              points: movedPoints,
+            };
+          }
+          if (a.type === "highlight" || a.type === "underline" || a.type === "strikeout") {
+            const movedPoints = a.points ? a.points.map((p: DrawingPoint) => ({ x: p.x + dx, y: p.y + dy })) : undefined;
+            return {
+              ...a,
+              x: a.x + dx,
+              y: a.y + dy,
+              points: movedPoints,
+            };
+          }
+          return a;
+        });
+        setAnnotations(updated);
+        pushHistory(updated, [...pendingReplacements]);
+      } else if (
+        selectedStroke &&
+        !inlineEditingId &&
+        (e.key === "Delete" || e.key === "Backspace") &&
+        !isInput
+      ) {
+        e.preventDefault();
+        handleDeleteAnnotation(selectedStroke.id);
       }
     };
 
@@ -1082,6 +1124,7 @@ export function EditPdfTool() {
     selectedAnnotation,
     selectedImage,
     selectedWhiteout,
+    selectedStroke,
     scale,
     annotations,
     pendingReplacements,
@@ -1311,8 +1354,27 @@ export function EditPdfTool() {
   };
 
   // Freehand Drawing Handlers (Pen & Highlighter)
+  const generateSvgPath = (points: DrawingPoint[]): string => {
+    if (!points || points.length === 0) return "";
+    if (points.length === 1) {
+      return `M ${points[0].x} ${points[0].y} L ${points[0].x + 0.1} ${points[0].y + 0.1}`;
+    }
+    let d = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length; i++) {
+      d += ` L ${points[i].x} ${points[i].y}`;
+    }
+    return d;
+  };
+
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (activeTool !== "pen" && activeTool !== "highlight") return;
+    if (
+      activeTool !== "pen" &&
+      activeTool !== "highlight" &&
+      activeTool !== "underline" &&
+      activeTool !== "strikeout"
+    )
+      return;
+    if (e.button !== 0) return;
     setIsDrawing(true);
 
     const canvas = drawCanvasRef.current;
@@ -1321,8 +1383,10 @@ export function EditPdfTool() {
     if (!ctx) return;
 
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = Math.round(e.clientX - rect.left);
+    const y = Math.round(e.clientY - rect.top);
+
+    currentStrokePointsRef.current = [{ x, y }];
 
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -1331,6 +1395,14 @@ export function EditPdfTool() {
       ctx.strokeStyle = "rgba(250, 204, 21, 0.4)";
       ctx.lineWidth = 20;
       ctx.lineCap = "square";
+    } else if (activeTool === "underline") {
+      ctx.strokeStyle = "#3b82f6";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+    } else if (activeTool === "strikeout") {
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
     } else {
       ctx.strokeStyle = "#dc2626";
       ctx.lineWidth = 3;
@@ -1346,18 +1418,230 @@ export function EditPdfTool() {
     if (!ctx) return;
 
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = Math.round(e.clientX - rect.left);
+    const y = Math.round(e.clientY - rect.top);
+
+    currentStrokePointsRef.current.push({ x, y });
 
     ctx.lineTo(x, y);
     ctx.stroke();
   };
 
   const stopDrawing = () => {
-    if (isDrawing) {
-      setIsDrawing(false);
-      saveCurrentDrawing();
+    if (!isDrawing) return;
+    setIsDrawing(false);
+
+    const canvas = drawCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+
+    const rawPoints = [...currentStrokePointsRef.current];
+    currentStrokePointsRef.current = [];
+
+    // Rule 4: Collect pointer points during drawing; ignore accidental single clicks (< 2 points)
+    if (rawPoints.length < 2) return;
+
+    // Calculate bounding box
+    let minX = rawPoints[0].x;
+    let minY = rawPoints[0].y;
+    let maxX = rawPoints[0].x;
+    let maxY = rawPoints[0].y;
+    for (const p of rawPoints) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    const isHl = activeTool === "highlight";
+    const pad = isHl ? 12 : 6;
+    const boxX = Math.max(0, minX - pad);
+    const boxY = Math.max(0, minY - pad);
+    const boxW = Math.max(16, maxX - minX + pad * 2);
+    const boxH = Math.max(16, maxY - minY + pad * 2);
+
+    let newAnnotation: AnyEditorAnnotation;
+    if (activeTool === "pen") {
+      newAnnotation = {
+        id: `freehand_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        type: "freehand",
+        page: currentPage,
+        points: rawPoints,
+        color: "#dc2626",
+        strokeWidth: 3,
+        opacity: 1,
+        x: boxX,
+        y: boxY,
+        width: boxW,
+        height: boxH,
+      } as FreehandAnnotation;
+    } else if (activeTool === "highlight") {
+      newAnnotation = {
+        id: `hl_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        type: "highlight",
+        page: currentPage,
+        points: rawPoints,
+        color: "#facc15",
+        strokeWidth: 20,
+        opacity: 0.4,
+        x: boxX,
+        y: boxY,
+        width: boxW,
+        height: boxH,
+      } as HighlightAnnotation;
+    } else if (activeTool === "underline") {
+      newAnnotation = {
+        id: `ul_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        type: "underline",
+        page: currentPage,
+        points: rawPoints,
+        color: "#3b82f6",
+        strokeWidth: 3,
+        opacity: 1,
+        x: boxX,
+        y: boxY,
+        width: boxW,
+        height: boxH,
+      } as HighlightAnnotation;
+    } else {
+      newAnnotation = {
+        id: `so_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        type: "strikeout",
+        page: currentPage,
+        points: rawPoints,
+        color: "#ef4444",
+        strokeWidth: 3,
+        opacity: 1,
+        x: boxX,
+        y: boxY,
+        width: boxW,
+        height: boxH,
+      } as HighlightAnnotation;
+    }
+
+    const updated = [...annotations, newAnnotation];
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
+    setSelectedItemId(newAnnotation.id);
+  };
+
+  // Stroke & Highlight Handlers (Move, Color, Width, Opacity, Duplicate, Delete)
+  const handleStrokePointerDown = (
+    stroke: FreehandAnnotation | HighlightAnnotation,
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    setSelectedItemId(stroke.id);
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origPoints = stroke.points ? stroke.points.map((p) => ({ ...p })) : [];
+    const origX = stroke.x;
+    const origY = stroke.y;
+    let hasMoved = false;
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      const dx = moveEvt.clientX - startClientX;
+      const dy = moveEvt.clientY - startClientY;
+      if (Math.hypot(dx, dy) > 3) {
+        hasMoved = true;
+        setAnnotations((prev) =>
+          prev.map((a) => {
+            if (a.id !== stroke.id) return a;
+            const movedPoints = origPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+            return {
+              ...a,
+              x: Math.round(origX + dx),
+              y: Math.round(origY + dy),
+              points: movedPoints,
+            };
+          })
+        );
+      }
+    };
+
+    const onPointerUp = (upEvt: PointerEvent) => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      if (hasMoved) {
+        const dx = upEvt.clientX - startClientX;
+        const dy = upEvt.clientY - startClientY;
+        setAnnotations((prev) => {
+          const finalPoints = origPoints.map((p) => ({
+            x: Math.round(p.x + dx),
+            y: Math.round(p.y + dy),
+          }));
+          const updated = prev.map((a) =>
+            a.id === stroke.id
+              ? {
+                  ...a,
+                  x: Math.round(origX + dx),
+                  y: Math.round(origY + dy),
+                  points: finalPoints,
+                }
+              : a
+          );
+          pushHistory(updated, [...pendingReplacements]);
+          return updated;
+        });
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
+
+  const handleUpdateStroke = (
+    id: string,
+    updates: Partial<FreehandAnnotation | HighlightAnnotation>
+  ) => {
+    const updated = annotations.map((a) =>
+      a.id === id ? ({ ...a, ...updates } as AnyEditorAnnotation) : a
+    );
+    setAnnotations(updated);
+    pushHistory(updated, [...pendingReplacements]);
+  };
+
+  const handleDuplicateStroke = (id: string) => {
+    const target = annotations.find(
+      (a) =>
+        a.id === id &&
+        (a.type === "freehand" ||
+          a.type === "highlight" ||
+          a.type === "underline" ||
+          a.type === "strikeout")
+    ) as FreehandAnnotation | HighlightAnnotation | undefined;
+    if (!target) return;
+    const newId = `${target.type}_${Date.now()}_dup`;
+    let duplicated: AnyEditorAnnotation;
+    if (target.type === "freehand") {
+      duplicated = {
+        ...target,
+        id: newId,
+        x: target.x + 20,
+        y: target.y + 20,
+        points: target.points.map((p) => ({ x: p.x + 20, y: p.y + 20 })),
+      };
+    } else {
+      duplicated = {
+        ...target,
+        id: newId,
+        x: target.x + 20,
+        y: target.y + 20,
+        points: target.points
+          ? target.points.map((p) => ({ x: p.x + 20, y: p.y + 20 }))
+          : undefined,
+      };
+    }
+    const updated = [...annotations, duplicated];
+    setAnnotations(updated);
+    setSelectedItemId(newId);
+    pushHistory(updated, [...pendingReplacements]);
   };
 
   // Direct Whiteout Drawing Handler (Sejda-Style Click-and-Drag)
@@ -1943,7 +2227,6 @@ export function EditPdfTool() {
   // Save & Apply Changes (Genuine Content Stream Surgery + Overlays)
   const handleApplyAndSave = async () => {
     if (!file || !fileBuffer) return;
-    saveCurrentDrawing();
 
     setIsProcessing(true);
     setStatusMessage("Executing content stream surgery and embedding modifications...");
@@ -2049,8 +2332,7 @@ export function EditPdfTool() {
       }
 
       // Stage 2: Embed user annotations, shapes, whiteout, signatures
-      const hasAnnotations =
-        annotations.length > 0 || pageDrawings.current.size > 0;
+      const hasAnnotations = annotations.length > 0;
 
       let finalPdfBytes: Uint8Array;
 
@@ -2140,23 +2422,55 @@ export function EditPdfTool() {
             page.drawRectangle(rectOpts);
           }
 
-          // 3. Freehand Drawings
-          const savedImg = pageDrawings.current.get(pageNum);
-          if (savedImg) {
-            const offCanvas = document.createElement("canvas");
-            offCanvas.width = savedImg.width;
-            offCanvas.height = savedImg.height;
-            const offCtx = offCanvas.getContext("2d");
-            if (offCtx) {
-              offCtx.putImageData(savedImg, 0, 0);
-              const pngDataUrl = offCanvas.toDataURL("image/png");
-              const pngBytes = await (await fetch(pngDataUrl)).arrayBuffer();
-              const embeddedPng = await pdfDoc.embedPng(pngBytes);
-              page.drawImage(embeddedPng, {
-                x: 0,
-                y: 0,
-                width,
-                height,
+          // 3. Freehand Drawings & Highlights (Vector Line & Rectangle Preservation)
+          const pageDrawingsAndHighlights = annotations.filter(
+            (a) =>
+              a.page === pageNum &&
+              (a.type === "freehand" ||
+                a.type === "highlight" ||
+                a.type === "underline" ||
+                a.type === "strikeout")
+          ) as (FreehandAnnotation | HighlightAnnotation)[];
+
+          for (const item of pageDrawingsAndHighlights) {
+            let r = 0.86, g = 0.15, b = 0.15; // default red
+            if (item.color && item.color.startsWith("#") && item.color.length === 7) {
+              r = parseInt(item.color.substring(1, 3), 16) / 255;
+              g = parseInt(item.color.substring(3, 5), 16) / 255;
+              b = parseInt(item.color.substring(5, 7), 16) / 255;
+            } else if (item.color && item.color.includes("250, 204, 21")) {
+              r = 250 / 255; g = 204 / 255; b = 21 / 255;
+            }
+            const opacity = typeof item.opacity === "number" ? item.opacity : (item.type === "highlight" ? 0.4 : 1);
+
+            if (item.points && item.points.length > 1) {
+              const strokeThickness = (item.strokeWidth || (item.type === "highlight" ? 20 : 3)) * scaleX;
+              for (let i = 0; i < item.points.length - 1; i++) {
+                const p1 = item.points[i];
+                const p2 = item.points[i + 1];
+                const startX = p1.x * scaleX;
+                const startY = height - p1.y * scaleY;
+                const endX = p2.x * scaleX;
+                const endY = height - p2.y * scaleY;
+
+                page.drawLine({
+                  start: { x: Math.max(0, startX), y: Math.max(0, startY) },
+                  end: { x: Math.max(0, endX), y: Math.max(0, endY) },
+                  thickness: strokeThickness,
+                  color: rgb(r, g, b),
+                  opacity,
+                });
+              }
+            } else if (item.width && item.height) {
+              const pdfX = item.x * scaleX;
+              const pdfY = height - (item.y + item.height) * scaleY;
+              page.drawRectangle({
+                x: Math.max(0, pdfX),
+                y: Math.max(0, pdfY),
+                width: item.width * scaleX,
+                height: item.height * scaleY,
+                color: rgb(r, g, b),
+                opacity,
               });
             }
           }
@@ -2319,7 +2633,6 @@ export function EditPdfTool() {
     setSelectedItemId(null);
     setInlineEditingId(null);
     setDownloadUrl(null);
-    pageDrawings.current.clear();
 
     const pdfjsLib = await import("pdfjs-dist");
     const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(latestModifiedBuffer) });
@@ -2338,7 +2651,6 @@ export function EditPdfTool() {
     setAnnotations([]);
     setSelectedItemId(null);
     setInlineEditingId(null);
-    pageDrawings.current.clear();
   };
 
   const currentPageReplacements = pendingReplacements.filter((r) => r.page === currentPage);
@@ -2458,19 +2770,181 @@ export function EditPdfTool() {
               {/* PDF.js Render Canvas */}
               <canvas ref={pdfCanvasRef} className="block" />
 
-              {/* Freehand Drawing Canvas (Pen & Highlight) */}
+              {/* Freehand Drawing Canvas (Pen, Highlight, Underline, Strikeout) */}
               <canvas
                 ref={drawCanvasRef}
-                className="absolute inset-0 z-10 pointer-events-auto"
+                className="absolute inset-0 z-40"
                 style={{
                   pointerEvents:
-                    activeTool === "pen" || activeTool === "highlight" ? "auto" : "none",
+                    activeTool === "pen" ||
+                    activeTool === "highlight" ||
+                    activeTool === "underline" ||
+                    activeTool === "strikeout"
+                      ? "auto"
+                      : "none",
                 }}
                 onMouseDown={startDrawing}
                 onMouseMove={draw}
                 onMouseUp={stopDrawing}
                 onMouseLeave={stopDrawing}
               />
+
+              {/* Vector SVG Layer for Freehand Strokes & Highlights */}
+              <svg
+                className="absolute inset-0 z-20 pointer-events-none w-full h-full"
+                style={{ width: "100%", height: "100%" }}
+              >
+                {currentPageAnnotations
+                  .filter(
+                    (a) =>
+                      a.type === "freehand" ||
+                      a.type === "highlight" ||
+                      a.type === "underline" ||
+                      a.type === "strikeout"
+                  )
+                  .map((anno) => {
+                    const stroke = anno as FreehandAnnotation | HighlightAnnotation;
+                    if (!stroke.points || stroke.points.length === 0) return null;
+                    const isSelected = selectedItemId === stroke.id;
+                    const pathD = generateSvgPath(stroke.points);
+                    return (
+                      <path
+                        key={stroke.id}
+                        d={pathD}
+                        fill="none"
+                        stroke={stroke.color}
+                        strokeWidth={stroke.strokeWidth || (stroke.type === "highlight" ? 20 : 3)}
+                        strokeLinecap={stroke.type === "highlight" ? "square" : "round"}
+                        strokeLinejoin={stroke.type === "highlight" ? "bevel" : "round"}
+                        opacity={stroke.opacity ?? (stroke.type === "highlight" ? 0.4 : 1)}
+                        className={`transition-opacity ${
+                          activeTool === "select" ? "cursor-pointer" : ""
+                        } ${
+                          isSelected
+                            ? "filter drop-shadow(0 0 3px rgba(59,130,246,0.9))"
+                            : "hover:opacity-80"
+                        }`}
+                        style={{
+                          pointerEvents: activeTool === "select" ? "stroke" : "none",
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedItemId(stroke.id);
+                        }}
+                      />
+                    );
+                  })}
+              </svg>
+
+              {/* Selected Stroke/Highlight Bounding Box & Floating Toolbar */}
+              {selectedStroke && (
+                <div
+                  className="absolute z-35 ring-2 ring-blue-500 ring-offset-1 rounded-sm cursor-move pointer-events-auto"
+                  style={{
+                    left: `${selectedStroke.x - 4}px`,
+                    top: `${selectedStroke.y - 4}px`,
+                    width: `${Math.max(20, selectedStroke.width + 8)}px`,
+                    height: `${Math.max(20, selectedStroke.height + 8)}px`,
+                  }}
+                  onPointerDown={(e) => handleStrokePointerDown(selectedStroke, e)}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Floating Contextual Stroke Toolbar */}
+                  <div
+                    className="absolute left-1/2 -top-12 -translate-x-1/2 flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl rounded-xl px-2.5 py-1 z-50 pointer-events-auto"
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    {/* Stroke Width Toggle */}
+                    <button
+                      type="button"
+                      title={`Stroke Width: ${selectedStroke.strokeWidth || 3}px (Click to cycle)`}
+                      className="px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const currentW = selectedStroke.strokeWidth || 3;
+                        const nextW = currentW <= 2 ? 4 : currentW <= 5 ? 8 : currentW <= 12 ? 20 : 2;
+                        handleUpdateStroke(selectedStroke.id, { strokeWidth: nextW });
+                      }}
+                    >
+                      <span className="text-[10px] text-slate-400">Width:</span>
+                      <span>{selectedStroke.strokeWidth || 3}px</span>
+                    </button>
+
+                    <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+
+                    {/* Opacity Toggle */}
+                    <button
+                      type="button"
+                      title={`Opacity: ${Math.round((selectedStroke.opacity ?? 1) * 100)}% (Click to cycle)`}
+                      className="px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const curOp = selectedStroke.opacity ?? (selectedStroke.type === "highlight" ? 0.4 : 1);
+                        const nextOp = curOp <= 0.3 ? 0.5 : curOp <= 0.6 ? 0.8 : curOp <= 0.9 ? 1 : 0.25;
+                        handleUpdateStroke(selectedStroke.id, { opacity: nextOp });
+                      }}
+                    >
+                      <span className="text-[10px] text-slate-400">Fill:</span>
+                      <span>{Math.round((selectedStroke.opacity ?? 1) * 100)}%</span>
+                    </button>
+
+                    <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+
+                    {/* Color Palette (Red, Yellow, Blue, Green, Black) */}
+                    <div className="flex items-center gap-1">
+                      {[
+                        { label: "Red", value: "#dc2626" },
+                        { label: "Yellow", value: "#facc15" },
+                        { label: "Blue", value: "#3b82f6" },
+                        { label: "Green", value: "#16a34a" },
+                        { label: "Black", value: "#000000" },
+                      ].map((col) => (
+                        <button
+                          key={col.value}
+                          type="button"
+                          title={col.label}
+                          className={`size-4 rounded-full border border-slate-300 transition-transform ${
+                            selectedStroke.color === col.value ? "scale-125 ring-2 ring-blue-500" : "hover:scale-110"
+                          }`}
+                          style={{ backgroundColor: col.value }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleUpdateStroke(selectedStroke.id, { color: col.value });
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+
+                    {/* Duplicate */}
+                    <button
+                      type="button"
+                      title="Duplicate Stroke"
+                      className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDuplicateStroke(selectedStroke.id);
+                      }}
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+
+                    {/* Delete */}
+                    <button
+                      type="button"
+                      title="Delete Stroke"
+                      className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteAnnotation(selectedStroke.id);
+                      }}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Dynamic Alignment Guides Overlay (During Sejda-Style Drag) */}
               {alignmentGuides.x !== null && (

@@ -211,6 +211,25 @@ export interface ShapeAnnotation {
   fillColor?: string;
 }
 
+export interface DrawingPoint {
+  x: number;
+  y: number;
+}
+
+export interface FreehandAnnotation {
+  id: string;
+  type: "freehand";
+  page: number;
+  points: DrawingPoint[];
+  color: string;
+  strokeWidth: number;
+  opacity?: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface HighlightAnnotation {
   id: string;
   type: "highlight" | "underline" | "strikeout";
@@ -221,6 +240,8 @@ export interface HighlightAnnotation {
   height: number;
   color: string;
   opacity: number;
+  points?: DrawingPoint[];
+  strokeWidth?: number;
 }
 
 export type AnyEditorAnnotation =
@@ -231,7 +252,8 @@ export type AnyEditorAnnotation =
   | SignatureAnnotation
   | WhiteoutAnnotation
   | ShapeAnnotation
-  | HighlightAnnotation;
+  | HighlightAnnotation
+  | FreehandAnnotation;
 
 export interface EditorHistoryState {
   annotations: AnyEditorAnnotation[];
