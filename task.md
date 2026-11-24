@@ -216,10 +216,54 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
       - [x] Single-click selection to inline edit: clicking existing text while `activeTool === "text"` enters inline editing directly (reproducing Sejda's workflow).
       - [x] Stream excision & zero-overlap export: excises all constituent tokens (`MANJUWARA KHATUN ` and `(24Y/F)`) and embeds replacement with knockout guarantee.
       - [x] Acceptance Test 17 verified in `test-sejda-editor.mjs`.
+    - [x] Phase V2.11 — Production Fix: True In-Place PDF Text Editing with Original Quality Preservation:
+      - [x] Removed white knockout rectangle overlay (`page.drawRectangle`) entirely from `stream-editor.ts`.
+      - [x] Implemented 100% genuine content stream operator excision (`() Tj`, `<> Tj`, `[()] TJ`) at the byte level with zero residual old text.
+      - [x] Isomorphic Latin1 byte encoding (`encodeLatin1Bytes`) replacing UTF-8 `TextEncoder().encode()`, preventing corruption of stream bytes >= 128.
+      - [x] ISO 32000-1 octal escape sequence parsing (`\ddd`) and line continuations in `tj-parser.ts`.
+      - [x] Precise TJ array contiguous span matching eliminating collateral deletion of single-character tokens.
+      - [x] Exact StandardFont mapping for Times-Roman, Courier, and Helvetica with Bold, Italic, and Underline support.
+      - [x] Non-destructive preservation of untouched image streams (JPEG DCTDecode, PNG transparency), vector paths, page rotation, and dimensions.
+      - [x] Built comprehensive 18-scenario regression suite (`apps/web/scripts/test-inplace-text-editing.mjs`) covering all synthetic PDFs, partial text replacement, zero duplicate text, and atomic undo/redo lifecycle.
+    - [x] Phase V2.12 — Final Engineering Validation (Stream Integrity, Positioning, High-Res Images):
+      - [x] Byte-level 1:1 Latin-1 decoding (`decodeLatin1Bytes`) and encoding (`encodeLatin1Bytes`) validated across all 256 bytes (0x00..0xFF) and critical 0x80..0x9F range.
+      - [x] Inline image (`BI ... ID ... EI`) binary payload protection preventing false-positive text excision from corrupting binary image data.
+      - [x] Font-metric kerning compensation in `TJ` arrays (`dispK = -Math.round((width / fontSize) * 1000)`) preventing subsequent text (`Age: 24`) from collapsing into prefix.
+      - [x] Quote operator (`'`, `"`) semantics verified preserving vertical line leading (`T*`) and character/word spacing (`Tw`, `Tc`).
+      - [x] High-resolution image invariant verification: SHA-256 byte hashes of untouched RGB, 8-bit Soft Mask (/SMask), CMYK, and JPEG photographic streams verified 100% bit-for-bit identical.
+      - [x] Real-world diagnostic laboratory report regression: multi-column patient demographics and lab test table values edited without collateral damage.
+      - [x] Comprehensive test suite `npm run test:validation` added and passing.
+    - [x] Phase V2.13 — Rebuilt Existing PDF Text Editing as a Word-Like In-Place Editor:
+      - [x] Canvas Text Suppression & Single Visual Source of Truth: Implemented `refreshCanvasMasking` with perimeter `sampleCanvasBackground`, cleanly erasing canvas text glyphs beneath actively edited and committed replacement items with 0 duplicate visual artifacts.
+      - [x] Character-Level Caret Positioning: Implemented `getCaretIndexAtOffset` calculating exact character indices from click offset, enabling Word-like caret placement between characters without forced select-all.
+      - [x] Word and Range Selection: Implemented `getWordRangeAt` for double-click word selection, shift-arrow navigation, and drag selection.
+      - [x] Non-Destructive Sibling Preservation: Removed destructive sibling excision from `commitInlineEdit` and `handleApplyAndSave`, guaranteeing adjacent tokens (such as `(24Y/F)`) remain 100% intact.
+      - [x] State Lifecycle: `Original PDF Text → Selected Text → Inline Editing → Updated Text → Committed Replacement` with atomic undo/redo and cancellation restoration.
+      - [x] Regression Test Suite (`test-word-inplace-editor.mjs`): All 13 steps of `Patient Name: NURJAHAN (24Y/F)` regression test and 8 variations (shorter, equal, longer, partial selection, bold, font families, colors, adjacent operations) passing.
+      - [x] Automated Real Browser Acceptance Test (`run-browser-acceptance-test.mjs`): End-to-end browser execution on `http://localhost:3000/tools/edit-pdf` capturing all 4 high-resolution screenshots and verifying exported PDF in PDF.js with exactly 1 occurrence of replacement text and zero duplicate text.
+    - [x] Phase V2.14 — PDF Editing Persistence & Download Synchronization:
+      - [x] Single Synchronized Document Truth: Resolved detached ArrayBuffer caused by PDF.js Web Worker transfers by isolating `.slice(0)` copies during document re-rendering, preventing `TypeError: Cannot perform Construct on a detached ArrayBuffer` during repeated edits.
+      - [x] Buffer Desynchronization Fix: Synchronized `fileBuffer`, `latestModifiedBuffer`, and `file` entity upon every "Apply Changes", ensuring subsequent edits accumulate on the latest state rather than reverting to the original uploaded PDF.
+      - [x] Original Text Target Tracking: Preserved immutable `originalText` in `DetectedTextItem` and re-extracted fresh text coordinates after every commit to maintain accurate stream surgery targets.
+      - [x] Document Renaming & Metadata Synchronization: Added editable document title input in `EditorTopToolbar` and `DocumentReadyScreen` and updated PDF metadata `Title` and `ModificationDate` via `PDFDocument`.
+      - [x] In-Flight Edit Flushing: Ensured active text draft and in-progress text annotations automatically commit when "Apply Changes" is clicked.
+      - [x] Blob URL Lifecycle Management: Revoked previous object URLs on re-apply and unmount to prevent browser memory leaks.
+      - [x] Automated Browser Acceptance Test (`test-persistence-sync.mjs` & `run-browser-acceptance-test.mjs`): Verified end-to-end sequential editing (`NURJAHAN` -> `NURJAHAN BEGUM` -> `NURJAHAN BEGUM CHOWDHURY`), filename preservation (`Medical_Report_Nurjahan.pdf`), metadata `Title` synchronization, and zero text duplication across downloads.
+    - [x] Phase V2.15 — Sejda-Consistent PDF Existing Text Editing & True Font Extraction:
+      - [x] Root Cause Resolution of "Times New Roman" Font Mismatch: Discovered that `lower.includes("serif")` matched `"sans-serif"`. Added explicit sans-serif exclusion (`isSans` precedence) across `text-extractor.ts`, `stream-editor.ts`, and `EditPdfTool.tsx`.
+      - [x] Authoritative PDF.js Font Object Pre-resolution: Pre-resolved all fonts asynchronously from `page.commonObjs` via `Promise.all`, extracting true PostScript names (e.g. `LiberationSans-Bold`, `Helvetica-Bold`, `Inter`, `Verdana`), weight, and style.
+      - [x] Sejda-Style Contextual Formatting Toolbar: Reordered controls to match Sejda's specification (Bold, Italic, Underline, Font size, Font family dropdown, Text color picker, Link, Move, Duplicate, Delete).
+      - [x] Sejda-Style Selection & Hover UX: Updated hover boundary to dashed blue (`hover:border hover:border-dashed hover:border-blue-400/80`) and selection to dashed blue (`border border-dashed border-blue-500 bg-blue-50/10`).
+      - [x] Thyrocare Medical Report Regression Verification: Verified on real Thyrocare report fixture (`apps/web/tests/fixtures/thyrocare_report.pdf`): detected Liberation Sans, bold, 7pt, successfully excised and replaced text with zero residual duplicate text.
+      - [x] Real Browser Acceptance Test (`run-browser-acceptance-test.mjs`): Generated all 6 required high-resolution screenshots across all interaction states (Original PDF, Hover State, Selected with Toolbar, Live Editing, Applied Changes, Reopened PDF).
+  - [x] In-place editing regression test suite: `npm run test:inplace` (all 18 scenarios passed).
+  - [x] Persistence & download sync test suite: `node apps/web/scripts/test-persistence-sync.mjs` (passed).
   - [x] Automated PoC test suite: `npm run test:poc` (8/8 pillars passed).
   - [x] Engine test suite: `npm run test:engines` (10/10 passed).
   - [x] Sejda test suite: `npm run test:sejda` (17/17 acceptance tests passed).
+  - [x] Final engineering validation suite: `npm run test:validation` (all 8 sections passed).
   - [x] Frontend validation: `npm run typecheck` (passed with 0 errors).
+  - [x] Static build verification: `npm run build` (28/28 pages generated cleanly).
   - [x] Backend test suite: `pytest` (43/43 passed).
 
 ## Project Completion Status

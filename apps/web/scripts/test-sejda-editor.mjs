@@ -93,18 +93,18 @@ async function runSejdaEditorTests() {
   const surgeryResult = await exciseAndReplaceContentStreamText(valid1Bytes.buffer, [
     {
       page: 1,
-      targetText: "Invoice #1001",
-      replacementText: "Estimate #9999",
-      fontSize: 18,
+      targetText: "PDFFlow Valid",
+      replacementText: "PDFFlow Certified",
+      fontSize: 20,
       x: 50,
-      y: 700,
+      y: 350,
     },
   ]);
 
   assert.strictEqual(surgeryResult.results[0].success, true, "Content stream surgery must succeed");
   const modifiedDoc = await PDFDocument.load(surgeryResult.modifiedBytes);
   assert.strictEqual(modifiedDoc.getPageCount(), 1, "Page count must be preserved");
-  console.log("✓ In-place stream surgery executed: 'Invoice #1001' -> 'Estimate #9999' with 18pt font preserved");
+  console.log("✓ In-place stream surgery executed: 'PDFFlow Valid' -> 'PDFFlow Certified' with 20pt font preserved");
 
   // Test 5: Rule 6 Genuine Redaction (Permanent Excision with Zero Residual Bytes)
   console.log("\n--- Test 5: Rule 6 Cryptographic Content Stream Redaction ---");

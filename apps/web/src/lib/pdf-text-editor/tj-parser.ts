@@ -30,7 +30,7 @@ export function unescapePdfLiteral(str: string): string {
 }
 
 /**
- * Robust ISO 32000-1 PDF literal string parser supporting balanced parentheses
+ * Robust ISO 32000-1 PDF literal string parser supporting balanced parentheses and octal escapes
  */
 export function parsePdfLiteralString(
   content: string,
@@ -47,13 +47,41 @@ export function parsePdfLiteralString(
     raw += ch;
 
     if (escaped) {
-      if (ch === "n") value += "\n";
-      else if (ch === "r") value += "\r";
-      else if (ch === "t") value += "\t";
-      else if (ch === "b") value += "\b";
-      else if (ch === "f") value += "\f";
-      else if (ch === "(" || ch === ")" || ch === "\\") value += ch;
-      else value += ch;
+      if (ch >= "0" && ch <= "7") {
+        // ISO 32000-1: 1 to 3 octal digits representing a byte
+        let octal = ch;
+        while (
+          octal.length < 3 &&
+          i + 1 < content.length &&
+          content[i + 1] >= "0" &&
+          content[i + 1] <= "7"
+        ) {
+          i++;
+          octal += content[i];
+          raw += content[i];
+        }
+        value += String.fromCharCode(parseInt(octal, 8));
+      } else if (ch === "n") {
+        value += "\n";
+      } else if (ch === "r") {
+        value += "\r";
+      } else if (ch === "t") {
+        value += "\t";
+      } else if (ch === "b") {
+        value += "\b";
+      } else if (ch === "f") {
+        value += "\f";
+      } else if (ch === "\r" || ch === "\n") {
+        // Line continuation: backslash at end of line does not add characters
+        if (ch === "\r" && i + 1 < content.length && content[i + 1] === "\n") {
+          i++;
+          raw += content[i];
+        }
+      } else if (ch === "(" || ch === ")" || ch === "\\") {
+        value += ch;
+      } else {
+        value += ch;
+      }
       escaped = false;
       continue;
     }
@@ -231,17 +259,50 @@ export function findTjArrays(streamStr: string): ParsedTjArray[] {
 }
 
 /**
- * Excise a target text string from [ ... ] TJ operators in content stream
+ * Find all inline image ranges (BI ... ID ... EI) to prevent binary image bytes
+ * from being mistaken for text operators.
+ */
+export function getInlineImageRanges(streamStr: string): Array<{ start: number; end: number }> {
+  const ranges: Array<{ start: number; end: number }> = [];
+  const regex = /(?:^|\s)BI\s[\s\S]*?\sID[\r\n\s]([\s\S]*?)\sEI(?:\s|$)/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(streamStr)) !== null) {
+    ranges.push({ start: m.index, end: m.index + m[0].length });
+  }
+  return ranges;
+}
+
+function isInsideInlineImage(index: number, ranges: Array<{ start: number; end: number }>): boolean {
+  for (const r of ranges) {
+    if (index >= r.start && index < r.end) return true;
+  }
+  return false;
+}
+
+/**
+ * Excise a target text string from [ ... ] TJ operators in content stream,
+ * preserving subsequent token coordinates via compensating kerning displacement.
  */
 export function exciseTextFromTjArrays(
   streamStr: string,
-  targetText: string
+  targetText: string,
+  targetWidthPt?: number,
+  fontSize?: number,
+  inlineRanges?: Array<{ start: number; end: number }>
 ): { updatedStr: string; excised: boolean } {
   if (!targetText || !targetText.trim()) return { updatedStr: streamStr, excised: false };
   let excised = false;
   const tjRegex = /\[([\s\S]*?)\]\s*TJ/g;
 
-  const updatedStr = streamStr.replace(tjRegex, (fullMatch, arrayBody) => {
+  const ranges = inlineRanges || getInlineImageRanges(streamStr);
+
+  const dispK =
+    targetWidthPt && fontSize
+      ? Math.round(-(targetWidthPt / fontSize) * 1000)
+      : null;
+
+  const updatedStr = streamStr.replace(tjRegex, (fullMatch, arrayBody, offset) => {
+    if (isInsideInlineImage(offset, ranges)) return fullMatch;
     const tokens = tokenizeTjArray(arrayBody);
     const textTokens = tokens.filter((t) => t.type === "string" || t.type === "hex");
     const fullText = textTokens.map((t) => t.value).join("");
@@ -259,28 +320,56 @@ export function exciseTextFromTjArrays(
       return "[()] TJ";
     }
 
-    // Case 2: Individual token contains the target or substring
+    // Case 2: Individual token contains the exact target or substring
     let anyTokenModified = false;
-    const newTokens = tokens.map((t) => {
+    const newTokens = tokens.map((t, idx) => {
+      const hasSuffixText = tokens
+        .slice(idx + 1)
+        .some(
+          (afterT) =>
+            (afterT.type === "string" || afterT.type === "hex") &&
+            afterT.value.trim().length > 0
+        );
+
       if (t.type === "string") {
         if (t.value === targetText) {
           anyTokenModified = true;
-          return "()";
+          return hasSuffixText && dispK !== null ? `${dispK}` : "()";
         }
         if (t.value.includes(targetText)) {
           anyTokenModified = true;
-          const remaining = t.value.replace(targetText, "");
-          return `(${escapePdfLiteral(remaining)})`;
+          const matchIdx = t.value.indexOf(targetText);
+          const prefix = t.value.slice(0, matchIdx);
+          const suffix = t.value.slice(matchIdx + targetText.length);
+          if (suffix.trim().length > 0) {
+            return dispK !== null
+              ? `(${escapePdfLiteral(prefix)}) ${dispK} (${escapePdfLiteral(suffix)})`
+              : `(${escapePdfLiteral(prefix)}) (${escapePdfLiteral(suffix)})`;
+          }
+          if (hasSuffixText && dispK !== null) {
+            return `(${escapePdfLiteral(prefix)}) ${dispK}`;
+          }
+          return `(${escapePdfLiteral(prefix)})`;
         }
       } else if (t.type === "hex") {
         if (t.value === targetText) {
           anyTokenModified = true;
-          return "<>";
+          return hasSuffixText && dispK !== null ? `${dispK}` : "<>";
         }
         if (t.value.includes(targetText)) {
           anyTokenModified = true;
-          const remaining = t.value.replace(targetText, "");
-          return `<${stringToHex(remaining)}>`;
+          const matchIdx = t.value.indexOf(targetText);
+          const prefix = t.value.slice(0, matchIdx);
+          const suffix = t.value.slice(matchIdx + targetText.length);
+          if (suffix.trim().length > 0) {
+            return dispK !== null
+              ? `<${stringToHex(prefix)}> ${dispK} <${stringToHex(suffix)}>`
+              : `<${stringToHex(prefix)}> <${stringToHex(suffix)}>`;
+          }
+          if (hasSuffixText && dispK !== null) {
+            return `<${stringToHex(prefix)}> ${dispK}`;
+          }
+          return `<${stringToHex(prefix)}>`;
         }
       }
       return t.raw;
@@ -290,17 +379,110 @@ export function exciseTextFromTjArrays(
       return `[${newTokens.join(" ")}] TJ`;
     }
 
-    // Case 3: Target spanned across multiple tokens
-    const filteredTokens = tokens.filter((t) => {
-      if (t.type === "number") return true;
-      const val = t.value.trim();
-      if (val.length > 0 && (targetText.includes(val) || normTarget.includes(val.replace(/\s+/g, "")))) {
-        return false;
-      }
-      return true;
-    });
+    // Case 3: Target spanned across multiple contiguous tokens in TJ array
+    // Map character offsets for text tokens to excise strictly the matching range without collateral deletion
+    let matchStart = fullText.indexOf(targetText);
+    let matchEnd = matchStart !== -1 ? matchStart + targetText.length : -1;
 
-    return `[${filteredTokens.map((t) => t.raw).join(" ")}] TJ`;
+    if (matchStart === -1 && normFull.includes(normTarget)) {
+      // Locate match in normalized space
+      const normStart = normFull.indexOf(normTarget);
+      const normEnd = normStart + normTarget.length;
+      let currNorm = 0;
+      for (let c = 0; c < fullText.length; c++) {
+        if (!/\s/.test(fullText[c])) {
+          if (currNorm === normStart && matchStart === -1) matchStart = c;
+          currNorm++;
+          if (currNorm === normEnd && matchEnd === -1) {
+            matchEnd = c + 1;
+            break;
+          }
+        }
+      }
+    }
+
+    if (matchStart !== -1 && matchEnd !== -1) {
+      let charOffset = 0;
+      let insertedDisplacement = false;
+      const hasSuffixText = fullText.slice(matchEnd).trim().length > 0;
+
+      const spannedTokens: string[] = [];
+      for (let tokenIdx = 0; tokenIdx < tokens.length; tokenIdx++) {
+        const t = tokens[tokenIdx];
+        if (t.type === "number") {
+          spannedTokens.push(t.raw);
+          continue;
+        }
+        const tokenLen = t.value.length;
+        const tokenStart = charOffset;
+        const tokenEnd = charOffset + tokenLen;
+        charOffset = tokenEnd;
+
+        // Fully outside match
+        if (tokenEnd <= matchStart || tokenStart >= matchEnd) {
+          spannedTokens.push(t.raw);
+          continue;
+        }
+
+        // Fully inside match
+        if (tokenStart >= matchStart && tokenEnd <= matchEnd) {
+          if (!insertedDisplacement && hasSuffixText && dispK !== null) {
+            spannedTokens.push(`${dispK}`);
+            insertedDisplacement = true;
+          } else if (!insertedDisplacement && (!hasSuffixText || dispK === null)) {
+            spannedTokens.push("()");
+            insertedDisplacement = true;
+          }
+          continue;
+        }
+
+        // Partially overlapping start or end
+        const beforeLen = Math.max(0, matchStart - tokenStart);
+        const afterLen = Math.max(0, tokenEnd - matchEnd);
+        const prefix = t.value.slice(0, beforeLen);
+        const suffix = afterLen > 0 ? t.value.slice(tokenLen - afterLen) : "";
+
+        if (prefix && suffix && hasSuffixText) {
+          if (dispK !== null) {
+            if (t.type === "string") {
+              spannedTokens.push(`(${escapePdfLiteral(prefix)}) ${dispK} (${escapePdfLiteral(suffix)})`);
+            } else {
+              spannedTokens.push(`<${stringToHex(prefix)}> ${dispK} <${stringToHex(suffix)}>`);
+            }
+          } else {
+            if (t.type === "string") {
+              spannedTokens.push(`(${escapePdfLiteral(prefix)}) (${escapePdfLiteral(suffix)})`);
+            } else {
+              spannedTokens.push(`<${stringToHex(prefix)}> <${stringToHex(suffix)}>`);
+            }
+          }
+        } else if (prefix) {
+          if (t.type === "string") {
+            spannedTokens.push(`(${escapePdfLiteral(prefix)})`);
+          } else {
+            spannedTokens.push(`<${stringToHex(prefix)}>`);
+          }
+          if (!insertedDisplacement && hasSuffixText && dispK !== null) {
+            spannedTokens.push(`${dispK}`);
+            insertedDisplacement = true;
+          }
+        } else if (suffix) {
+          if (!insertedDisplacement && hasSuffixText && dispK !== null) {
+            spannedTokens.push(`${dispK}`);
+            insertedDisplacement = true;
+          }
+          if (t.type === "string") {
+            spannedTokens.push(`(${escapePdfLiteral(suffix)})`);
+          } else {
+            spannedTokens.push(`<${stringToHex(suffix)}>`);
+          }
+        }
+      }
+
+      return `[${spannedTokens.join(" ")}] TJ`;
+    }
+
+    return fullMatch;
   });
 
   return { updatedStr, excised };
@@ -314,11 +496,15 @@ export function exciseTextFromTjArrays(
 export function exciseTextFromStreamStr(
   streamStr: string,
   targetText: string,
-  originalParts?: string[]
+  originalParts?: string[],
+  targetWidthPt?: number,
+  fontSize?: number
 ): { updatedStr: string; excised: boolean } {
   if (!targetText || !targetText.trim()) return { updatedStr: streamStr, excised: false };
   let modified = streamStr;
   let excised = false;
+
+  const inlineRanges = getInlineImageRanges(modified);
 
   const targetsToExcise = [targetText];
   if (originalParts && originalParts.length > 0) {
@@ -329,13 +515,22 @@ export function exciseTextFromStreamStr(
     }
   }
 
+  const dispK =
+    targetWidthPt && fontSize
+      ? Math.round(-(targetWidthPt / fontSize) * 1000)
+      : -Math.round(targetText.length * 500);
+
   for (const currentTarget of targetsToExcise) {
     const hexVariants = stringToHexVariants(currentTarget);
 
     // 1. Literal Tj, ', " operators: (STRING) Tj with balanced parentheses support
-    // Scan for `(` followed by Tj / ' / "
     let i = 0;
     while (i < modified.length) {
+      if (isInsideInlineImage(i, inlineRanges)) {
+        i++;
+        continue;
+      }
+
       if (modified[i] === "(") {
         const parsed = parsePdfLiteralString(modified, i);
         if (parsed) {
@@ -343,7 +538,6 @@ export function exciseTextFromStreamStr(
           if (afterLiteral) {
             const op = afterLiteral[1];
             const opLen = afterLiteral[0].length;
-            const matchFull = modified.slice(i, parsed.endIndex + opLen);
 
             if (parsed.value === currentTarget) {
               excised = true;
@@ -353,8 +547,24 @@ export function exciseTextFromStreamStr(
               continue;
             } else if (parsed.value.includes(currentTarget)) {
               excised = true;
-              const updatedVal = parsed.value.replace(currentTarget, "");
-              const rep = `(${escapePdfLiteral(updatedVal)}) ${op}`;
+              const matchIdx = parsed.value.indexOf(currentTarget);
+              const prefix = parsed.value.slice(0, matchIdx);
+              const suffix = parsed.value.slice(matchIdx + currentTarget.length);
+
+              let rep: string;
+              if (suffix.trim().length > 0) {
+                if (op === "Tj") {
+                  rep = `[(${escapePdfLiteral(prefix)}) ${dispK} (${escapePdfLiteral(suffix)})] TJ`;
+                } else if (op === "'") {
+                  rep = `T* [(${escapePdfLiteral(prefix)}) ${dispK} (${escapePdfLiteral(suffix)})] TJ`;
+                } else {
+                  // " operator has aw ac parameters before string
+                  rep = `[(${escapePdfLiteral(prefix)}) ${dispK} (${escapePdfLiteral(suffix)})] TJ`;
+                }
+              } else {
+                rep = `(${escapePdfLiteral(prefix)}) ${op}`;
+              }
+
               modified = modified.slice(0, i) + rep + modified.slice(parsed.endIndex + opLen);
               i += rep.length;
               continue;
@@ -369,7 +579,8 @@ export function exciseTextFromStreamStr(
 
     // 2. Hex Tj, ', " operators: <HEX> Tj
     const hexTjRegex = /<([0-9a-fA-F\s]+)>\s*(Tj|'|")/g;
-    modified = modified.replace(hexTjRegex, (match, hexContent, op) => {
+    modified = modified.replace(hexTjRegex, (match, hexContent, op, offset) => {
+      if (isInsideInlineImage(offset, inlineRanges)) return match;
       const decoded = hexToString(hexContent);
       if (decoded === currentTarget) {
         excised = true;
@@ -377,51 +588,61 @@ export function exciseTextFromStreamStr(
       }
       if (decoded.includes(currentTarget)) {
         excised = true;
-        const updatedText = decoded.replace(currentTarget, "");
-        const newHex = stringToHex(updatedText);
-        return `<${newHex}> ${op}`;
+        const matchIdx = decoded.indexOf(currentTarget);
+        const prefix = decoded.slice(0, matchIdx);
+        const suffix = decoded.slice(matchIdx + currentTarget.length);
+
+        if (suffix.trim().length > 0) {
+          if (op === "Tj") {
+            return `[<${stringToHex(prefix)}> ${dispK} <${stringToHex(suffix)}>] TJ`;
+          } else if (op === "'") {
+            return `T* [<${stringToHex(prefix)}> ${dispK} <${stringToHex(suffix)}>] TJ`;
+          } else {
+            return `[<${stringToHex(prefix)}> ${dispK} <${stringToHex(suffix)}>] TJ`;
+          }
+        }
+        return `<${stringToHex(prefix)}> ${op}`;
       }
       return match;
     });
 
-    // 3. TJ array operators: [ ... ] TJ
-    const tjResult = exciseTextFromTjArrays(modified, currentTarget);
+    // 3. TJ array operators: [ ... ] TJ with compensating kerning
+    const tjResult = exciseTextFromTjArrays(modified, currentTarget, targetWidthPt, fontSize, inlineRanges);
     if (tjResult.excised) {
       modified = tjResult.updatedStr;
       excised = true;
     }
 
-    // 4. Raw string/hex replacement fallback for standalone tokens
+    // 4. Standalone token fallback outside inline image ranges
+    const currentInlineRanges = getInlineImageRanges(modified);
     const escapedTargetLiteral = escapePdfLiteral(currentTarget);
-    if (modified.includes(`(${escapedTargetLiteral})`)) {
-      modified = modified.replace(new RegExp(`\\(${escapedTargetLiteral.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`, "g"), "()");
-      excised = true;
-    } else if (modified.includes(`(${currentTarget})`)) {
-      modified = modified.replace(new RegExp(`\\(${currentTarget.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`, "g"), "()");
-      excised = true;
+    const targetPatterns = [`(${escapedTargetLiteral})`, `(${currentTarget})`];
+
+    for (const pat of targetPatterns) {
+      let searchIdx = modified.indexOf(pat);
+      while (searchIdx !== -1) {
+        if (!isInsideInlineImage(searchIdx, currentInlineRanges)) {
+          modified = modified.slice(0, searchIdx) + "()" + modified.slice(searchIdx + pat.length);
+          excised = true;
+          searchIdx = modified.indexOf(pat, searchIdx + 2);
+        } else {
+          searchIdx = modified.indexOf(pat, searchIdx + pat.length);
+        }
+      }
     }
 
     for (const hVar of hexVariants) {
-      if (modified.includes(`<${hVar}>`)) {
-        modified = modified.replace(new RegExp(`<${hVar}>`, "gi"), "<>");
-        excised = true;
+      const hexPat = `<${hVar}>`;
+      let searchIdx = modified.toLowerCase().indexOf(hexPat.toLowerCase());
+      while (searchIdx !== -1) {
+        if (!isInsideInlineImage(searchIdx, currentInlineRanges)) {
+          modified = modified.slice(0, searchIdx) + "<>" + modified.slice(searchIdx + hexPat.length);
+          excised = true;
+          searchIdx = modified.toLowerCase().indexOf(hexPat.toLowerCase(), searchIdx + 2);
+        } else {
+          searchIdx = modified.toLowerCase().indexOf(hexPat.toLowerCase(), searchIdx + hexPat.length);
+        }
       }
-    }
-  }
-
-  // 5. If still not excised and target has multiple words, attempt word-by-word excision
-  if (!excised && targetText.includes(" ")) {
-    const words = targetText.split(/\s+/).filter((w) => w.length > 1);
-    let anyWordExcised = false;
-    for (const word of words) {
-      const wordRes = exciseTextFromStreamStr(modified, word);
-      if (wordRes.excised) {
-        modified = wordRes.updatedStr;
-        anyWordExcised = true;
-      }
-    }
-    if (anyWordExcised) {
-      excised = true;
     }
   }
 

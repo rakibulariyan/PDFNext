@@ -1,6 +1,7 @@
 export interface DetectedTextItem {
   id: string;
   text: string;
+  originalText?: string;
   originalParts?: string[];
   page: number;
   x: number;
@@ -38,6 +39,7 @@ export interface TextReplacementRequest {
   originalWidth?: number;
   isBold?: boolean;
   isItalic?: boolean;
+  isUnderline?: boolean;
 }
 
 export interface TextReplacementResult {
@@ -52,6 +54,7 @@ export interface TextReplacementResult {
   adjustedFontSize: number;
   fontSubstituted: boolean;
   fallbackFontUsed: string;
+  errorMessage?: string;
 }
 
 export interface TextExpansionCheck {

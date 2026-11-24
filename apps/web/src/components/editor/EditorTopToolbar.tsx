@@ -21,6 +21,7 @@ import {
   Loader2,
   ChevronDown,
   MousePointer2,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorTool } from "@/lib/pdf-text-editor/types";
@@ -165,6 +166,8 @@ function ToolbarDropdown({
 }
 
 interface EditorTopToolbarProps {
+  documentTitle?: string;
+  onUpdateDocumentTitle?: (title: string) => void;
   activeTool: EditorTool;
   onSelectTool: (tool: EditorTool) => void;
   canUndo: boolean;
@@ -179,6 +182,8 @@ interface EditorTopToolbarProps {
 }
 
 export function EditorTopToolbar({
+  documentTitle = "",
+  onUpdateDocumentTitle,
   activeTool,
   onSelectTool,
   canUndo,
@@ -200,9 +205,24 @@ export function EditorTopToolbar({
   const closeDropdown = () => setActiveDropdown(null);
 
   return (
-    <div className="relative z-30 flex items-center justify-between gap-1 px-3 py-1.5 bg-white dark:bg-zinc-900 border border-border/80 shadow-md rounded-xl select-none flex-wrap">
+    <div className="relative z-30 flex items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-zinc-900 border border-border/80 shadow-md rounded-xl select-none flex-wrap">
       {/* Primary Tools Group */}
       <div className="flex items-center gap-1 flex-wrap">
+        {/* Document Filename / Rename Field */}
+        {onUpdateDocumentTitle && (
+          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100/90 dark:bg-zinc-800/90 rounded-lg border border-slate-200 dark:border-zinc-700/60 max-w-[200px] sm:max-w-[240px] mr-1">
+            <FileText className="size-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <input
+              type="text"
+              value={documentTitle}
+              onChange={(e) => onUpdateDocumentTitle(e.target.value)}
+              title="Click to rename document"
+              placeholder="document.pdf"
+              className="text-xs font-medium text-slate-800 dark:text-zinc-100 bg-transparent border-none outline-none w-full truncate focus:ring-1 focus:ring-blue-500 rounded px-0.5"
+            />
+          </div>
+        )}
+
         {/* 1. Direct Selection Tool */}
         <div className="relative">
           <Button

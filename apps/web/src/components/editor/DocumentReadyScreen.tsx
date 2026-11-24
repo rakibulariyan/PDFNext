@@ -22,6 +22,7 @@ interface DocumentReadyScreenProps {
   fileName: string;
   downloadUrl: string;
   downloadFileName: string;
+  onUpdateDownloadFileName?: (name: string) => void;
   onContinueEditing: () => void;
   onStartOver: () => void;
   replacementCount: number;
@@ -32,6 +33,7 @@ export function DocumentReadyScreen({
   fileName,
   downloadUrl,
   downloadFileName,
+  onUpdateDownloadFileName,
   onContinueEditing,
   onStartOver,
   replacementCount,
@@ -148,10 +150,20 @@ export function DocumentReadyScreen({
       </div>
 
       {/* Document Clean Up & Reset */}
-      <div className="flex items-center justify-between pt-2 border-t text-xs text-muted-foreground">
-        <div className="flex items-center gap-1.5">
-          <span>Current file:</span>
-          <span className="font-mono text-foreground font-medium">{fileName}</span>
+      <div className="flex items-center justify-between pt-2 border-t text-xs text-muted-foreground flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          <span>Output file:</span>
+          {onUpdateDownloadFileName ? (
+            <input
+              type="text"
+              value={downloadFileName}
+              onChange={(e) => onUpdateDownloadFileName(e.target.value)}
+              className="font-mono text-foreground font-medium text-xs bg-muted/50 border rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary w-48 sm:w-64"
+              title="Click to rename download file"
+            />
+          ) : (
+            <span className="font-mono text-foreground font-medium">{downloadFileName || fileName}</span>
+          )}
         </div>
 
         <div className="flex items-center gap-3">

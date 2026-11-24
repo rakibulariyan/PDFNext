@@ -52,6 +52,11 @@ import {
   FreehandAnnotation,
   DrawingPoint,
 } from "@/lib/pdf-text-editor/types";
+import {
+  sampleCanvasBackground,
+  getCaretIndexAtOffset,
+  getWordRangeAt,
+} from "@/lib/pdf-text-editor/inline-editor-utils";
 
 interface HistorySnapshot {
   annotations: AnyEditorAnnotation[];
@@ -103,7 +108,28 @@ export function EditPdfTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [documentTitle, setDocumentTitle] = useState("");
   const [latestModifiedBuffer, setLatestModifiedBuffer] = useState<ArrayBuffer | null>(null);
+
+  // Synchronized download and draft refs (guarantees single source of truth across async events)
+  const downloadUrlRef = useRef<string | null>(null);
+  const pendingReplacementsRef = useRef<TextReplacementRequest[]>([]);
+  pendingReplacementsRef.current = pendingReplacements;
+  const annotationsRef = useRef<AnyEditorAnnotation[]>([]);
+  annotationsRef.current = annotations;
+  const inlineDraftTextRef = useRef<string>("");
+  inlineDraftTextRef.current = inlineDraftText;
+  const inlineEditingIdRef = useRef<string | null>(null);
+  inlineEditingIdRef.current = inlineEditingId;
+
+  // Cleanup object URLs on unmount
+  useEffect(() => {
+    return () => {
+      if (downloadUrlRef.current) {
+        URL.revokeObjectURL(downloadUrlRef.current);
+      }
+    };
+  }, []);
 
   // DOM Refs
   const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -112,6 +138,7 @@ export function EditPdfTool() {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const inlineInputRef = useRef<HTMLInputElement | null>(null);
   const newTextInputRef = useRef<HTMLInputElement | null>(null);
+  const isCancellingRef = useRef(false);
 
   // Drag, Hover & Movement States (Sejda-Style Positioning)
   const [isMoveMode, setIsMoveMode] = useState(false);
@@ -138,6 +165,89 @@ export function EditPdfTool() {
     hasDragged: boolean;
   } | null>(null);
   const activeRenderTaskRef = useRef<any>(null);
+  const originalCanvasSnapshotRef = useRef<ImageData | null>(null);
+
+  // Suppress original PDF canvas text for active or committed text items
+  const refreshCanvasMasking = useCallback(
+    (
+      activeEditItem: DetectedTextItem | null,
+      replacements: TextReplacementRequest[],
+      overrideItems?: DetectedTextItem[]
+    ) => {
+      const canvas = pdfCanvasRef.current;
+      const snapshot = originalCanvasSnapshotRef.current;
+      if (!canvas || !snapshot) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // 1. Restore pristine canvas bitmap
+      ctx.putImageData(snapshot, 0, 0);
+
+      // 2. Collect all items on current page that need suppression
+      const itemsToMask: Array<{ x: number; y: number; width: number; height: number }> = [];
+
+      if (activeEditItem) {
+        itemsToMask.push({
+          x: activeEditItem.x,
+          y: activeEditItem.y,
+          width: activeEditItem.width,
+          height: activeEditItem.height,
+        });
+      }
+
+      const availableItems = overrideItems || detectedItems;
+
+      for (const req of replacements) {
+        if (req.page !== currentPage) continue;
+        const matched = availableItems.find(
+          (it) => it.id === req.id || it.text === req.targetText
+        );
+        if (matched) {
+          itemsToMask.push({
+            x: matched.x,
+            y: matched.y,
+            width: Math.max(
+              matched.width,
+              req.originalWidth ? req.originalWidth * scale : matched.width
+            ),
+            height: matched.height,
+          });
+        } else if (req.x !== undefined && req.y !== undefined) {
+          const vx = req.x * scale;
+          const vy = canvas.height - req.y * scale - (req.fontSize || 14) * scale;
+          itemsToMask.push({
+            x: Math.max(0, vx),
+            y: Math.max(0, vy),
+            width: (req.originalWidth ?? 100) * scale,
+            height: (req.fontSize ?? 14) * scale * 1.2,
+          });
+        }
+      }
+
+      // 3. Mask each item on the canvas with sampled background color
+      for (const item of itemsToMask) {
+        const bg = sampleCanvasBackground(
+          ctx,
+          item.x,
+          item.y,
+          item.width,
+          item.height,
+          canvas.width,
+          canvas.height
+        );
+        ctx.fillStyle = bg;
+        const padX = 2;
+        const padY = 2;
+        ctx.fillRect(
+          Math.max(0, Math.round(item.x - padX)),
+          Math.max(0, Math.round(item.y - padY)),
+          Math.min(canvas.width - Math.round(item.x - padX), Math.round(item.width + padX * 2)),
+          Math.min(canvas.height - Math.round(item.y - padY), Math.round(item.height + padY * 2))
+        );
+      }
+    },
+    [currentPage, detectedItems, scale]
+  );
 
   // Helper to push history
   const pushHistory = useCallback(
@@ -166,7 +276,8 @@ export function EditPdfTool() {
     setPendingReplacements(previous.replacements);
     setSelectedItemId(null);
     setInlineEditingId(null);
-  }, [historyPast, annotations, pendingReplacements]);
+    refreshCanvasMasking(null, previous.replacements);
+  }, [historyPast, annotations, pendingReplacements, refreshCanvasMasking]);
 
   // Redo Handler
   const handleRedo = useCallback(() => {
@@ -181,7 +292,8 @@ export function EditPdfTool() {
     setPendingReplacements(next.replacements);
     setSelectedItemId(null);
     setInlineEditingId(null);
-  }, [historyFuture, annotations, pendingReplacements]);
+    refreshCanvasMasking(null, next.replacements);
+  }, [historyFuture, annotations, pendingReplacements, refreshCanvasMasking]);
 
 
 
@@ -201,8 +313,12 @@ export function EditPdfTool() {
     try {
       const buffer = await selected.arrayBuffer();
       setFileBuffer(buffer);
+      setLatestModifiedBuffer(buffer);
       const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
       setFile(selected);
+      const initialTitle = selected.name;
+      setDocumentTitle(initialTitle);
+      setDownloadFileName(initialTitle.endsWith(".pdf") ? initialTitle : `${initialTitle}.pdf`);
       setTotalPages(doc.getPageCount());
       setCurrentPage(1);
 
@@ -262,6 +378,11 @@ export function EditPdfTool() {
 
       try {
         await renderTask.promise;
+        try {
+          originalCanvasSnapshotRef.current = context.getImageData(0, 0, canvas.width, canvas.height);
+        } catch (e) {
+          console.warn("[EditPdfTool] Could not capture canvas snapshot:", e);
+        }
       } catch (err: any) {
         if (err?.name === "RenderingCancelledException") {
           return;
@@ -282,6 +403,7 @@ export function EditPdfTool() {
           setDetectedItems(items);
           setIsScannedPage(isScanned);
           setIsExtractingText(false);
+          refreshCanvasMasking(null, pendingReplacements, items);
         }
       } catch (err) {
         console.error("[EditPdfTool] Text extraction error:", err);
@@ -501,23 +623,38 @@ export function EditPdfTool() {
     }
   };
 
-  // Text Selection & Inline Editing Triggers
+  // Text Selection & Inline Editing Triggers (Word-like inline editing directly on click)
   const handleSelectTextItem = (item: DetectedTextItem, e: React.MouseEvent) => {
     e.stopPropagation();
     setSelectedItemId(item.id);
     const existing = pendingReplacements.find(
-      (r) => r.page === item.page && r.targetText === item.text
+      (r) => r.page === item.page && (r.id === item.id || r.targetText === item.text)
     );
-    setInlineDraftText(existing ? existing.replacementText : item.text);
+    const activeText = existing ? existing.replacementText : item.text;
+    setInlineDraftText(activeText);
+    setInlineEditingId(item.id);
 
-    // If Text tool is active, clicking existing text enters inline editing immediately (Sejda-style)
-    if (activeTool === "text") {
-      setInlineEditingId(item.id);
-      setTimeout(() => {
-        inlineInputRef.current?.focus();
-        inlineInputRef.current?.select();
-      }, 50);
-    }
+    // Calculate exact character index from click offset (Word-like character caret placement)
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickOffsetX = e.clientX - rect.left;
+    const caretIdx = getCaretIndexAtOffset(
+      activeText,
+      item.fontFamily,
+      item.fontSize * scale,
+      item.isBold,
+      item.isItalic,
+      clickOffsetX
+    );
+
+    // Suppress original canvas text so only the single editable instance is visible
+    refreshCanvasMasking(item, pendingReplacements);
+
+    setTimeout(() => {
+      if (inlineInputRef.current) {
+        inlineInputRef.current.focus();
+        inlineInputRef.current.setSelectionRange(caretIdx, caretIdx);
+      }
+    }, 20);
   };
 
   const handleDoubleClickTextItem = (item: DetectedTextItem, e: React.MouseEvent) => {
@@ -525,19 +662,49 @@ export function EditPdfTool() {
     setSelectedItemId(item.id);
     setInlineEditingId(item.id);
     const existing = pendingReplacements.find(
-      (r) => r.page === item.page && r.targetText === item.text
+      (r) => r.page === item.page && (r.id === item.id || r.targetText === item.text)
+    );
+    const activeText = existing ? existing.replacementText : item.text;
+    setInlineDraftText(activeText);
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickOffsetX = e.clientX - rect.left;
+    const caretIdx = getCaretIndexAtOffset(
+      activeText,
+      item.fontFamily,
+      item.fontSize * scale,
+      item.isBold,
+      item.isItalic,
+      clickOffsetX
+    );
+    const [wordStart, wordEnd] = getWordRangeAt(activeText, caretIdx);
+
+    refreshCanvasMasking(item, pendingReplacements);
+
+    setTimeout(() => {
+      if (inlineInputRef.current) {
+        inlineInputRef.current.focus();
+        inlineInputRef.current.setSelectionRange(wordStart, wordEnd);
+      }
+    }, 20);
+  };
+
+  // Cancel Inline Editing Change
+  const cancelInlineEdit = (item: DetectedTextItem) => {
+    isCancellingRef.current = true;
+    setInlineEditingId(null);
+    const existing = pendingReplacements.find(
+      (r) => r.page === item.page && (r.id === item.id || r.targetText === item.text)
     );
     setInlineDraftText(existing ? existing.replacementText : item.text);
-    setTimeout(() => {
-      inlineInputRef.current?.focus();
-      inlineInputRef.current?.select();
-    }, 50);
+    refreshCanvasMasking(null, pendingReplacements);
   };
 
   // Commit Inline Editing Change
   const commitInlineEdit = (item: DetectedTextItem) => {
     if (!pdfCanvasRef.current || !fileBuffer) {
       setInlineEditingId(null);
+      refreshCanvasMasking(null, pendingReplacements);
       return;
     }
 
@@ -550,33 +717,14 @@ export function EditPdfTool() {
       Math.round(item.width * (inlineDraftText.length / Math.max(item.text.length, 1)))
     );
 
-    // Collision resolution: if expanded text overlaps adjacent unedited items on the same baseline,
-    // automatically subsume their original content into excision to avoid character collision.
-    const sameBaseline = (it: DetectedTextItem) =>
-      (it.pdfY !== undefined && item.pdfY !== undefined && Math.abs(it.pdfY - item.pdfY) <= 4) ||
-      Math.abs(it.y + it.height - (item.y + item.height)) <= Math.max(6, item.height * 0.5) ||
-      Math.abs(it.y - item.y) <= Math.max(6, item.height * 0.5);
-
-    const overlappedSiblings = detectedItems.filter(
-      (it) =>
-        it.page === currentPage &&
-        it.id !== item.id &&
-        sameBaseline(it) &&
-        it.x >= item.x - 4 &&
-        it.x <= item.x + newWidth + 8
-    );
-
-    const combinedOriginalParts = [
-      ...(item.originalParts || [item.text]),
-      ...overlappedSiblings.flatMap((sib) => sib.originalParts || [sib.text]),
-    ];
-
+    const target = item.originalText || item.text;
     const newReq: TextReplacementRequest = {
       id: item.id,
       page: currentPage,
-      targetText: item.text,
-      originalParts: combinedOriginalParts,
+      targetText: target,
+      originalParts: item.originalParts || [target],
       replacementText: inlineDraftText,
+      fontFamily: item.fontFamily,
       textColor: item.color || "#000000",
       x: Math.max(0, Math.round(pdfX)),
       y: Math.max(0, Math.round(pdfY)),
@@ -584,36 +732,21 @@ export function EditPdfTool() {
       originalWidth: Math.round(item.width / scale),
       isBold: item.isBold,
       isItalic: item.isItalic,
+      isUnderline: item.isUnderline,
     };
 
-    const siblingExcisionReqs: TextReplacementRequest[] = overlappedSiblings.map((sib) => ({
-      id: sib.id,
-      page: currentPage,
-      targetText: sib.text,
-      originalParts: sib.originalParts,
-      replacementText: "", // Genuine excision + knockout
-      textColor: "#000000",
-      x: Math.max(0, Math.round(sib.x / scale)),
-      y: Math.max(0, Math.round((canvas.height - (sib.y + sib.height)) / scale)),
-      fontSize: sib.fontSize,
-      originalWidth: Math.round(sib.width / scale),
-      isBold: sib.isBold,
-      isItalic: sib.isItalic,
-    }));
-
     setDetectedItems((prev) =>
-      prev
-        .filter((it) => !overlappedSiblings.some((sib) => sib.id === it.id))
-        .map((it) =>
-          it.id === item.id
-            ? {
-                ...it,
-                text: inlineDraftText,
-                width: newWidth,
-                pdfWidth: Math.round(newWidth / scale),
-              }
-            : it
-        )
+      prev.map((it) =>
+        it.id === item.id
+          ? {
+              ...it,
+              text: inlineDraftText,
+              originalText: target,
+              width: newWidth,
+              pdfWidth: Math.round(newWidth / scale),
+            }
+          : it
+      )
     );
 
     const updated = [
@@ -621,17 +754,17 @@ export function EditPdfTool() {
         (r) =>
           !(
             r.page === currentPage &&
-            (r.id === item.id ||
-              r.targetText === item.text ||
-              overlappedSiblings.some((sib) => sib.id === r.id || sib.text === r.targetText))
+            (r.id === item.id || r.targetText === target || r.targetText === item.text)
           )
       ),
       newReq,
-      ...siblingExcisionReqs,
     ];
 
+    pendingReplacementsRef.current = updated;
     pushHistory([...annotations], updated);
     setInlineEditingId(null);
+    inlineEditingIdRef.current = null;
+    refreshCanvasMasking(null, updated);
   };
 
   // Commit Movement of Text Object (Sejda-Style Drag & Keyboard Positioning)
@@ -695,9 +828,11 @@ export function EditPdfTool() {
     if (!textToCommit) {
       // Empty text is automatically removed per Phase 2 Step 4 (never export placeholders or empty objects)
       const updated = annotations.filter((a) => a.id !== id);
+      annotationsRef.current = updated;
       setAnnotations(updated);
       setSelectedItemId(null);
       setInlineEditingId(null);
+      inlineEditingIdRef.current = null;
       setInlineDraftText("");
       return;
     }
@@ -710,9 +845,11 @@ export function EditPdfTool() {
           }
         : a
     );
+    annotationsRef.current = updated;
     setAnnotations(updated);
     pushHistory(updated, [...pendingReplacements]);
     setInlineEditingId(null);
+    inlineEditingIdRef.current = null;
     setSelectedItemId(id);
   };
 
@@ -1171,12 +1308,14 @@ export function EditPdfTool() {
     pushHistory([...annotations], updated);
     setSelectedItemId(null);
     setInlineEditingId(null);
+    refreshCanvasMasking(null, updated);
   };
 
   // Update styles of selected text from contextual toolbar
   const handleUpdateSelectedStyle = (updates: {
     fontSize?: number;
     fontFamily?: string;
+    fontDisplayName?: string;
     isBold?: boolean;
     isItalic?: boolean;
     isUnderline?: boolean;
@@ -1192,6 +1331,26 @@ export function EditPdfTool() {
             };
           }
           return item;
+        })
+      );
+
+      setPendingReplacements((prev) =>
+        prev.map((r) => {
+          if (
+            r.id === selectedItem.id ||
+            (r.page === currentPage && r.targetText === selectedItem.text)
+          ) {
+            return {
+              ...r,
+              fontSize: updates.fontSize ?? r.fontSize,
+              fontFamily: updates.fontFamily ?? r.fontFamily,
+              textColor: updates.color ?? r.textColor,
+              isBold: updates.isBold ?? r.isBold,
+              isItalic: updates.isItalic ?? r.isItalic,
+              isUnderline: updates.isUnderline ?? r.isUnderline,
+            };
+          }
+          return r;
         })
       );
       return;
@@ -1257,10 +1416,14 @@ export function EditPdfTool() {
     if (activeTool === "select") {
       if (inlineEditingId && inlineEditingId.startsWith("txt_anno_")) {
         commitAnnotationEdit(inlineEditingId);
+      } else if (inlineEditingId) {
+        const item = detectedItems.find((it) => it.id === inlineEditingId);
+        if (item) commitInlineEdit(item);
       }
       // Clicked on blank space -> deselect
       setSelectedItemId(null);
       setInlineEditingId(null);
+      refreshCanvasMasking(null, pendingReplacements);
       return;
     }
 
@@ -2246,42 +2409,23 @@ export function EditPdfTool() {
       let activeBuffer = fileBuffer;
 
       // Stage 1: Genuine Content Stream Surgery for queued text replacements
-      let effectiveReplacements = [...pendingReplacements];
-      if (inlineEditingId && pdfCanvasRef.current) {
-        const activeItem = detectedItems.find((it) => it.id === inlineEditingId);
-        if (activeItem && inlineDraftText !== activeItem.text) {
+      let effectiveReplacements = [...pendingReplacementsRef.current];
+      if (inlineEditingIdRef.current && pdfCanvasRef.current) {
+        const activeItem = detectedItems.find((it) => it.id === inlineEditingIdRef.current);
+        const currentDraft = inlineDraftTextRef.current;
+        if (activeItem && currentDraft.trim() && currentDraft !== activeItem.text) {
           const canvas = pdfCanvasRef.current;
           const pdfX = activeItem.x / scale;
           const pdfY = (canvas.height - (activeItem.y + activeItem.height)) / scale;
-          const activeWidth = Math.max(
-            activeItem.width,
-            Math.round(activeItem.width * (inlineDraftText.length / Math.max(activeItem.text.length, 1)))
-          );
-          const sameBaseline = (it: DetectedTextItem) =>
-            (it.pdfY !== undefined && activeItem.pdfY !== undefined && Math.abs(it.pdfY - activeItem.pdfY) <= 4) ||
-            Math.abs(it.y + it.height - (activeItem.y + activeItem.height)) <= Math.max(6, activeItem.height * 0.5) ||
-            Math.abs(it.y - activeItem.y) <= Math.max(6, activeItem.height * 0.5);
-
-          const siblings = detectedItems.filter(
-            (it) =>
-              it.page === currentPage &&
-              it.id !== activeItem.id &&
-              sameBaseline(it) &&
-              it.x >= activeItem.x - 4 &&
-              it.x <= activeItem.x + activeWidth + 8
-          );
-
-          const combinedParts = [
-            ...(activeItem.originalParts || [activeItem.text]),
-            ...siblings.flatMap((sib) => sib.originalParts || [sib.text]),
-          ];
+          const target = activeItem.originalText || activeItem.text;
 
           const inFlightReq: TextReplacementRequest = {
             id: activeItem.id,
             page: currentPage,
-            targetText: activeItem.text,
-            originalParts: combinedParts,
-            replacementText: inlineDraftText,
+            targetText: target,
+            originalParts: activeItem.originalParts || [target],
+            replacementText: currentDraft,
+            fontFamily: activeItem.fontFamily,
             textColor: activeItem.color || "#000000",
             x: Math.max(0, Math.round(pdfX)),
             y: Math.max(0, Math.round(pdfY)),
@@ -2289,36 +2433,37 @@ export function EditPdfTool() {
             originalWidth: Math.round(activeItem.width / scale),
             isBold: activeItem.isBold,
             isItalic: activeItem.isItalic,
+            isUnderline: activeItem.isUnderline,
           };
-
-          const siblingReqs: TextReplacementRequest[] = siblings.map((sib) => ({
-            id: sib.id,
-            page: currentPage,
-            targetText: sib.text,
-            originalParts: sib.originalParts,
-            replacementText: "",
-            textColor: "#000000",
-            x: Math.max(0, Math.round(sib.x / scale)),
-            y: Math.max(0, Math.round((canvas.height - (sib.y + sib.height)) / scale)),
-            fontSize: sib.fontSize,
-            originalWidth: Math.round(sib.width / scale),
-            isBold: sib.isBold,
-            isItalic: sib.isItalic,
-          }));
 
           effectiveReplacements = [
             ...effectiveReplacements.filter(
               (r) =>
                 !(
                   r.page === currentPage &&
-                  (r.id === activeItem.id ||
-                    r.targetText === activeItem.text ||
-                    siblings.some((sib) => sib.id === r.id || sib.text === r.targetText))
+                  (r.id === activeItem.id || r.targetText === target || r.targetText === activeItem.text)
                 )
             ),
             inFlightReq,
-            ...siblingReqs,
           ];
+        }
+      }
+
+      // Flush in-flight text annotation edits if user was typing in a newly added text box
+      let effectiveAnnotations = [...annotationsRef.current];
+      if (inlineEditingIdRef.current) {
+        const textAnno = effectiveAnnotations.find(
+          (a) => a.id === inlineEditingIdRef.current && a.type === "text"
+        ) as TextAnnotation | undefined;
+        if (textAnno) {
+          const textToCommit = inlineDraftTextRef.current.trim();
+          if (textToCommit) {
+            effectiveAnnotations = effectiveAnnotations.map((a) =>
+              a.id === textAnno.id ? { ...a, text: textToCommit } : a
+            );
+          } else {
+            effectiveAnnotations = effectiveAnnotations.filter((a) => a.id !== textAnno.id);
+          }
         }
       }
 
@@ -2341,14 +2486,26 @@ export function EditPdfTool() {
         }
       }
 
-      // Stage 2: Embed user annotations, shapes, whiteout, signatures
-      const hasAnnotations = annotations.length > 0;
+      // Stage 2: Embed user annotations, shapes, whiteout, signatures and sync PDF metadata
+      setStatusMessage("Synchronizing PDF document metadata and layers...");
+      const pdfDoc = await PDFDocument.load(activeBuffer);
 
+      // Synchronize PDF Document Metadata
+      const cleanTitle = (documentTitle || file.name).replace(/\.pdf$/i, "").trim();
+      if (cleanTitle) {
+        try {
+          pdfDoc.setTitle(cleanTitle);
+        } catch {}
+      }
+      try {
+        pdfDoc.setModificationDate(new Date());
+      } catch {}
+
+      const hasAnnotations = effectiveAnnotations.length > 0;
       let finalPdfBytes: Uint8Array;
 
       if (hasAnnotations) {
         setStatusMessage("Embedding annotations, signatures, and visual overlays...");
-        const pdfDoc = await PDFDocument.load(activeBuffer);
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
         const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
         const fontTimes = await pdfDoc.embedFont(StandardFonts.TimesRoman);
@@ -2375,8 +2532,15 @@ export function EditPdfTool() {
             if (!t.text || !t.text.trim() || t.text === "Click to edit text") continue;
 
             const fontLower = (t.fontFamily || "").toLowerCase();
+            const isSans =
+              fontLower.includes("sans") ||
+              fontLower.includes("arial") ||
+              fontLower.includes("helvetica") ||
+              fontLower.includes("liberation") ||
+              fontLower.includes("inter") ||
+              fontLower.includes("verdana");
             let selectedFont = font;
-            if (fontLower.includes("times") || fontLower.includes("serif") || fontLower.includes("roman")) {
+            if (!isSans && (fontLower.includes("times") || fontLower.includes("serif") || fontLower.includes("roman"))) {
               selectedFont = t.isBold ? fontTimesBold : fontTimes;
             } else if (fontLower.includes("courier") || fontLower.includes("mono")) {
               selectedFont = t.isBold ? fontCourierBold : fontCourier;
@@ -2615,18 +2779,61 @@ export function EditPdfTool() {
 
         finalPdfBytes = await pdfDoc.save();
       } else {
-        finalPdfBytes = new Uint8Array(activeBuffer);
+        finalPdfBytes = await pdfDoc.save();
       }
 
-      setLatestModifiedBuffer(finalPdfBytes.buffer as ArrayBuffer);
-      const blob = new Blob([finalPdfBytes.buffer as ArrayBuffer], {
+      const cleanBuffer = finalPdfBytes.buffer.slice(
+        finalPdfBytes.byteOffset,
+        finalPdfBytes.byteOffset + finalPdfBytes.byteLength
+      ) as ArrayBuffer;
+
+      // 1. Maintain single synchronized source of truth for the document buffer
+      // Always store an independent slice so web worker transfers cannot detach stored state
+      const storedBuffer = cleanBuffer.slice(0);
+      setFileBuffer(storedBuffer);
+      setLatestModifiedBuffer(storedBuffer);
+
+      // 2. Synchronize File entity
+      const effectiveFileName = (documentTitle || file.name).endsWith(".pdf")
+        ? (documentTitle || file.name)
+        : `${documentTitle || file.name}.pdf`;
+      const updatedFile = new File([cleanBuffer.slice(0)], effectiveFileName, {
         type: "application/pdf",
       });
+      setFile(updatedFile);
+
+      // 3. Clear pending draft operations (now permanently applied to cleanBuffer)
+      setPendingReplacements([]);
+      setAnnotations([]);
+      setHistoryPast([]);
+      setHistoryFuture([]);
+      setSelectedItemId(null);
+      setInlineEditingId(null);
+      inlineEditingIdRef.current = null;
+      pendingReplacementsRef.current = [];
+      annotationsRef.current = [];
+
+      // 4. Revoke previous blob URL
+      if (downloadUrlRef.current) {
+        URL.revokeObjectURL(downloadUrlRef.current);
+      }
+
+      // 5. Create fresh download URL with cleanBuffer slice
+      const blob = new Blob([cleanBuffer.slice(0)], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
-      const baseName = file.name.replace(/\.[^/.]+$/, "");
+      downloadUrlRef.current = url;
       setDownloadUrl(url);
-      setDownloadFileName(`edited_${baseName}.pdf`);
-      setStatusMessage("PDF edited and ready for download!");
+      setDownloadFileName(effectiveFileName);
+
+      // 6. Reload PDF.js document so the live preview immediately reflects the real modified document
+      // CRITICAL: Always pass cleanBuffer.slice(0) because PDF.js transfers the ArrayBuffer to its Web Worker,
+      // which detaches any buffer passed into it!
+      const pdfjsLib = await import("pdfjs-dist");
+      const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(cleanBuffer.slice(0)) });
+      const loadedPdf = await loadingTask.promise;
+      setPdfJsDoc(loadedPdf);
+
+      setStatusMessage("Changes applied! PDF updated and ready for download.");
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to process and save PDF.");
     } finally {
@@ -2635,32 +2842,35 @@ export function EditPdfTool() {
   };
 
   // Continue editing modified document without re-uploading
-  const handleContinueEditing = async () => {
-    if (!latestModifiedBuffer) return;
-    setFileBuffer(latestModifiedBuffer);
-    setPendingReplacements([]);
-    setAnnotations([]);
+  const handleContinueEditing = () => {
     setSelectedItemId(null);
     setInlineEditingId(null);
+    inlineEditingIdRef.current = null;
     setDownloadUrl(null);
-
-    const pdfjsLib = await import("pdfjs-dist");
-    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(latestModifiedBuffer) });
-    const loadedPdf = await loadingTask.promise;
-    setPdfJsDoc(loadedPdf);
   };
 
   // Reset workspace
   const handleStartOver = () => {
+    if (downloadUrlRef.current) {
+      URL.revokeObjectURL(downloadUrlRef.current);
+      downloadUrlRef.current = null;
+    }
     setFile(null);
     setFileBuffer(null);
     setLatestModifiedBuffer(null);
     setPdfJsDoc(null);
     setDownloadUrl(null);
+    setDocumentTitle("");
+    setDownloadFileName("");
     setPendingReplacements([]);
     setAnnotations([]);
+    setHistoryPast([]);
+    setHistoryFuture([]);
     setSelectedItemId(null);
     setInlineEditingId(null);
+    inlineEditingIdRef.current = null;
+    pendingReplacementsRef.current = [];
+    annotationsRef.current = [];
   };
 
   const currentPageReplacements = pendingReplacements.filter((r) => r.page === currentPage);
@@ -2698,6 +2908,12 @@ export function EditPdfTool() {
         <div className="flex flex-col gap-3">
           {/* Top Floating Toolbar (Sejda Style) */}
           <EditorTopToolbar
+            documentTitle={documentTitle}
+            onUpdateDocumentTitle={(newTitle) => {
+              setDocumentTitle(newTitle);
+              const clean = newTitle.endsWith(".pdf") ? newTitle : `${newTitle}.pdf`;
+              setDownloadFileName(clean);
+            }}
             activeTool={activeTool}
             onSelectTool={(tool) => {
               setActiveTool(tool);
@@ -2991,16 +3207,15 @@ export function EditPdfTool() {
                         (r) => r.page === selectedItem.page && r.targetText === selectedItem.text
                       );
                       setInlineDraftText(existing ? existing.replacementText : selectedItem.text);
+                      refreshCanvasMasking(selectedItem, pendingReplacements);
                       setTimeout(() => {
                         inlineInputRef.current?.focus();
-                        inlineInputRef.current?.select();
-                      }, 50);
+                      }, 20);
                     } else if (selectedAnnotation) {
                       setInlineDraftText(selectedAnnotation.text);
                       setTimeout(() => {
                         newTextInputRef.current?.focus();
-                        newTextInputRef.current?.select();
-                      }, 50);
+                      }, 20);
                     }
                   }}
                   onRedact={() => {
@@ -3011,6 +3226,7 @@ export function EditPdfTool() {
                     }
                   }}
                   onDuplicate={handleDuplicateSelectedItem}
+                  onAddLink={() => setActiveTool("link")}
                   isMoveMode={isMoveMode}
                   onToggleMoveMode={() => setIsMoveMode(!isMoveMode)}
                   onDelete={() => {
@@ -3070,21 +3286,19 @@ export function EditPdfTool() {
                     onPointerUp={(e) => handleTextPointerUp(item, e)}
                     title={
                       isEditing
-                        ? "Editing text inline"
-                        : isSelected || isMoveMode
-                        ? "Drag to move or double-click to edit"
-                        : `Click to select, double-click to edit: "${item.text}"`
+                        ? "Editing text inline (Word-like)"
+                        : `Click to edit text: "${item.text}"`
                     }
                     className={`absolute z-20 transition-colors group select-none pointer-events-auto ${
                       isEditing
-                        ? "ring-2 ring-blue-500 bg-white z-30"
+                        ? "border border-dashed border-blue-500 z-30"
                         : isSelected
-                        ? "ring-2 ring-blue-500 bg-blue-500/10 border border-blue-500"
+                        ? "border border-dashed border-blue-500 bg-blue-50/10 z-20"
                         : isRedacted
                         ? "bg-white border border-rose-500"
                         : isQueued
-                        ? "bg-white hover:border-dashed hover:border-blue-400"
-                        : "bg-transparent hover:border-dashed hover:border-blue-500 hover:bg-blue-500/15"
+                        ? "hover:border hover:border-dashed hover:border-blue-400"
+                        : "bg-transparent hover:border hover:border-dashed hover:border-blue-400/80 hover:bg-blue-400/5"
                     }`}
                     style={{
                       left: `${itemRenderX}px`,
@@ -3092,18 +3306,12 @@ export function EditPdfTool() {
                       width: `${dynamicWidth}px`,
                       minWidth: `${Math.max(item.width, dynamicWidth)}px`,
                       height: `${item.height}px`,
-                      cursor: isEditing
-                        ? "text"
-                        : isSelected || isMoveMode
-                        ? isDragging
-                          ? "grabbing"
-                          : "move"
-                        : "pointer",
+                      cursor: "text",
                     }}
                   >
-                    {/* INLINE EDITING OVERLAY (True In-Place Sejda-Style Text Typing) */}
+                    {/* INLINE EDITING OVERLAY (True In-Place Word-Style Text Typing) */}
                     {isEditing ? (
-                      <div className="relative flex items-center w-full h-full bg-white">
+                      <div className="relative flex items-center w-full h-full bg-transparent">
                         <input
                           ref={inlineInputRef}
                           type="text"
@@ -3113,17 +3321,25 @@ export function EditPdfTool() {
                             if (e.key === "Enter") {
                               commitInlineEdit(item);
                             } else if (e.key === "Escape") {
-                              setInlineEditingId(null);
+                              cancelInlineEdit(item);
                             }
                           }}
-                          onBlur={() => commitInlineEdit(item)}
-                          className="w-full h-full px-0.5 py-0 border-none outline-none bg-white text-zinc-900 shadow-none m-0 leading-none"
+                          onBlur={() => {
+                            if (isCancellingRef.current) {
+                              isCancellingRef.current = false;
+                              return;
+                            }
+                            commitInlineEdit(item);
+                          }}
+                          className="w-full h-full px-0 py-0 border-none outline-none bg-transparent shadow-none m-0 leading-none select-text"
                           style={{
                             fontFamily: item.fontFamily,
                             fontSize: `${item.fontSize * scale}px`,
                             fontWeight: item.isBold ? "bold" : "normal",
                             fontStyle: item.isItalic ? "italic" : "normal",
+                            textDecoration: item.isUnderline ? "underline" : "none",
                             color: item.color || "#000000",
+                            caretColor: "#2563eb",
                             height: `${item.height}px`,
                             lineHeight: `${item.height}px`,
                           }}
@@ -3145,15 +3361,16 @@ export function EditPdfTool() {
                       </div>
                     ) : (
                       <>
-                        {/* Display committed replacement text seamlessly in-place with solid background masking */}
+                        {/* Display committed replacement text seamlessly in-place without duplicate underlying text */}
                         {isQueued && !isRedacted && (
                           <div
-                            className="absolute inset-0 bg-white px-0.5 flex items-center whitespace-nowrap text-zinc-900 z-10"
+                            className="absolute inset-0 px-0 flex items-center whitespace-nowrap select-none pointer-events-none z-10"
                             style={{
                               fontSize: `${item.fontSize * scale}px`,
                               fontFamily: item.fontFamily,
                               fontWeight: item.isBold ? "bold" : "normal",
                               fontStyle: item.isItalic ? "italic" : "normal",
+                              textDecoration: queuedReq?.isUnderline || item.isUnderline ? "underline" : "none",
                               color: queuedReq?.textColor || item.color || "#000000",
                               minWidth: "100%",
                               height: "100%",
@@ -3164,7 +3381,7 @@ export function EditPdfTool() {
                           </div>
                         )}
 
-                        {/* Redacted indicator with solid white background to excise canvas rendering */}
+                        {/* Redacted indicator */}
                         {isRedacted && (
                           <div className="absolute inset-0 bg-white border border-dashed border-rose-500 text-rose-600 text-[10px] font-bold flex items-center justify-center tracking-wider uppercase z-10">
                             [REDACTED]
@@ -3780,9 +3997,13 @@ export function EditPdfTool() {
           {/* Document Ready Screen (Section 10 Completion Pipeline) */}
           {downloadUrl && (
             <DocumentReadyScreen
-              fileName={file.name}
+              fileName={documentTitle || file.name}
               downloadUrl={downloadUrl}
               downloadFileName={downloadFileName}
+              onUpdateDownloadFileName={(name) => {
+                setDownloadFileName(name);
+                setDocumentTitle(name);
+              }}
               onContinueEditing={handleContinueEditing}
               onStartOver={handleStartOver}
               replacementCount={pendingReplacements.length}

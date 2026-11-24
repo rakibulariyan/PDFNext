@@ -230,6 +230,70 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Fix: Added interactive inline typing with immediate focus (`newTextInputRef.current?.focus()`), dynamic width expansion, auto-removal of empty drafts, unified `activeTextItem` linking to `ContextualTextToolbar`, 4-direction move cursor & drag/arrow repositioning, and clean vector PDF export with standard fonts and RGB colors.
   - Verified: Acceptance Test 11 in `test-sejda-editor.mjs` passed (11/11 tests passing). Typecheck passed with 0 errors. Dev server verified on `http://localhost:3000/tools/edit-pdf`.
 
+- [2026-11-23] Production Fix: True In-Place PDF Text Editing with Original Quality Preservation:
+  - Addressed and resolved all root causes of text duplication, white knockout overlays, and content stream degradation:
+    1) Knockout box elimination: Completely removed `page.drawRectangle({ color: rgb(1,1,1) })` in `stream-editor.ts`. Replacement text relies on 100% genuine content stream operator excision (`() Tj`, `<> Tj`, `[()] TJ`) at the byte level with zero residual old text, ensuring colored backgrounds, images, and lines remain pristine.
+    2) Stream encoding integrity: Replaced `TextEncoder().encode()` with 1-to-1 latin1 byte encoding `encodeLatin1Bytes`, eliminating UTF-8 corruption of bytes >= 128 (inline images, binary subset fonts, accented characters).
+    3) Precise TJ array contiguous span matching in `tj-parser.ts`: Replaced crude substring token filtering with character-offset span tracking, eliminating collateral deletion of unrelated single-letter tokens elsewhere in kerning arrays.
+    4) ISO 32000-1 octal escape decoding: Added full octal escape `\ddd` and line continuation parsing to `parsePdfLiteralString`, enabling accurate excision of octal-encoded text operators.
+    5) True typography and font mapping: Implemented `resolveMatchingFont` supporting exact StandardFont mappings for Times-Roman, Courier, and Helvetica across Regular, Bold, Italic, and Bold-Italic variants with underline support (`isUnderline`).
+    6) Refined text extraction grouping in `text-extractor.ts`: Reduced word spacing threshold to `Math.min(24 * scale, Math.max(10 * scale, prev.fontSize * scale * 1.5))` to prevent accidental merging of distinct table cells and form columns.
+    7) Non-destructive image & structure preservation: Verified that untouched image streams (JPEG DCTDecode, PNG transparency), vector paths, page rotation, and dimensions are preserved byte-for-byte without full-page rasterization or automatic compression.
+    8) Comprehensive 18-Scenario Regression Suite: Built `apps/web/scripts/test-inplace-text-editing.mjs` verifying all 18 synthetic PDF scenarios, partial text replacement, zero duplicate text, and atomic undo/redo lifecycle.
+- [2026-11-23] Rebuilt Existing PDF Text Editing as a Word-Like In-Place Editor:
+  - Root cause for duplicate text:
+    1) Canvas bitmap retention: PDF.js painted original glyphs directly to `<canvas>`; any overlay input or div left canvas pixels visible underneath.
+    2) Lack of character-level caret: Clicking called `.select()`, selecting the full line and preventing caret placement between characters.
+    3) Sibling destruction: `commitInlineEdit` and `handleApplyAndSave` automatically wiped out adjacent tokens on the same baseline (`replacementText: ""`).
+  - Architecture & Implementation:
+    1) Canvas suppression & single visual source of truth: `refreshCanvasMasking` with `sampleCanvasBackground` samples background color from corners of text bounding boxes and masks canvas glyphs under active and committed text items.
+    2) Character-level caret: `getCaretIndexAtOffset` calculates character index from click `offsetX` and sets selection range without forced selection.
+    3) Word selection: `getWordRangeAt` enables instant double-click word selection.
+    4) Non-destructive sibling preservation: Removed destructive sibling excision, ensuring adjacent tokens like `(24Y/F)` remain 100% intact.
+    5) Transparent Word-like typography: Native inputs with matching typography and transparent backgrounds, rendering exactly one text instance.
+  - Verification:
+    - Regression suite `node apps/web/scripts/test-word-inplace-editor.mjs`: All 13 steps of `Patient Name: NURJAHAN (24Y/F)` regression test and 8 variations passed.
+    - Automated real browser test `node apps/web/scripts/run-browser-acceptance-test.mjs`: High-resolution screenshots captured for Before, Editing with Caret, After Committed, and Exported PDF Ready states. Exported PDF confirmed in PDF.js with exactly 1 occurrence of replacement text and zero duplicate text.
+    - All existing suites (`test-sejda-editor.mjs`, `test-inplace-text-editing.mjs`, `typecheck`) passing.
+- [2026-11-24] Sejda-Consistent PDF Existing Text Editing & True Font Extraction:
+  - Root cause for font mismatch:
+    1) "sans-serif".includes("serif") false-positive: `cleanFontFamilyName`, `stream-editor.ts`, and `EditPdfTool.tsx` all checked `lower.includes("serif")`. Because all PDF.js standard sans-serif fonts have `fontFamily: "sans-serif"`, and `"sans-serif"` contains `"serif"`, every sans-serif font in the application was mistakenly classified as "Times New Roman" at 7pt.
+    2) Asynchronous `commonObjs.get()` in PDF.js: `page.commonObjs.get(fontId, callback)` was called synchronously without waiting for the callback to resolve, resulting in `fontObj` remaining null and internal resource IDs like `g_d0_f10` falling back to generic sanitization.
+  - Architecture & Implementation:
+    1) Explicit Sans-Serif Exclusion & Priority: Re-ordered classification rules so sans-serif and specific families (Liberation Sans, Inter, Verdana, Arial, Calibri) are evaluated before serif, and serif explicitly requires `!lower.includes("sans")`.
+    2) Authoritative Async Font Pre-resolution: Pre-resolved all fonts from `page.commonObjs` using `Promise.all` across `page.getTextContent().styles`, ensuring authentic PostScript font names, weights, and styles are populated.
+    3) Sejda-Style Contextual Toolbar: Reordered controls to match Sejda's specification (Bold, Italic, Underline, Font size, Font family dropdown, Text color picker, Link, Move, Duplicate, Delete) with active highlights reflecting authentic PDF properties.
+    4) Sejda-Style Dashed Hover and Selection Boundaries: Updated hover to `hover:border hover:border-dashed hover:border-blue-400/80` and selection to `border border-dashed border-blue-500 bg-blue-50/10`.
+  - Verification:
+    - `test-font-detection.mjs`: All 7 font resolution tests passed.
+    - `test-thyrocare-report.mjs`: Passed against actual Thyrocare medical report fixture (`thyrocare_report.pdf`): detected Liberation Sans, bold, 7pt, successfully excised and replaced text with zero residual duplicate text.
+    - `run-browser-acceptance-test.mjs`: Generated all 6 required high-resolution screenshots across all interaction states (Original PDF, Hover State, Selected with Toolbar, Live Editing, Applied Changes, Reopened PDF).
+    - `npm --prefix apps/web run typecheck`: Passed with 0 errors.
+- [2026-11-24] PDF Editing Persistence & Download Synchronization Resolved:
+  - Root cause:
+    1) Web Worker Transfer Detachment: Passing `cleanBuffer` directly to `pdfjsLib.getDocument({ data: new Uint8Array(cleanBuffer) })` caused the browser to transfer and detach the underlying `ArrayBuffer` (`byteLength === 0`), crashing subsequent edits with `TypeError: Cannot perform Construct on a detached ArrayBuffer`.
+    2) Buffer Desynchronization: `handleApplyAndSave` stored `latestModifiedBuffer` but left `fileBuffer` and `file` pointing to the original uploaded document, causing successive edits to wipe out prior changes.
+    3) Original Text Target Tracking: Multi-step edits lost the original content stream target string.
+    4) Document Renaming & Metadata: Document renaming was missing from toolbar and download screens, and PDF metadata `Title` was not synchronized.
+  - Architecture & Implementation:
+    1) Isolated ArrayBuffer Copies: Created `storedBuffer = cleanBuffer.slice(0)` and passed independent slices to PDF.js and state, resolving detached buffer crashes permanently.
+    2) Synchronized Document State: Synchronized `fileBuffer`, `latestModifiedBuffer`, and `file` entity on every "Apply Changes", making the modified PDF the single source of truth for both sequential editing and downloads.
+    3) Document Renaming & PDF Metadata: Added document title editing in `EditorTopToolbar` and `DocumentReadyScreen` and synchronized `pdfDoc.setTitle(...)` and `pdfDoc.setModificationDate(...)`.
+    4) In-Flight Edit Flushing: Auto-committed active text drafts and in-progress text annotations upon clicking "Apply Changes".
+    5) Object URL Lifecycle: Cleanly revoked stale URLs on re-apply and component unmount.
+  - Verification:
+    - `node apps/web/scripts/test-persistence-sync.mjs`: All 6 test suites passed (sequential edit accumulation, metadata synchronization, stream surgery integrity, text layer re-extraction).
+    - `node apps/web/scripts/run-browser-acceptance-test.mjs`: Automated browser verification passed end-to-end (renaming in toolbar -> first edit -> apply -> back to editing -> second edit -> apply -> download verification).
+    - Extracted text from exported PDF confirmed: `"Medical Diagnostic Report  Department: General Medicine  Status: Confirmed  Patient Name: NURJAHAN BEGUM CHOWDHURY (24Y/F)"` with updated filename `Medical_Report_Nurjahan.pdf`.
+    - `npm --prefix apps/web run typecheck`: Passed with 0 errors.
+  - Verification:
+    - `npm run test:inplace`: All 18 synthetic scenarios and regression tests passed.
+    - `npm run test:sejda`: 17/17 acceptance tests passed.
+    - `npm run test:poc`: 8/8 pillars passed.
+    - `npm run test:engines`: 10/10 acceptance tests passed.
+    - `npm run typecheck`: 0 TypeScript errors.
+    - `npm run build`: 28 static pages generated cleanly.
+
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
 - **Feature name:** Advanced Existing PDF Text Editing Engine.
