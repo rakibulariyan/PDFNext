@@ -31,6 +31,7 @@ import { SignatureModal } from "../editor/SignatureModal";
 import { WorkspaceControls } from "../editor/WorkspaceControls";
 import { ScannedDocumentBanner } from "../editor/ScannedDocumentBanner";
 import { DocumentReadyScreen } from "../editor/DocumentReadyScreen";
+import { ProcessingScreen } from "../editor/ProcessingScreen";
 
 // Core editing engines
 import { extractTextFromPage } from "@/lib/pdf-text-editor/text-extractor";
@@ -2897,6 +2898,19 @@ export function EditPdfTool() {
         onInsertSignature={handleInsertSignature}
       />
 
+      {/* Processing Screen Modal */}
+      <ProcessingScreen
+        isOpen={isProcessing || !!errorMessage}
+        fileName={documentTitle || file?.name || "document.pdf"}
+        statusMessage={statusMessage}
+        error={errorMessage}
+        onRetry={handleApplyAndSave}
+        onCancel={() => {
+          setIsProcessing(false);
+          setErrorMessage(null);
+        }}
+      />
+
       {/* Upload State */}
       {!file && (
         <Dropzone
@@ -2907,8 +2921,26 @@ export function EditPdfTool() {
         />
       )}
 
+      {/* Document Ready Screen (Section 10 Completion Pipeline) */}
+      {file && downloadUrl && (
+        <DocumentReadyScreen
+          fileName={documentTitle || file.name}
+          downloadUrl={downloadUrl}
+          downloadFileName={downloadFileName}
+          pdfBuffer={latestModifiedBuffer || fileBuffer}
+          onUpdateDownloadFileName={(name) => {
+            setDownloadFileName(name);
+            setDocumentTitle(name);
+          }}
+          onContinueEditing={handleContinueEditing}
+          onStartOver={handleStartOver}
+          replacementCount={pendingReplacements.length}
+          annotationCount={annotations.length}
+        />
+      )}
+
       {/* Active Editor Workspace */}
-      {file && (
+      {file && !downloadUrl && (
         <div className="flex flex-col gap-3 pb-28">
           {/* Top Sticky Editing Toolbar (Sejda Style) */}
           <div className="sticky top-16 z-30 py-2 -mt-1 bg-background/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-border/40 shadow-xs transition-all">
@@ -4026,23 +4058,6 @@ export function EditPdfTool() {
                 </Button>
               </div>
             </div>
-          )}
-
-          {/* Document Ready Screen (Section 10 Completion Pipeline) */}
-          {downloadUrl && (
-            <DocumentReadyScreen
-              fileName={documentTitle || file.name}
-              downloadUrl={downloadUrl}
-              downloadFileName={downloadFileName}
-              onUpdateDownloadFileName={(name) => {
-                setDownloadFileName(name);
-                setDocumentTitle(name);
-              }}
-              onContinueEditing={handleContinueEditing}
-              onStartOver={handleStartOver}
-              replacementCount={pendingReplacements.length}
-              annotationCount={annotations.length}
-            />
           )}
         </div>
       )}

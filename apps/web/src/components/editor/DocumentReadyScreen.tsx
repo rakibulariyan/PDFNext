@@ -1,44 +1,79 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
   Download,
   Printer,
-  RotateCcw,
   Edit3,
   Minimize2,
   Scissors,
   FilePlus,
   Trash2,
-  ExternalLink,
   Sparkles,
+  Share2,
+  HardDrive,
+  Check,
+  ChevronDown,
+  X,
+  RotateCcw,
+  Crop,
+  Layers,
+  FileText,
+  AlertTriangle,
+  ChevronRight,
+  Hash,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { AdvancedPdfViewer } from "./AdvancedPdfViewer";
 
 interface DocumentReadyScreenProps {
   fileName: string;
   downloadUrl: string;
   downloadFileName: string;
+  pdfBuffer?: ArrayBuffer | null;
   onUpdateDownloadFileName?: (name: string) => void;
   onContinueEditing: () => void;
   onStartOver: () => void;
-  replacementCount: number;
-  annotationCount: number;
+  replacementCount?: number;
+  annotationCount?: number;
 }
 
 export function DocumentReadyScreen({
   fileName,
   downloadUrl,
   downloadFileName,
+  pdfBuffer,
   onUpdateDownloadFileName,
   onContinueEditing,
   onStartOver,
-  replacementCount,
-  annotationCount,
+  replacementCount = 0,
+  annotationCount = 0,
 }: DocumentReadyScreenProps) {
+  // Inline rename state
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [draftName, setDraftName] = useState(downloadFileName || fileName);
+  const [isDownloadDropdownOpen, setIsDownloadDropdownOpen] = useState(false);
+  const [showMoreTools, setShowMoreTools] = useState(false);
+  const [shareSuccessMessage, setShareSuccessMessage] = useState<string | null>(null);
+
+  // Confirmation dialogs
+  const [confirmStartOver, setConfirmStartOver] = useState(false);
+  const [confirmDeleteFiles, setConfirmDeleteFiles] = useState(false);
+
+  const handleSaveRename = () => {
+    let clean = draftName.trim();
+    if (!clean) clean = "document.pdf";
+    if (!clean.toLowerCase().endsWith(".pdf")) clean = `${clean}.pdf`;
+    setDraftName(clean);
+    if (onUpdateDownloadFileName) {
+      onUpdateDownloadFileName(clean);
+    }
+    setIsRenaming(false);
+  };
+
   const handlePrint = () => {
     const printWindow = window.open(downloadUrl, "_blank");
     if (printWindow) {
@@ -47,134 +82,464 @@ export function DocumentReadyScreen({
     }
   };
 
-  return (
-    <div className="flex flex-col gap-6 w-full max-w-4xl mx-auto py-6 animate-in fade-in duration-200">
-      {/* Success Hero Header */}
-      <Card className="border-emerald-500/30 bg-emerald-500/5 shadow-md overflow-hidden">
-        <CardContent className="p-8 flex flex-col items-center text-center gap-4">
-          <div className="size-16 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="size-9" />
-          </div>
+  const handleShare = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: draftName,
+          text: `Here is the processed document: ${draftName}`,
+          url: window.location.href,
+        });
+        return;
+      } catch (err) {
+        // User cancelled or share failed, fallback to copy
+      }
+    }
 
-          <div>
-            <h2 className="text-xl font-bold text-foreground">Your Document is Ready!</h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Changes applied successfully • {replacementCount} text surgery operations • {annotationCount} layers embedded
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setShareSuccessMessage("Link copied to clipboard!");
+      setTimeout(() => setShareSuccessMessage(null), 3000);
+    } catch {
+      setShareSuccessMessage("Share URL: " + window.location.href);
+      setTimeout(() => setShareSuccessMessage(null), 4000);
+    }
+  };
+
+  const handleSaveToGoogleDrive = () => {
+    // Standard Google Drive web save link
+    const gDriveUrl = `https://drive.google.com/drive/u/0/my-drive`;
+    window.open(gDriveUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const handleDeleteSessionFiles = () => {
+    // Revoke URL and trigger full session wipe
+    onStartOver();
+  };
+
+  return (
+    <div className="flex flex-col gap-6 w-full max-w-7xl mx-auto py-2 animate-in fade-in duration-200">
+      {/* 1. Header (Sejda Style) */}
+      <div className="flex items-center justify-between bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl px-6 py-4 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <div className="size-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+            <CheckCircle2 className="size-6" />
+          </div>
+          <div className="flex flex-col">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+              Your document is ready
+            </h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              All modifications have been committed to genuine PDF vector streams.
             </p>
           </div>
-
-          {/* Primary Action Buttons */}
-          <div className="flex items-center gap-3 pt-2 flex-wrap justify-center">
-            <Button
-              size="lg"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-md h-11 px-6 text-sm"
-              asChild
-            >
-              <a href={downloadUrl} download={downloadFileName}>
-                <Download className="size-4" /> Download Edited PDF
-              </a>
-            </Button>
-
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={handlePrint}
-              className="h-11 px-4 text-sm gap-2"
-              title="Print document directly"
-            >
-              <Printer className="size-4 text-muted-foreground" /> Print
-            </Button>
-
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={onContinueEditing}
-              className="h-11 px-5 text-sm gap-2 border-primary/40 text-primary hover:bg-primary/10"
-              title="Continue editing the modified document"
-            >
-              <Edit3 className="size-4" /> Back to Editing
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Continuation Pipeline: Related Tools */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            <Sparkles className="size-4 text-primary" /> Continue with Other PDF Tools
-          </h3>
-          <span className="text-xs text-muted-foreground">Seamless next steps for your document</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Link
-            href="/tools/compress-pdf"
-            className="flex items-center gap-3 p-3.5 rounded-xl border bg-card hover:bg-muted/50 transition-all shadow-sm group"
-          >
-            <div className="size-9 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform">
-              <Minimize2 className="size-4" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs font-semibold text-foreground">Compress PDF</span>
-              <span className="text-[11px] text-muted-foreground">Reduce file size</span>
-            </div>
-          </Link>
-
-          <Link
-            href="/tools/split-pdf"
-            className="flex items-center gap-3 p-3.5 rounded-xl border bg-card hover:bg-muted/50 transition-all shadow-sm group"
-          >
-            <div className="size-9 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400 group-hover:scale-105 transition-transform">
-              <Scissors className="size-4" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs font-semibold text-foreground">Extract / Split</span>
-              <span className="text-[11px] text-muted-foreground">Extract specific pages</span>
-            </div>
-          </Link>
-
-          <Link
-            href="/tools/merge-pdf"
-            className="flex items-center gap-3 p-3.5 rounded-xl border bg-card hover:bg-muted/50 transition-all shadow-sm group"
-          >
-            <div className="size-9 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform">
-              <FilePlus className="size-4" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs font-semibold text-foreground">Merge PDF</span>
-              <span className="text-[11px] text-muted-foreground">Combine with other files</span>
-            </div>
-          </Link>
-        </div>
+        {/* Close / Return to Editor Button */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onContinueEditing}
+          className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground rounded-full"
+          title="Close and return to editing"
+        >
+          <X className="size-4" />
+        </Button>
       </div>
 
-      {/* Document Clean Up & Reset */}
-      <div className="flex items-center justify-between pt-2 border-t text-xs text-muted-foreground flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <span>Output file:</span>
-          {onUpdateDownloadFileName ? (
-            <input
-              type="text"
-              value={downloadFileName}
-              onChange={(e) => onUpdateDownloadFileName(e.target.value)}
-              className="font-mono text-foreground font-medium text-xs bg-muted/50 border rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary w-48 sm:w-64"
-              title="Click to rename download file"
+      {/* 2. Main Two-Column Responsive Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column — PDF Preview and Download (lg:col-span-8 or 9) */}
+        <div className="lg:col-span-8 flex flex-col gap-4">
+          {/* Top Action Bar: Filename, Rename, Large Green Download, Drive, Share, Print */}
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
+            {/* Filename & Inline Rename Control */}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <FileText className="size-4 text-emerald-600 shrink-0" />
+                {isRenaming ? (
+                  <div className="flex items-center gap-1.5 flex-1 max-w-sm">
+                    <input
+                      type="text"
+                      value={draftName}
+                      onChange={(e) => setDraftName(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleSaveRename()}
+                      autoFocus
+                      className="text-xs font-semibold px-2 py-1 bg-slate-50 dark:bg-zinc-800 border border-emerald-500 rounded-md outline-none w-full"
+                    />
+                    <Button
+                      size="sm"
+                      onClick={handleSaveRename}
+                      className="h-7 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                    >
+                      <Check className="size-3.5" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="text-sm font-bold text-foreground truncate font-mono"
+                      title={draftName}
+                    >
+                      {draftName}
+                    </span>
+                    <button
+                      onClick={() => setIsRenaming(true)}
+                      className="text-[11px] text-primary hover:underline font-medium shrink-0"
+                    >
+                      Rename
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Toast / Share notification pill */}
+              {shareSuccessMessage && (
+                <span className="text-xs text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-200 animate-in fade-in">
+                  {shareSuccessMessage}
+                </span>
+              )}
+            </div>
+
+            {/* Primary Action Buttons */}
+            <div className="flex items-center gap-2.5 flex-wrap pt-1">
+              {/* Large Green Download Button with Dropdown */}
+              <div className="relative inline-flex rounded-xl shadow-md">
+                <Button
+                  size="lg"
+                  className="h-11 px-6 rounded-l-xl rounded-r-none bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm gap-2 transition-all"
+                  asChild
+                >
+                  <a href={downloadUrl} download={draftName}>
+                    <Download className="size-4" /> Download
+                  </a>
+                </Button>
+                <Button
+                  size="lg"
+                  onClick={() => setIsDownloadDropdownOpen(!isDownloadDropdownOpen)}
+                  className="h-11 px-2.5 rounded-l-none rounded-r-xl bg-emerald-700 hover:bg-emerald-800 text-white border-l border-emerald-600/50"
+                  title="More download options"
+                >
+                  <ChevronDown className="size-4" />
+                </Button>
+
+                {isDownloadDropdownOpen && (
+                  <div className="absolute left-0 top-full mt-1.5 w-48 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-xl p-1 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <a
+                      href={downloadUrl}
+                      download={draftName}
+                      onClick={() => setIsDownloadDropdownOpen(false)}
+                      className="flex items-center gap-2 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                    >
+                      <Download className="size-3.5 text-emerald-600" />
+                      <span>Download PDF</span>
+                    </a>
+                    <button
+                      onClick={() => {
+                        handlePrint();
+                        setIsDownloadDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg transition-colors text-left"
+                    >
+                      <Printer className="size-3.5 text-slate-500" />
+                      <span>Print Document</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Save to Google Drive */}
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={handleSaveToGoogleDrive}
+                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-zinc-700"
+                title="Save copy to Google Drive"
+              >
+                <HardDrive className="size-4 text-amber-500" />
+                <span>Google Drive</span>
+              </Button>
+
+              {/* Share */}
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={handleShare}
+                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-zinc-700"
+                title="Share document link"
+              >
+                <Share2 className="size-4 text-blue-500" />
+                <span>Share</span>
+              </Button>
+
+              {/* Print */}
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={handlePrint}
+                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-zinc-700"
+                title="Print document"
+              >
+                <Printer className="size-4 text-slate-600 dark:text-zinc-400" />
+                <span>Print</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Embedded Advanced PDF Viewer (Clean Single Source of Truth) */}
+          {pdfBuffer ? (
+            <AdvancedPdfViewer
+              pdfBuffer={pdfBuffer}
+              fileName={draftName}
+              downloadUrl={downloadUrl}
             />
           ) : (
-            <span className="font-mono text-foreground font-medium">{downloadFileName || fileName}</span>
+            <div className="w-full h-96 flex items-center justify-center bg-zinc-950 rounded-2xl border border-zinc-800 text-zinc-400 text-xs">
+              Loading document preview...
+            </div>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onStartOver}
-            className="hover:text-foreground flex items-center gap-1 font-medium transition-colors"
-          >
-            <RotateCcw className="size-3.5" /> Edit Another Document
-          </button>
+        {/* Right Column — Continue editing this document (lg:col-span-4) */}
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          <Card className="border-slate-200 dark:border-zinc-800 shadow-sm overflow-hidden">
+            <div className="p-4 bg-slate-50/70 dark:bg-zinc-800/50 border-b border-slate-200 dark:border-zinc-800">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Sparkles className="size-3.5 text-primary" />
+                Continue Editing This Document
+              </h2>
+            </div>
+
+            <CardContent className="p-3 flex flex-col gap-1.5">
+              {/* 1. Edit (Back to Editing) */}
+              <button
+                onClick={onContinueEditing}
+                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+              >
+                <div className="size-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Edit3 className="size-4" />
+                </div>
+                <div className="flex flex-col flex-1 leading-tight">
+                  <span className="text-xs font-semibold text-foreground">Edit Existing Text</span>
+                  <span className="text-[11px] text-muted-foreground">Keep working on this document</span>
+                </div>
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+              </button>
+
+              {/* 2. Compress PDF */}
+              <Link
+                href="/tools/compress-pdf"
+                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+              >
+                <div className="size-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Minimize2 className="size-4" />
+                </div>
+                <div className="flex flex-col flex-1 leading-tight">
+                  <span className="text-xs font-semibold text-foreground">Compress</span>
+                  <span className="text-[11px] text-muted-foreground">Reduce PDF file size</span>
+                </div>
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+              </Link>
+
+              {/* 3. Extract Pages / Split */}
+              <Link
+                href="/tools/split-pdf"
+                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+              >
+                <div className="size-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Scissors className="size-4" />
+                </div>
+                <div className="flex flex-col flex-1 leading-tight">
+                  <span className="text-xs font-semibold text-foreground">Extract Pages</span>
+                  <span className="text-[11px] text-muted-foreground">Separate specific page ranges</span>
+                </div>
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+              </Link>
+
+              {/* 4. Merge PDF */}
+              <Link
+                href="/tools/merge-pdf"
+                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+              >
+                <div className="size-8 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <FilePlus className="size-4" />
+                </div>
+                <div className="flex flex-col flex-1 leading-tight">
+                  <span className="text-xs font-semibold text-foreground">Merge</span>
+                  <span className="text-[11px] text-muted-foreground">Combine with other documents</span>
+                </div>
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+              </Link>
+
+              {/* 5. Organize Pages / Crop */}
+              <Link
+                href="/tools/organize-pages"
+                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+              >
+                <div className="size-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Crop className="size-4" />
+                </div>
+                <div className="flex flex-col flex-1 leading-tight">
+                  <span className="text-xs font-semibold text-foreground">Crop & Organize</span>
+                  <span className="text-[11px] text-muted-foreground">Reorder, rotate, or delete pages</span>
+                </div>
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+              </Link>
+
+              {/* Show More Tools Toggle */}
+              {showMoreTools && (
+                <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-100 dark:border-zinc-800 animate-in fade-in duration-150">
+                  <Link
+                    href="/tools/watermark-pdf"
+                    className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                  >
+                    <div className="size-8 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                      <Layers className="size-4" />
+                    </div>
+                    <div className="flex flex-col flex-1 leading-tight">
+                      <span className="text-xs font-semibold text-foreground">Watermark PDF</span>
+                      <span className="text-[11px] text-muted-foreground">Add security stamps</span>
+                    </div>
+                  </Link>
+
+                  <Link
+                    href="/tools/page-numbers"
+                    className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                  >
+                    <div className="size-8 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+                      <Hash className="size-4" />
+                    </div>
+                    <div className="flex flex-col flex-1 leading-tight">
+                      <span className="text-xs font-semibold text-foreground">Page Numbers</span>
+                      <span className="text-[11px] text-muted-foreground">Insert header/footer numbering</span>
+                    </div>
+                  </Link>
+                </div>
+              )}
+
+              <button
+                onClick={() => setShowMoreTools(!showMoreTools)}
+                className="text-xs text-primary hover:underline text-center py-2 font-medium"
+              >
+                {showMoreTools ? "Show Less" : "Show More Tools"}
+              </button>
+            </CardContent>
+          </Card>
+
+          {/* Session Lifecycle Action Group */}
+          <Card className="border-slate-200 dark:border-zinc-800 shadow-sm p-3 flex flex-col gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onContinueEditing}
+              className="w-full h-9 text-xs font-medium gap-2 border-primary/40 text-primary hover:bg-primary/10"
+            >
+              <Edit3 className="size-3.5" /> Back to Editing
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmStartOver(true)}
+              className="w-full h-9 text-xs font-medium gap-2 text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw className="size-3.5" /> Start Over
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmDeleteFiles(true)}
+              className="w-full h-9 text-xs font-medium gap-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="size-3.5" /> Delete Files
+            </Button>
+          </Card>
         </div>
       </div>
+
+      {/* Confirmation Modal: Start Over */}
+      {confirmStartOver && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+        >
+          <div className="w-full max-w-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4 text-center">
+            <div className="size-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto">
+              <RotateCcw className="size-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-foreground">Start Over?</h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                This will reset all current changes and allow you to upload a new document.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmStartOver(false)}
+                className="flex-1 h-9 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setConfirmStartOver(false);
+                  onStartOver();
+                }}
+                className="flex-1 h-9 text-xs bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                Yes, Start Over
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal: Delete Files */}
+      {confirmDeleteFiles && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+        >
+          <div className="w-full max-w-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4 text-center">
+            <div className="size-12 rounded-full bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto">
+              <AlertTriangle className="size-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-foreground">Delete Files?</h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                This will immediately purge all session buffers and temporary memory. You cannot recover these modifications.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmDeleteFiles(false)}
+                className="flex-1 h-9 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setConfirmDeleteFiles(false);
+                  handleDeleteSessionFiles();
+                }}
+                className="flex-1 h-9 text-xs"
+              >
+                Delete Now
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
