@@ -9,13 +9,13 @@ export default function TermsOfServicePage() {
   return (
     <div className="container max-w-3xl py-12 space-y-8 text-foreground">
       <div className="space-y-2 border-b pb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Terms of Service</h1>
-        <p className="text-sm text-muted-foreground">Last updated: November 21, 2026</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Terms of service</h1>
+        <p className="text-xs text-muted-foreground">Last updated: November 21, 2026</p>
       </div>
 
-      <div className="space-y-6 text-sm leading-relaxed text-muted-foreground">
+      <div className="space-y-6 text-xs sm:text-sm leading-relaxed text-muted-foreground">
         <section className="space-y-2">
-          <h2 className="text-lg font-bold text-foreground">1. Acceptance of Terms</h2>
+          <h2 className="text-base font-semibold text-foreground">1. Acceptance of terms</h2>
           <p>
             By accessing or using PDFFlow, you agree to be bound by these Terms of Service. If you do not agree to these terms, you may not access or use our platform.
           </p>

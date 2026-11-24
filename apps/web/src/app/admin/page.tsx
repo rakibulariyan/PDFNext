@@ -219,114 +219,114 @@ export default function AdminDashboardPage() {
     <div className="container max-w-6xl py-10 space-y-8">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-5">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Shield className="size-7 text-primary" />
-            PDFFlow Admin Portal
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
+            <Shield className="size-5 text-primary" />
+            PDFFlow admin portal
           </h1>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-xs text-muted-foreground mt-0.5">
             System overview, operational quotas, job monitoring, and audit log
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
-            Role: Admin
-          </Badge>
-          <Button variant="outline" size="sm" onClick={loadAdminData}>
-            Refresh Data
+          <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-primary/10 text-primary">
+            Admin
+          </span>
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={loadAdminData}>
+            Refresh data
           </Button>
         </div>
       </div>
 
       {/* Navigation tabs */}
-      <div className="flex gap-2 border-b overflow-x-auto pb-2 text-sm font-medium">
+      <div className="flex gap-1.5 border-b overflow-x-auto pb-2 text-xs font-medium">
         <button
           onClick={() => setActiveTab("overview")}
-          className={`px-3 py-1.5 rounded-md transition-colors ${
-            activeTab === "overview" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+          className={`px-3 py-1.5 rounded-lg transition-colors ${
+            activeTab === "overview" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           Overview
         </button>
         <button
           onClick={() => setActiveTab("tools")}
-          className={`px-3 py-1.5 rounded-md transition-colors ${
-            activeTab === "tools" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+          className={`px-3 py-1.5 rounded-lg transition-colors ${
+            activeTab === "tools" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           Tools ({tools.length})
         </button>
         <button
           onClick={() => setActiveTab("jobs")}
-          className={`px-3 py-1.5 rounded-md transition-colors ${
-            activeTab === "jobs" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+          className={`px-3 py-1.5 rounded-lg transition-colors ${
+            activeTab === "jobs" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          Recent Jobs ({jobs.length})
+          Recent jobs ({jobs.length})
         </button>
         <button
           onClick={() => setActiveTab("security")}
-          className={`px-3 py-1.5 rounded-md transition-colors ${
-            activeTab === "security" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+          className={`px-3 py-1.5 rounded-lg transition-colors ${
+            activeTab === "security" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          2FA Security
+          2FA security
         </button>
         <button
           onClick={() => setActiveTab("logs")}
-          className={`px-3 py-1.5 rounded-md transition-colors ${
-            activeTab === "logs" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+          className={`px-3 py-1.5 rounded-lg transition-colors ${
+            activeTab === "logs" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          Audit Logs ({auditLogs.length})
+          Audit logs ({auditLogs.length})
         </button>
       </div>
 
       {/* Tab 1: Overview */}
       {activeTab === "overview" && stats && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
+          <Card className="border border-border/80 shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Total Registered Users</CardTitle>
+              <CardTitle className="text-xs font-medium text-muted-foreground">Total registered users</CardTitle>
               <Users className="size-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{stats.total_users}</div>
-              <p className="text-xs text-muted-foreground">Accounts created</p>
+              <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.total_users}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Accounts created</p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border border-border/80 shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Active Subscriptions</CardTitle>
+              <CardTitle className="text-xs font-medium text-muted-foreground">Active subscriptions</CardTitle>
               <Activity className="size-4 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{stats.active_subscriptions}</div>
-              <p className="text-xs text-muted-foreground">Pro monthly members</p>
+              <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.active_subscriptions}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Pro monthly members</p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border border-border/80 shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Total Jobs Processed</CardTitle>
+              <CardTitle className="text-xs font-medium text-muted-foreground">Total jobs processed</CardTitle>
               <Layers className="size-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{stats.total_jobs}</div>
-              <p className="text-xs text-muted-foreground">
+              <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.total_jobs}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
                 {stats.completed_jobs} completed • {stats.failed_jobs} failed
               </p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border border-border/80 shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+              <CardTitle className="text-xs font-medium text-muted-foreground">Total revenue</CardTitle>
               <DollarSign className="size-4 text-success" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">₹{stats.total_revenue_minor / 100}</div>
-              <p className="text-xs text-muted-foreground">Captured payments</p>
+              <div className="text-2xl font-semibold tabular-nums text-foreground">₹{stats.total_revenue_minor / 100}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Captured payments</p>
             </CardContent>
           </Card>
         </div>
@@ -334,31 +334,32 @@ export default function AdminDashboardPage() {
 
       {/* Tab 2: Tools Management */}
       {activeTab === "tools" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Tool Configurations & Operational Status</CardTitle>
-            <CardDescription>Enable, disable, or adjust execution limits per tool</CardDescription>
+        <Card className="border border-border/80 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold text-foreground">Tool configurations & operational status</CardTitle>
+            <CardDescription className="text-xs">Enable, disable, or adjust execution limits per tool</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="divide-y">
+            <div className="divide-y text-xs">
               {tools.map((t) => (
                 <div key={t.id} className="py-3.5 flex items-center justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-foreground">{t.name}</span>
-                      <Badge variant="outline" className="text-xs capitalize">{t.category}</Badge>
-                      <Badge variant="secondary" className="text-[10px] uppercase">{t.processing_mode}</Badge>
+                      <span className="px-1.5 py-0.5 text-[10px] rounded bg-secondary text-foreground capitalize">{t.category}</span>
+                      <span className="px-1.5 py-0.5 text-[10px] rounded bg-secondary text-muted-foreground">{t.processing_mode}</span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">
                       Max file: {t.max_file_mb} MB • Timeout: {t.timeout_seconds}s
                     </p>
                   </div>
                   <Button
                     variant={t.enabled ? "outline" : "secondary"}
                     size="sm"
+                    className="h-8 text-xs"
                     onClick={() => handleToggleTool(t)}
                   >
-                    {t.enabled ? "Disable Tool" : "Enable Tool"}
+                    {t.enabled ? "Disable tool" : "Enable tool"}
                   </Button>
                 </div>
               ))}
@@ -369,35 +370,34 @@ export default function AdminDashboardPage() {
 
       {/* Tab 3: Recent Jobs */}
       {activeTab === "jobs" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Processing Jobs</CardTitle>
-            <CardDescription>Inspect job execution states across guest and registered users</CardDescription>
+        <Card className="border border-border/80 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold text-foreground">Recent processing jobs</CardTitle>
+            <CardDescription className="text-xs">Inspect job execution states across guest and registered users</CardDescription>
           </CardHeader>
           <CardContent>
             {jobs.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">No jobs processed yet.</p>
+              <p className="text-xs text-muted-foreground text-center py-6">No jobs processed yet.</p>
             ) : (
-              <div className="divide-y text-sm">
+              <div className="divide-y text-xs">
                 {jobs.map((j) => (
                   <div key={j.id} className="py-3 flex items-center justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">{j.tool_slug}</span>
-                        <Badge
-                          variant={
+                        <span className="font-medium text-foreground">{j.tool_slug}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${
                             j.status === "completed"
-                              ? "default"
+                              ? "bg-success/15 text-success"
                               : j.status === "failed" || j.status === "cancelled"
-                              ? "destructive"
-                              : "secondary"
-                          }
-                          className="capitalize text-xs"
+                              ? "bg-destructive/15 text-destructive"
+                              : "bg-secondary text-foreground"
+                          }`}
                         >
                           {j.status}
-                        </Badge>
+                        </span>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
                         {new Date(j.created_at).toLocaleString()} • Size: {(j.input_bytes / 1024).toFixed(1)} KB
                       </p>
                     </div>
@@ -405,9 +405,10 @@ export default function AdminDashboardPage() {
                       <Button
                         variant="destructive"
                         size="sm"
+                        className="h-8 text-xs"
                         onClick={() => handleCancelJob(j.id)}
                       >
-                        Cancel Job
+                        Cancel job
                       </Button>
                     )}
                   </div>
@@ -420,56 +421,57 @@ export default function AdminDashboardPage() {
 
       {/* Tab 4: 2FA Security */}
       {activeTab === "security" && (
-        <Card className="max-w-xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="size-5 text-primary" /> Two-Factor Authentication (TOTP)
+        <Card className="max-w-xl border border-border/80 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <KeyRound className="size-4 text-primary" /> Two-factor authentication (TOTP)
             </CardTitle>
-            <CardDescription>Secure administrative access using standard authenticator apps</CardDescription>
+            <CardDescription className="text-xs">Secure administrative access using standard authenticator apps</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 text-xs">
             {totpSuccess && (
               <Alert variant="default" className="border-success/30 bg-success/5 text-success">
-                <CheckCircle2 className="size-4" />
-                <AlertDescription>{totpSuccess}</AlertDescription>
+                <CheckCircle2 className="size-3.5" />
+                <AlertDescription className="text-xs">{totpSuccess}</AlertDescription>
               </Alert>
             )}
 
             {totpError && (
               <Alert variant="destructive">
-                <AlertCircle className="size-4" />
-                <AlertDescription>{totpError}</AlertDescription>
+                <AlertCircle className="size-3.5" />
+                <AlertDescription className="text-xs">{totpError}</AlertDescription>
               </Alert>
             )}
 
             {!totpSetup ? (
               <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-muted-foreground leading-relaxed">
                   Protect admin operations by requiring a 6-digit one-time password generated by Google Authenticator, Authy, or 1Password.
                 </p>
-                <Button onClick={handleSetup2FA}>Configure 2FA</Button>
+                <Button size="sm" className="h-8 text-xs" onClick={handleSetup2FA}>Configure 2FA</Button>
               </div>
             ) : (
-              <div className="space-y-4 border p-4 rounded-lg bg-muted/20">
-                <p className="text-sm font-semibold">Step 1: Enter Secret into Authenticator App</p>
-                <div className="p-2.5 rounded bg-muted font-mono text-xs select-all break-all">
+              <div className="space-y-4 border border-border/70 p-4 rounded-xl bg-secondary/20">
+                <p className="text-xs font-semibold text-foreground">Step 1: Enter Secret into Authenticator App</p>
+                <div className="p-2.5 rounded bg-muted font-mono text-[11px] select-all break-all">
                   {totpSetup.secret}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Or use URI: <span className="font-mono">{totpSetup.provisioning_uri}</span>
                 </p>
 
                 <div className="space-y-2 pt-2">
-                  <Label htmlFor="totpCode">Step 2: Enter 6-digit Code</Label>
+                  <Label htmlFor="totpCode" className="text-xs">Step 2: Enter 6-digit code</Label>
                   <div className="flex gap-2">
                     <Input
                       id="totpCode"
                       placeholder="123456"
                       maxLength={6}
+                      className="h-8 text-xs font-mono"
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value)}
                     />
-                    <Button onClick={handleVerify2FA}>Verify & Enable</Button>
+                    <Button size="sm" className="h-8 text-xs" onClick={handleVerify2FA}>Verify & enable</Button>
                   </div>
                 </div>
               </div>
@@ -480,29 +482,29 @@ export default function AdminDashboardPage() {
 
       {/* Tab 5: Audit Logs */}
       {activeTab === "logs" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="size-5 text-muted-foreground" /> Immutable Audit Log
+        <Card className="border border-border/80 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <FileText className="size-4 text-muted-foreground" /> Immutable audit log
             </CardTitle>
-            <CardDescription>All administrative mutations and access changes are recorded</CardDescription>
+            <CardDescription className="text-xs">All administrative mutations and access changes are recorded</CardDescription>
           </CardHeader>
           <CardContent>
             {auditLogs.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">No audit logs recorded yet.</p>
+              <p className="text-xs text-muted-foreground text-center py-6">No audit logs recorded yet.</p>
             ) : (
               <div className="divide-y text-xs">
                 {auditLogs.map((log) => (
                   <div key={log.id} className="py-2.5 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground uppercase">{log.action}</span>
-                      <span className="text-muted-foreground">{new Date(log.created_at).toLocaleString()}</span>
+                      <span className="font-medium text-foreground">{log.action}</span>
+                      <span className="text-muted-foreground tabular-nums text-[11px]">{new Date(log.created_at).toLocaleString()}</span>
                     </div>
-                    <p className="text-muted-foreground">
+                    <p className="text-muted-foreground text-[11px]">
                       Target: <span className="font-medium text-foreground">{log.target_entity}</span> ({log.target_id})
                     </p>
                     {log.changes && (
-                      <pre className="p-1.5 rounded bg-muted text-[10px] overflow-x-auto">
+                      <pre className="p-1.5 rounded bg-muted text-[10px] overflow-x-auto font-mono">
                         {JSON.stringify(log.changes, null, 2)}
                       </pre>
                     )}

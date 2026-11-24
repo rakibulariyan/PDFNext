@@ -9,13 +9,13 @@ export default function PrivacyPolicyPage() {
   return (
     <div className="container max-w-3xl py-12 space-y-8 text-foreground">
       <div className="space-y-2 border-b pb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Privacy Policy</h1>
-        <p className="text-sm text-muted-foreground">Last updated: November 21, 2026</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Privacy policy</h1>
+        <p className="text-xs text-muted-foreground">Last updated: November 21, 2026</p>
       </div>
 
-      <div className="space-y-6 text-sm leading-relaxed text-muted-foreground">
+      <div className="space-y-6 text-xs sm:text-sm leading-relaxed text-muted-foreground">
         <section className="space-y-2">
-          <h2 className="text-lg font-bold text-foreground">1. Core Privacy Principles</h2>
+          <h2 className="text-base font-semibold text-foreground">1. Core privacy principles</h2>
           <p>
             At PDFFlow, your privacy is our foundational product principle. Unlike traditional online converters, we do not monetize your documents or harvest sensitive document content. We adhere strictly to two processing models:
           </p>

@@ -85,34 +85,29 @@ export function ProcessingScreen({
         ) : (
           /* Processing State */
           <>
-            {/* Smooth animated circular spinner with multi-layer ring */}
-            <div className="relative size-20 flex items-center justify-center mb-5">
-              <div className="absolute inset-0 rounded-full border-4 border-emerald-500/15" />
-              <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-emerald-600 animate-spin" />
-              <div className="size-12 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                <Loader2 className="size-6 animate-spin text-emerald-600" />
-              </div>
+            {/* Clean, quiet precision spinner */}
+            <div className="relative size-12 flex items-center justify-center mb-4">
+              <Loader2 className="size-8 animate-spin text-primary" />
             </div>
 
-            <h2 id="processing-heading" className="text-xl font-bold text-foreground tracking-tight">
-              Processing Your Document
+            <h2 id="processing-heading" className="text-lg font-semibold text-foreground tracking-tight">
+              Processing document
             </h2>
 
             <div className="mt-1 flex flex-col items-center">
-              <span className="text-sm font-semibold text-primary">Please wait</span>
-              <span className="text-xs text-muted-foreground mt-0.5">Your Task is processing.</span>
+              <span className="text-xs text-muted-foreground">Preparing document changes</span>
             </div>
 
             {/* Document Filename Pill */}
             {fileName && (
-              <div className="mt-4 px-3 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-mono text-[11px] max-w-full truncate border border-slate-200 dark:border-zinc-700 select-none">
+              <div className="mt-4 px-3 py-1 rounded-md bg-secondary text-foreground font-mono text-[11px] max-w-full truncate border border-border/80 select-none">
                 {fileName}
               </div>
             )}
 
             {/* Real Status Message (Zero Fake Progress) */}
             {statusMessage && (
-              <p className="text-[11px] text-muted-foreground mt-3 italic animate-pulse">
+              <p className="text-[11px] text-muted-foreground mt-3 font-mono">
                 {statusMessage}
               </p>
             )}

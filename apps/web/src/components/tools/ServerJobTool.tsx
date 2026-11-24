@@ -249,30 +249,30 @@ export function ServerJobTool({
                   variant="ghost"
                   size="sm"
                   onClick={handleImmediateDelete}
-                  className="text-xs text-destructive hover:bg-destructive/10"
+                  className="text-xs h-7 text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="size-3.5 mr-1" />
-                  Delete Now
+                  Delete now
                 </Button>
               )}
             </div>
 
             {/* Tool-specific configuration */}
             {toolSlug === "compress-pdf" && (
-              <div className="flex flex-col gap-2 p-4 rounded-lg border bg-muted/10">
-                <Label htmlFor="comp-level" className="text-sm font-semibold">
-                  Compression Preset
+              <div className="flex flex-col gap-2 p-3.5 rounded-lg border border-border/70 bg-secondary/30">
+                <Label htmlFor="comp-level" className="text-xs font-semibold text-foreground">
+                  Compression preset
                 </Label>
                 <select
                   id="comp-level"
                   value={compressionLevel}
                   onChange={(e) => setCompressionLevel(e.target.value as any)}
                   disabled={isProcessing || hasDownload}
-                  className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-64"
+                  className="flex h-8 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-64"
                 >
-                  <option value="ebook">Standard Balanced (150 DPI)</option>
-                  <option value="screen">Maximum Compression (72 DPI)</option>
-                  <option value="prepress">High Quality Print (300 DPI)</option>
+                  <option value="ebook">Standard balanced (150 DPI)</option>
+                  <option value="screen">Maximum compression (72 DPI)</option>
+                  <option value="prepress">High quality print (300 DPI)</option>
                 </select>
                 <p className="text-[11px] text-muted-foreground">
                   Stream-compressed on bounded backend worker.
@@ -281,17 +281,17 @@ export function ServerJobTool({
             )}
 
             {(toolSlug === "protect-pdf" || toolSlug === "unlock-pdf") && (
-              <div className="flex flex-col gap-2 p-4 rounded-lg border bg-muted/10">
-                <Label htmlFor="doc-pass" className="text-sm font-semibold flex items-center gap-1.5">
+              <div className="flex flex-col gap-2 p-3.5 rounded-lg border border-border/70 bg-secondary/30">
+                <Label htmlFor="doc-pass" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   {toolSlug === "protect-pdf" ? (
                     <>
                       <Lock className="size-3.5 text-primary" />
-                      Set Document Password
+                      Set document password
                     </>
                   ) : (
                     <>
                       <Unlock className="size-3.5 text-primary" />
-                      Enter Document Password
+                      Enter document password
                     </>
                   )}
                 </Label>
@@ -302,7 +302,7 @@ export function ServerJobTool({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={isProcessing || hasDownload}
-                  className="sm:w-80"
+                  className="h-8 text-xs sm:w-80"
                 />
                 <p className="text-[11px] text-muted-foreground">
                   {toolSlug === "protect-pdf"
@@ -324,8 +324,8 @@ export function ServerJobTool({
             {isProcessing && (
               <div className="flex flex-col gap-2">
                 <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{statusMessage}</span>
-                  <span className="font-semibold">{progress}%</span>
+                  <span className="font-mono text-[11px]">{statusMessage}</span>
+                  <span className="font-medium tabular-nums">{progress}%</span>
                 </div>
                 <Progress value={progress} />
               </div>
@@ -333,38 +333,38 @@ export function ServerJobTool({
 
             {/* Actions */}
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t">
-              <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Shield className="size-3 text-success" />
+              <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <Shield className="size-3.5 text-success" />
                 Files are kept private and deleted automatically within 60 minutes.
               </span>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 {hasDownload && downloadUrl ? (
                   <Button
-                    size="lg"
-                    className="w-full sm:w-auto bg-success hover:bg-success/90 text-success-foreground"
+                    size="default"
+                    className="w-full sm:w-auto h-9 text-xs font-medium"
                     asChild
                   >
                     <a href={downloadUrl} download>
-                      <Download className="size-4 mr-2" />
-                      Download Result
+                      <Download className="size-3.5 mr-1.5" />
+                      Download result
                     </a>
                   </Button>
                 ) : (
                   <Button
-                    size="lg"
+                    size="default"
                     onClick={startJob}
                     disabled={isProcessing}
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto h-9 text-xs font-medium"
                   >
                     {isProcessing ? (
                       <>
-                        <Loader2 className="size-4 mr-2 animate-spin" />
+                        <Loader2 className="size-3.5 mr-1.5 animate-spin" />
                         Processing...
                       </>
                     ) : (
                       <>
-                        <HardDriveDownload className="size-4 mr-2" />
+                        <HardDriveDownload className="size-3.5 mr-1.5" />
                         Start {toolName}
                       </>
                     )}

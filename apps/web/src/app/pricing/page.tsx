@@ -89,14 +89,14 @@ export default function PricingPage() {
 
   return (
     <div className="container max-w-5xl py-12 space-y-12">
-      <div className="text-center space-y-4 max-w-2xl mx-auto">
-        <Badge variant="outline" className="px-3 py-1 font-semibold text-primary border-primary/20 bg-primary/5">
-          Simple, Transparent Pricing
-        </Badge>
-        <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+      <div className="text-center space-y-3 max-w-xl mx-auto">
+        <span className="text-xs font-medium text-muted-foreground border border-border/70 rounded-md px-2.5 py-1">
+          Simple pricing
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
           Plans for individuals and teams
         </h1>
-        <p className="text-lg text-muted-foreground">
+        <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
           Use all basic PDF tools for free without an account. Upgrade for larger file limits, batch processing, and priority servers.
         </p>
       </div>
@@ -110,92 +110,92 @@ export default function PricingPage() {
 
       <div className="grid md:grid-cols-2 gap-8 items-stretch max-w-4xl mx-auto">
         {/* Free Plan */}
-        <Card className="flex flex-col justify-between border-border/80 shadow-sm">
+        <Card className="flex flex-col justify-between border border-border/80 shadow-xs">
           <div>
             <CardHeader className="space-y-1">
-              <CardTitle className="text-2xl font-bold">Free</CardTitle>
-              <CardDescription>Everything you need for everyday PDF tasks</CardDescription>
-              <div className="pt-4">
-                <span className="text-4xl font-extrabold">₹0</span>
-                <span className="text-muted-foreground ml-1.5">forever</span>
+              <CardTitle className="text-lg font-semibold text-foreground">Free</CardTitle>
+              <CardDescription className="text-xs">Standard tools for everyday document workflows</CardDescription>
+              <div className="pt-4 flex items-baseline">
+                <span className="text-3xl font-semibold tabular-nums text-foreground">₹0</span>
+                <span className="text-xs text-muted-foreground ml-1.5">forever</span>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <p className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Included features:</p>
+            <CardContent className="space-y-4 text-xs">
+              <p className="font-medium text-muted-foreground">Included features:</p>
               <ul className="space-y-2.5">
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-success flex-shrink-0" />
-                  <span><strong>Zero-Upload</strong> browser tools (Merge, Split, Rotate)</span>
+                  <Check className="size-3.5 text-success flex-shrink-0" />
+                  <span><strong>Zero-upload</strong> browser tools (Merge, Split, Rotate, Edit)</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-success flex-shrink-0" />
+                  <Check className="size-3.5 text-success flex-shrink-0" />
                   <span>Up to <strong>40 MB</strong> per file for server compression</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-success flex-shrink-0" />
+                  <Check className="size-3.5 text-success flex-shrink-0" />
                   <span>Password protection & unlock tools</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-success flex-shrink-0" />
+                  <Check className="size-3.5 text-success flex-shrink-0" />
                   <span>No registration required for basic tools</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-success flex-shrink-0" />
+                  <Check className="size-3.5 text-success flex-shrink-0" />
                   <span>60-minute automatic file cleanup</span>
                 </li>
               </ul>
             </CardContent>
           </div>
           <CardFooter className="pt-6">
-            <Button variant="outline" className="w-full" asChild>
-              <Link href="/#tools">Start Processing Free</Link>
+            <Button variant="outline" className="w-full h-9 text-xs" asChild>
+              <Link href="/#tools">Start processing free</Link>
             </Button>
           </CardFooter>
         </Card>
 
         {/* Pro Plan */}
-        <Card className="flex flex-col justify-between border-primary shadow-lg relative bg-gradient-to-b from-primary/[0.02] to-transparent">
+        <Card className="flex flex-col justify-between border border-primary/50 shadow-xs relative bg-card">
           <div className="absolute -top-3 right-6">
-            <Badge className="bg-primary text-primary-foreground font-semibold px-3 py-0.5">
-              Most Popular
-            </Badge>
+            <span className="bg-primary text-primary-foreground font-medium text-[11px] px-2.5 py-0.5 rounded-md shadow-xs">
+              Recommended
+            </span>
           </div>
           <div>
             <CardHeader className="space-y-1">
-              <CardTitle className="text-2xl font-bold flex items-center gap-2">
-                Pro Monthly <Zap className="size-5 text-primary fill-primary/20" />
+              <CardTitle className="text-lg font-semibold text-foreground">
+                Pro monthly
               </CardTitle>
-              <CardDescription>Maximum performance for professionals & power users</CardDescription>
-              <div className="pt-4">
-                <span className="text-4xl font-extrabold">₹499</span>
-                <span className="text-muted-foreground ml-1.5">/ month</span>
+              <CardDescription className="text-xs">Expanded limits for heavy document workflows</CardDescription>
+              <div className="pt-4 flex items-baseline">
+                <span className="text-3xl font-semibold tabular-nums text-foreground">₹499</span>
+                <span className="text-xs text-muted-foreground ml-1.5">/ month</span>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <p className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Everything in Free, plus:</p>
+            <CardContent className="space-y-4 text-xs">
+              <p className="font-medium text-muted-foreground">Everything in Free, plus:</p>
               <ul className="space-y-2.5">
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-primary flex-shrink-0" />
+                  <Check className="size-3.5 text-primary flex-shrink-0" />
                   <span>Up to <strong>200 MB</strong> per document</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-primary flex-shrink-0" />
+                  <Check className="size-3.5 text-primary flex-shrink-0" />
                   <span><strong>Batch processing</strong> up to 10 files simultaneously</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-primary flex-shrink-0" />
-                  <span><strong>Priority worker queue</strong> (no waiting)</span>
+                  <Check className="size-3.5 text-primary flex-shrink-0" />
+                  <span><strong>Priority worker queue</strong></span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-primary flex-shrink-0" />
+                  <Check className="size-3.5 text-primary flex-shrink-0" />
                   <span>Extended <strong>24-hour retention</strong> for processed documents</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-primary flex-shrink-0" />
+                  <Check className="size-3.5 text-primary flex-shrink-0" />
                   <span>Unlimited concurrent server jobs</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Check className="size-4 text-primary flex-shrink-0" />
+                  <Check className="size-3.5 text-primary flex-shrink-0" />
                   <span>Cancel anytime with 1-click</span>
                 </li>
               </ul>
@@ -203,19 +203,19 @@ export default function PricingPage() {
           </div>
           <CardFooter className="pt-6">
             {activePlanCode === "pro_monthly" ? (
-              <Button variant="secondary" className="w-full" asChild>
-                <Link href="/account">Manage Current Plan</Link>
+              <Button variant="secondary" className="w-full h-9 text-xs" asChild>
+                <Link href="/account">Manage current plan</Link>
               </Button>
             ) : (
               <Button
                 variant="default"
-                className="w-full font-semibold"
+                className="w-full h-9 text-xs font-medium"
                 onClick={handleSubscribe}
                 disabled={subscribing}
               >
-                {subscribing && <Loader2 className="mr-2 size-4 animate-spin" />}
-                {isAuthenticated ? "Upgrade to Pro" : "Sign Up & Upgrade"}
-                <ArrowRight className="size-4 ml-1.5" />
+                {subscribing && <Loader2 className="mr-2 size-3.5 animate-spin" />}
+                {isAuthenticated ? "Upgrade to Pro" : "Sign up & upgrade"}
+                <ArrowRight className="size-3.5 ml-1.5" />
               </Button>
             )}
           </CardFooter>
@@ -224,23 +224,23 @@ export default function PricingPage() {
 
       {/* FAQ */}
       <div className="pt-8 max-w-3xl mx-auto space-y-6">
-        <h2 className="text-2xl font-bold text-center tracking-tight">Frequently Asked Questions</h2>
-        <div className="grid gap-4 sm:grid-cols-2 text-sm">
-          <div className="p-4 rounded-lg border bg-card/50">
+        <h2 className="text-xl font-semibold text-center tracking-tight text-foreground">Frequently asked questions</h2>
+        <div className="grid gap-4 sm:grid-cols-2 text-xs">
+          <div className="p-4 rounded-xl border border-border/80 bg-card">
             <h3 className="font-semibold text-foreground mb-1">Do I need an account for basic tools?</h3>
-            <p className="text-muted-foreground">No. Merge, split, rotate, watermark, and all browser tools work immediately without registering.</p>
+            <p className="text-muted-foreground leading-relaxed">No. Merge, split, rotate, watermark, and all browser tools work immediately without registering.</p>
           </div>
-          <div className="p-4 rounded-lg border bg-card/50">
+          <div className="p-4 rounded-xl border border-border/80 bg-card">
             <h3 className="font-semibold text-foreground mb-1">What payment methods do you accept?</h3>
-            <p className="text-muted-foreground">We accept UPI, Credit/Debit cards, Net Banking, and Wallets securely via Razorpay.</p>
+            <p className="text-muted-foreground leading-relaxed">We accept UPI, Credit/Debit cards, Net Banking, and Wallets securely via Razorpay.</p>
           </div>
-          <div className="p-4 rounded-lg border bg-card/50">
+          <div className="p-4 rounded-xl border border-border/80 bg-card">
             <h3 className="font-semibold text-foreground mb-1">Can I cancel my subscription anytime?</h3>
-            <p className="text-muted-foreground">Yes. You can cancel with a single click from your Account dashboard without questions.</p>
+            <p className="text-muted-foreground leading-relaxed">Yes. You can cancel with a single click from your Account dashboard at any time.</p>
           </div>
-          <div className="p-4 rounded-lg border bg-card/50">
+          <div className="p-4 rounded-xl border border-border/80 bg-card">
             <h3 className="font-semibold text-foreground mb-1">Are my files kept secure?</h3>
-            <p className="text-muted-foreground">Yes. Browser tools execute locally on your machine. Server files are stored in private directories and deleted after 60 minutes.</p>
+            <p className="text-muted-foreground leading-relaxed">Yes. Browser tools execute locally on your machine. Server files are stored in private directories and deleted within 60 minutes.</p>
           </div>
         </div>
       </div>

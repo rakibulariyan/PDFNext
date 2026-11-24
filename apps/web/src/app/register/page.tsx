@@ -75,9 +75,9 @@ export default function RegisterPage() {
     <div className="container flex min-h-[calc(100vh-14rem)] items-center justify-center py-12">
       <Card className="w-full max-w-md shadow-md">
         <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold tracking-tight">Create an account</CardTitle>
-          <CardDescription>
-            Get started with PDFFlow for higher file limits and persistent history
+          <CardTitle className="text-xl font-semibold tracking-tight text-foreground">Create an account</CardTitle>
+          <CardDescription className="text-xs">
+            Higher file limits and persistent history
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
@@ -85,12 +85,12 @@ export default function RegisterPage() {
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="size-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription className="text-xs">{error}</AlertDescription>
               </Alert>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="name">Full Name (optional)</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="name" className="text-xs">Full name (optional)</Label>
               <Input
                 id="name"
                 type="text"
@@ -98,11 +98,12 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoComplete="name"
+                className="h-8 text-xs"
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email address</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="email" className="text-xs">Email address</Label>
               <Input
                 id="email"
                 type="email"
@@ -111,11 +112,12 @@ export default function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
+                className="h-8 text-xs"
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password (min 8 characters)</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="password" className="text-xs">Password (min 8 characters)</Label>
               <Input
                 id="password"
                 type="password"
@@ -124,11 +126,12 @@ export default function RegisterPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                className="h-8 text-xs"
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="confirmPassword" className="text-xs">Confirm password</Label>
               <Input
                 id="confirmPassword"
                 type="password"
@@ -137,18 +140,19 @@ export default function RegisterPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                className="h-8 text-xs"
               />
             </div>
           </CardContent>
 
           <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Create Account
+            <Button type="submit" className="w-full h-8 text-xs font-medium" disabled={isLoading}>
+              {isLoading && <Loader2 className="mr-2 size-3.5 animate-spin" />}
+              Create account
             </Button>
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="text-center text-xs text-muted-foreground">
               Already have an account?{" "}
-              <Link href="/login" className="font-semibold text-primary underline-offset-4 hover:underline">
+              <Link href="/login" className="font-medium text-primary hover:underline">
                 Sign in
               </Link>
             </p>

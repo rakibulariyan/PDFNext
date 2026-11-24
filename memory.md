@@ -338,23 +338,30 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     - `npm --prefix apps/web run test:sejda`: 17/17 passed.
     - `node apps/web/scripts/test-sticky-scroll-acceptance.mjs`: 100% passed.
 
-- [2026-11-25] Phase V2.20 Google Drive Integration & PDF Viewer Toolbar UI:
-  - Architecture & Implementation:
-    1) Google Drive Integration (`apps/web/src/lib/google-drive.ts` & `DocumentReadyScreen.tsx`):
-       - Replaced generic storage icon with professional "Add to Google Drive" button featuring the official Google Drive vector branding alongside a plus (+) symbol icon.
-       - Official Google Identity Services (GIS) OAuth 2.0 token flow requesting minimal least-privileged scope (`https://www.googleapis.com/auth/drive.file`).
-       - Direct multipart upload to Google Drive v3 REST API preserving PDF filename and exact processed document bytes.
-       - User feedback: loading spinner during upload, actionable success banner with "Open in Drive" link (`webViewLink`), clear error reporting with dismiss controls, and duplicate click prevention.
-       - Security: secrets excluded from frontend code; configurable via `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
-    2) PDF Viewer Thumbnails Control (`AdvancedPdfViewer.tsx`):
-       - Removed visible text label "Thumbnails" to keep the toolbar clean and icon-focused.
-       - Displayed only the thumbnail/sidebar icon with tooltip "Show thumbnails" (and "Hide thumbnails" when open).
-       - Clicking icon toggles the thumbnail sidebar open and closed.
-       - Preserves page navigation and document scroll position.
+- [2026-11-25] Phase V2.21 Application-Wide Unslopping:
+  - Systematically audited and applied the Unslop craft framework across all pages, navigation, and components in `apps/web`.
+  - Design Direction:
+    - Product: In-browser PDF toolkit and document editor for privacy-focused users.
+    - Character: Calm, exact, utilitarian.
+    - World: Paper, ink, drafting table, and print shop.
+    - Moments: Real document canvas with trim marks and in-place surgery status.
+    - Signature: Fine document coordinate marks and hairline bounding boxes.
+  - Passes Executed:
+    1. Spacing: Standardized 4px grid rhythm, nested control/card padding.
+    2. Color: Replaced generic cobalt/blue glows with paper drafting ramps and quiet hairlines.
+    3. Icons: Eliminated decorative emojis and random sparkles; standardized Lucide icons with consistent sizes and strokes.
+    4. Copy: Replaced AI hype words and exclamation points with clear, plain statements.
+    5. Type: Replaced heavy 800/900 font weights with 400/500/600 hierarchy, sentence-case labels, and tabular figures.
+    6. Layout: Replaced centered template hero with asymmetric split hero featuring a realistic document workbench preview.
+    7. Details: Nested card radius math (12px/16px around 8px controls), quiet badge indicators.
+    8. Visuals: Realistic vector document mock with trim guides and verified badge.
+    9. Motion: Removed `animate-pulse` loops and `hover:scale` transforms.
   - Verification:
-    - `npx --prefix apps/web tsx apps/web/scripts/test-google-drive-integration.mjs`: 100% passed (multipart composition, 401 expiration handling, 403 quota error handling).
-    - `node apps/web/scripts/test-processing-result-workflow.mjs`: 100% passed in Edge headless browser.
     - `npm --prefix apps/web run typecheck`: Passed with 0 errors.
+    - `npm --prefix apps/web run test:engines`: 10/10 passed.
+    - `npm --prefix apps/web run test:sejda`: 17/17 passed.
+    - `npm --prefix apps/web run build`: 28/28 static and SSG pages generated cleanly.
+    - `pytest`: 43/43 tests passed in 12.72s.
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

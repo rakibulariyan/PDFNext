@@ -58,8 +58,8 @@ export default function LoginPage() {
     <div className="container flex min-h-[calc(100vh-14rem)] items-center justify-center py-12">
       <Card className="w-full max-w-md shadow-md">
         <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold tracking-tight">Sign in to PDFFlow</CardTitle>
-          <CardDescription>
+          <CardTitle className="text-xl font-semibold tracking-tight text-foreground">Sign in to PDFFlow</CardTitle>
+          <CardDescription className="text-xs">
             Access your document history, premium features, and settings
           </CardDescription>
         </CardHeader>
@@ -68,12 +68,12 @@ export default function LoginPage() {
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="size-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription className="text-xs">{error}</AlertDescription>
               </Alert>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email address</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="email" className="text-xs">Email address</Label>
               <Input
                 id="email"
                 type="email"
@@ -82,12 +82,13 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
+                className="h-8 text-xs"
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password" className="text-xs">Password</Label>
               </div>
               <Input
                 id="password"
@@ -96,18 +97,19 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
+                className="h-8 text-xs"
               />
             </div>
           </CardContent>
 
           <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Sign In
+            <Button type="submit" className="w-full h-8 text-xs font-medium" disabled={isLoading}>
+              {isLoading && <Loader2 className="mr-2 size-3.5 animate-spin" />}
+              Sign in
             </Button>
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="text-center text-xs text-muted-foreground">
               Don&apos;t have an account?{" "}
-              <Link href="/register" className="font-semibold text-primary underline-offset-4 hover:underline">
+              <Link href="/register" className="font-medium text-primary hover:underline">
                 Sign up
               </Link>
             </p>

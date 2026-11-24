@@ -439,11 +439,11 @@ export function DocumentReadyScreen({
 
         {/* Right Column — Continue editing this document (lg:col-span-4) */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          <Card className="border-slate-200 dark:border-zinc-800 shadow-sm overflow-hidden">
-            <div className="p-4 bg-slate-50/70 dark:bg-zinc-800/50 border-b border-slate-200 dark:border-zinc-800">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Sparkles className="size-3.5 text-primary" />
-                Continue Editing This Document
+          <Card className="border border-border/80 shadow-xs overflow-hidden">
+            <div className="p-4 bg-secondary/40 border-b border-border/80">
+              <h2 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <FileText className="size-3.5 text-primary" />
+                Continue editing this document
               </h2>
             </div>
 
@@ -451,13 +451,13 @@ export function DocumentReadyScreen({
               {/* 1. Edit (Back to Editing) */}
               <button
                 onClick={onContinueEditing}
-                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/70 transition-colors text-left group"
               >
-                <div className="size-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <div className="size-8 rounded-md bg-secondary text-foreground flex items-center justify-center shrink-0">
                   <Edit3 className="size-4" />
                 </div>
                 <div className="flex flex-col flex-1 leading-tight">
-                  <span className="text-xs font-semibold text-foreground">Edit Existing Text</span>
+                  <span className="text-xs font-semibold text-foreground">Edit existing text</span>
                   <span className="text-[11px] text-muted-foreground">Keep working on this document</span>
                 </div>
                 <ChevronRight className="size-3.5 text-muted-foreground" />
@@ -466,9 +466,9 @@ export function DocumentReadyScreen({
               {/* 2. Compress PDF */}
               <Link
                 href="/tools/compress-pdf"
-                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/70 transition-colors text-left group"
               >
-                <div className="size-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <div className="size-8 rounded-md bg-secondary text-foreground flex items-center justify-center shrink-0">
                   <Minimize2 className="size-4" />
                 </div>
                 <div className="flex flex-col flex-1 leading-tight">
@@ -481,13 +481,13 @@ export function DocumentReadyScreen({
               {/* 3. Extract Pages / Split */}
               <Link
                 href="/tools/split-pdf"
-                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/70 transition-colors text-left group"
               >
-                <div className="size-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <div className="size-8 rounded-md bg-secondary text-foreground flex items-center justify-center shrink-0">
                   <Scissors className="size-4" />
                 </div>
                 <div className="flex flex-col flex-1 leading-tight">
-                  <span className="text-xs font-semibold text-foreground">Extract Pages</span>
+                  <span className="text-xs font-semibold text-foreground">Extract pages</span>
                   <span className="text-[11px] text-muted-foreground">Separate specific page ranges</span>
                 </div>
                 <ChevronRight className="size-3.5 text-muted-foreground" />
@@ -496,9 +496,9 @@ export function DocumentReadyScreen({
               {/* 4. Merge PDF */}
               <Link
                 href="/tools/merge-pdf"
-                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/70 transition-colors text-left group"
               >
-                <div className="size-8 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <div className="size-8 rounded-md bg-secondary text-foreground flex items-center justify-center shrink-0">
                   <FilePlus className="size-4" />
                 </div>
                 <div className="flex flex-col flex-1 leading-tight">
@@ -511,13 +511,13 @@ export function DocumentReadyScreen({
               {/* 5. Organize Pages / Crop */}
               <Link
                 href="/tools/organize-pages"
-                className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/70 transition-colors text-left group"
               >
-                <div className="size-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <div className="size-8 rounded-md bg-secondary text-foreground flex items-center justify-center shrink-0">
                   <Crop className="size-4" />
                 </div>
                 <div className="flex flex-col flex-1 leading-tight">
-                  <span className="text-xs font-semibold text-foreground">Crop & Organize</span>
+                  <span className="text-xs font-semibold text-foreground">Crop & organize</span>
                   <span className="text-[11px] text-muted-foreground">Reorder, rotate, or delete pages</span>
                 </div>
                 <ChevronRight className="size-3.5 text-muted-foreground" />
@@ -525,12 +525,12 @@ export function DocumentReadyScreen({
 
               {/* Show More Tools Toggle */}
               {showMoreTools && (
-                <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-100 dark:border-zinc-800 animate-in fade-in duration-150">
+                <div className="flex flex-col gap-1.5 pt-1 border-t border-border/70 animate-in fade-in duration-150">
                   <Link
                     href="/tools/watermark-pdf"
-                    className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                    className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/70 transition-colors text-left group"
                   >
-                    <div className="size-8 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                    <div className="size-8 rounded-md bg-secondary text-foreground flex items-center justify-center shrink-0">
                       <Layers className="size-4" />
                     </div>
                     <div className="flex flex-col flex-1 leading-tight">

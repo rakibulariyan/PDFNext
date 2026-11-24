@@ -142,95 +142,97 @@ export default function AccountPage() {
     <div className="container max-w-4xl py-10 space-y-8">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Account Overview</h1>
-          <p className="text-muted-foreground">Manage your profile, preferences, and subscriptions</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Account overview</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">Manage your profile, preferences, and subscriptions</p>
         </div>
-        <Button variant="outline" onClick={handleLogout} disabled={loggingOut}>
-          {loggingOut ? <Loader2 className="mr-2 size-4 animate-spin" /> : <LogOut className="mr-2 size-4" />}
-          Sign Out
+        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={handleLogout} disabled={loggingOut}>
+          {loggingOut ? <Loader2 className="mr-2 size-3.5 animate-spin" /> : <LogOut className="mr-2 size-3.5" />}
+          Sign out
         </Button>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <User className="size-5 text-primary" /> Profile Details
+        <Card className="border border-border/80 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <User className="size-4 text-primary" /> Profile details
             </CardTitle>
-            <CardDescription>Your personal account credentials</CardDescription>
+            <CardDescription className="text-xs">Your personal account credentials</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+          <CardContent className="space-y-4 text-xs">
             <div>
-              <span className="text-muted-foreground block text-xs font-semibold uppercase">Name</span>
-              <span className="font-medium">{user.name || "Not set"}</span>
+              <span className="text-muted-foreground block text-[11px] font-medium">Name</span>
+              <span className="font-medium text-foreground">{user.name || "Not set"}</span>
             </div>
             <div>
-              <span className="text-muted-foreground block text-xs font-semibold uppercase">Email</span>
-              <span className="font-medium">{user.email}</span>
+              <span className="text-muted-foreground block text-[11px] font-medium">Email address</span>
+              <span className="font-medium text-foreground">{user.email}</span>
             </div>
             <div>
-              <span className="text-muted-foreground block text-xs font-semibold uppercase">Account Role</span>
-              <Badge variant="outline" className="capitalize mt-0.5">{user.role}</Badge>
+              <span className="text-muted-foreground block text-[11px] font-medium">Account role</span>
+              <span className="inline-block px-2 py-0.5 mt-0.5 text-[11px] font-medium rounded bg-secondary text-foreground capitalize">
+                {user.role}
+              </span>
             </div>
             <div>
-              <span className="text-muted-foreground block text-xs font-semibold uppercase">Member Since</span>
-              <span>{new Date(user.created_at).toLocaleDateString()}</span>
+              <span className="text-muted-foreground block text-[11px] font-medium">Member since</span>
+              <span className="tabular-nums text-foreground">{new Date(user.created_at).toLocaleDateString()}</span>
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
+        <Card className="border border-border/80 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
               {isPro ? (
-                <Zap className="size-5 text-primary fill-primary/20" />
+                <Zap className="size-4 text-primary" />
               ) : (
-                <Shield className="size-5 text-success" />
+                <Shield className="size-4 text-success" />
               )}
-              Subscription & Plan
+              Subscription & plan
             </CardTitle>
-            <CardDescription>Current tier and active entitlements</CardDescription>
+            <CardDescription className="text-xs">Current tier and active entitlements</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
+          <CardContent className="space-y-4 text-xs">
+            <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-secondary/30">
               <div>
                 <p className="font-semibold text-foreground">
-                  {isPro ? subscription.plan.name : "Free Tier"}
+                  {isPro ? subscription.plan.name : "Free tier"}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground tabular-nums">
                   {isPro
                     ? `₹${subscription.plan.amount_minor / 100} / month`
                     : "Standard browser & server tool limits"}
                 </p>
               </div>
-              <Badge variant={isPro ? "default" : "secondary"} className="capitalize">
+              <span className="px-2 py-0.5 rounded text-[11px] font-medium capitalize bg-secondary text-foreground">
                 {isPro ? (subscription.cancel_at_period_end ? "Cancelling" : "Active") : "Free"}
-              </Badge>
+              </span>
             </div>
 
             <div className="space-y-1.5 text-xs text-muted-foreground">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-success" />
+                <CheckCircle2 className="size-3.5 text-success" />
                 <span>
-                  Max file size: <strong>{isPro ? "200 MB" : "40 MB"}</strong>
+                  Max file size: <strong className="text-foreground">{isPro ? "200 MB" : "40 MB"}</strong>
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-success" />
+                <CheckCircle2 className="size-3.5 text-success" />
                 <span>
-                  Server file retention: <strong>{isPro ? "24 hours" : "60 minutes"}</strong>
+                  Server file retention: <strong className="text-foreground">{isPro ? "24 hours" : "60 minutes"}</strong>
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-success" />
+                <CheckCircle2 className="size-3.5 text-success" />
                 <span>
-                  Worker queue: <strong>{isPro ? "Priority high-speed" : "Standard"}</strong>
+                  Worker queue: <strong className="text-foreground">{isPro ? "Priority high-speed" : "Standard"}</strong>
                 </span>
               </div>
             </div>
 
             {isPro && subscription.current_period_end && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground tabular-nums">
                 Current period ends: {new Date(subscription.current_period_end).toLocaleDateString()}
               </p>
             )}
@@ -240,16 +242,17 @@ export default function AccountPage() {
               !subscription.cancel_at_period_end && (
                 <Button
                   variant="outline"
-                  className="w-full text-destructive hover:bg-destructive/10"
+                  size="sm"
+                  className="w-full h-8 text-xs text-destructive hover:bg-destructive/10"
                   onClick={handleCancelSubscription}
                   disabled={cancelling}
                 >
-                  {cancelling && <Loader2 className="mr-2 size-4 animate-spin" />}
-                  Cancel Subscription
+                  {cancelling && <Loader2 className="mr-2 size-3.5 animate-spin" />}
+                  Cancel subscription
                 </Button>
               )
             ) : (
-              <Button className="w-full" variant="default" asChild>
+              <Button className="w-full h-8 text-xs font-medium" variant="default" asChild>
                 <Link href="/pricing">Upgrade to Pro</Link>
               </Button>
             )}
@@ -258,28 +261,28 @@ export default function AccountPage() {
       </div>
 
       {payments.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <FileText className="size-5 text-muted-foreground" /> Payment History
+        <Card className="border border-border/80 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <FileText className="size-4 text-muted-foreground" /> Payment history
             </CardTitle>
-            <CardDescription>Recent transactions and subscription payments</CardDescription>
+            <CardDescription className="text-xs">Recent transactions and subscription payments</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="divide-y text-sm">
+            <div className="divide-y text-xs">
               {payments.map((p) => (
                 <div key={p.id} className="py-2.5 flex items-center justify-between">
                   <div>
-                    <p className="font-medium text-foreground">
+                    <p className="font-medium text-foreground tabular-nums">
                       ₹{p.amount_minor / 100} {p.currency}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground tabular-nums">
                       {new Date(p.created_at).toLocaleDateString()}
                     </p>
                   </div>
-                  <Badge variant={p.status === "captured" ? "outline" : "destructive"} className="capitalize">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-medium capitalize bg-secondary text-foreground">
                     {p.status}
-                  </Badge>
+                  </span>
                 </div>
               ))}
             </div>

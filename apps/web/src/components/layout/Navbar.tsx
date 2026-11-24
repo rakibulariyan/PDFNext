@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, Layers, ArrowRight, User } from "lucide-react";
+import { Layers, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function Navbar() {
@@ -15,29 +15,24 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 items-center justify-between">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-sm transition-transform group-hover:scale-105">
-              <Layers className="size-5" />
+    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur-sm">
+      <div className="container flex h-14 items-center justify-between">
+        <div className="flex items-center gap-8">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground font-semibold">
+              <Layers className="size-4" />
             </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-lg leading-tight tracking-tight text-foreground flex items-center gap-1.5">
-                PDFFlow
-                <span className="text-[10px] uppercase font-semibold tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary">
-                  Fast
-                </span>
-              </span>
-            </div>
+            <span className="font-semibold text-base tracking-tight text-foreground">
+              PDFFlow
+            </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-5 text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-6 text-sm">
             <Link
               href="/#tools"
               className="text-muted-foreground transition-colors hover:text-foreground"
             >
-              All Tools
+              All tools
             </Link>
             <Link
               href="/tools/merge-pdf"
@@ -54,29 +49,30 @@ export function Navbar() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground border rounded-full px-3 py-1 bg-muted/40">
-            <ShieldCheck className="size-3.5 text-success" />
-            <span>Zero-Upload Client Processing</span>
-          </div>
+        <div className="flex items-center gap-4">
+          <span className="hidden lg:inline-flex text-xs text-muted-foreground">
+            Local browser processing
+          </span>
 
           {isAuthenticated ? (
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/account" className="flex items-center gap-1.5">
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/account" className="flex items-center gap-1.5 text-xs">
                 <User className="size-3.5" />
                 <span>Account</span>
               </Link>
             </Button>
           ) : (
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/login">Sign In</Link>
-            </Button>
+            <Link
+              href="/login"
+              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1"
+            >
+              Sign in
+            </Link>
           )}
 
-          <Button size="sm" asChild>
+          <Button size="sm" className="h-8 text-xs px-3.5" asChild>
             <Link href="/#tools">
-              Get Started
-              <ArrowRight className="size-3.5 ml-1" />
+              Get started
             </Link>
           </Button>
         </div>

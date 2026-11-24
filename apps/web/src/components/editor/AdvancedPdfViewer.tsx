@@ -23,7 +23,6 @@ import {
   Pin,
   PinOff,
   Sliders,
-  Sparkles,
   Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

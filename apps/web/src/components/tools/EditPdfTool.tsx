@@ -3012,8 +3012,8 @@ export function EditPdfTool() {
             >
               {/* Active Whiteout Tool Instruction Pill */}
               {activeTool === "whiteout" && (
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white text-xs px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
-                  <span className="size-2 bg-blue-400 rounded-full animate-pulse" />
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white text-xs px-3 py-1.5 rounded-md shadow-md flex items-center gap-2 pointer-events-none select-none">
+                  <span className="size-1.5 bg-primary rounded-full" />
                   <span>Click and drag on the page to cover an area. Press <strong>ESC</strong> to cancel.</span>
                 </div>
               )}
@@ -3421,8 +3421,8 @@ export function EditPdfTool() {
 
                         {/* Redacted indicator */}
                         {isRedacted && (
-                          <div className="absolute inset-0 bg-white border border-dashed border-rose-500 text-rose-600 text-[10px] font-bold flex items-center justify-center tracking-wider uppercase z-10">
-                            [REDACTED]
+                          <div className="absolute inset-0 bg-white border border-dashed border-rose-500 text-rose-600 text-[10px] font-semibold flex items-center justify-center z-10 select-none">
+                            [Redacted]
                           </div>
                         )}
                       </>
@@ -3985,8 +3985,8 @@ export function EditPdfTool() {
             <div className="flex flex-col gap-2 bg-muted/40 p-3 rounded-xl border">
               <div className="flex items-center justify-between text-xs font-medium">
                 <span className="flex items-center gap-1.5 font-semibold text-foreground">
-                  <Sparkles className="size-3.5 text-primary" />
-                  Queued Content Stream Edits ({pendingReplacements.length})
+                  <FileText className="size-3.5 text-primary" />
+                  Queued content stream edits ({pendingReplacements.length})
                 </span>
                 <span className="text-[11px] text-muted-foreground">
                   Original text operators will be excised permanently with zero residual bytes

@@ -153,36 +153,36 @@ export function MergePdfTool() {
 
       {/* Selected Items List */}
       {items.length > 0 && (
-        <Card className="border shadow-sm">
+        <Card className="border border-border/80 shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div className="flex items-center gap-2">
-              <CardTitle className="text-base font-semibold">
-                Selected Documents ({items.length})
+              <CardTitle className="text-sm font-semibold text-foreground">
+                Selected documents ({items.length})
               </CardTitle>
-              <Badge variant="outline" className="text-xs">
-                Local Memory Only
-              </Badge>
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-secondary text-muted-foreground">
+                In-memory only
+              </span>
             </div>
             <Button
               variant="ghost"
               size="sm"
               onClick={clearAll}
               disabled={isProcessing}
-              className="text-xs text-muted-foreground hover:text-destructive"
+              className="text-xs h-7 text-muted-foreground hover:text-destructive"
             >
-              Clear All
+              Clear all
             </Button>
           </CardHeader>
 
           <CardContent className="flex flex-col gap-2">
-            <div className="divide-y rounded-md border bg-muted/10">
+            <div className="divide-y rounded-lg border border-border/70 bg-card">
               {items.map((item, index) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between p-3 text-sm hover:bg-muted/30 transition-colors"
+                  className="flex items-center justify-between p-3 text-xs hover:bg-secondary/30 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-secondary text-[11px] font-medium text-muted-foreground tabular-nums">
                       {index + 1}
                     </span>
                     <FileText className="size-4 shrink-0 text-primary" />
@@ -190,7 +190,7 @@ export function MergePdfTool() {
                       <span className="truncate font-medium text-foreground">
                         {item.file.name}
                       </span>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
                         {formatBytes(item.file.size)}
                         {item.pageCount ? ` • ${item.pageCount} pages` : ""}
                       </span>
@@ -201,27 +201,27 @@ export function MergePdfTool() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7"
+                      className="size-7 rounded-md"
                       onClick={() => moveItem(index, "up")}
                       disabled={index === 0 || isProcessing}
-                      title="Move Up"
+                      title="Move up"
                     >
                       <ArrowUp className="size-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7"
+                      className="size-7 rounded-md"
                       onClick={() => moveItem(index, "down")}
                       disabled={index === items.length - 1 || isProcessing}
-                      title="Move Down"
+                      title="Move down"
                     >
                       <ArrowDown className="size-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7 text-destructive hover:bg-destructive/10"
+                      className="size-7 rounded-md text-destructive hover:bg-destructive/10"
                       onClick={() => removeItem(item.id)}
                       disabled={isProcessing}
                       title="Remove"
@@ -245,8 +245,8 @@ export function MergePdfTool() {
             {isProcessing && (
               <div className="mt-3 flex flex-col gap-2">
                 <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{statusMessage}</span>
-                  <span className="font-semibold">{progress}%</span>
+                  <span className="font-mono text-[11px]">{statusMessage}</span>
+                  <span className="font-medium tabular-nums">{progress}%</span>
                 </div>
                 <Progress value={progress} />
               </div>
@@ -255,27 +255,27 @@ export function MergePdfTool() {
             {/* Action Buttons */}
             <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
               <span className="text-xs text-muted-foreground">
-                Drag or order documents in the sequence you want them joined.
+                Reorder documents in the sequence you want them joined.
               </span>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 {downloadUrl ? (
                   <Button
-                    size="lg"
-                    className="w-full sm:w-auto bg-success hover:bg-success/90 text-success-foreground"
+                    size="default"
+                    className="w-full sm:w-auto h-9 text-xs font-medium"
                     asChild
                   >
                     <a href={downloadUrl} download={downloadFileName}>
-                      <Download className="size-4 mr-2" />
-                      Download Merged PDF
+                      <Download className="size-3.5 mr-1.5" />
+                      Download merged PDF
                     </a>
                   </Button>
                 ) : (
                   <Button
-                    size="lg"
+                    size="default"
                     onClick={handleMerge}
                     disabled={items.length < 2 || isProcessing}
-                    className="w-full sm:w-auto"
+                    className="w-full sm:w-auto h-9 text-xs font-medium"
                   >
                     {isProcessing ? (
                       <>

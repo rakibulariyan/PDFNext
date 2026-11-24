@@ -10,13 +10,13 @@ export default function RefundPolicyPage() {
   return (
     <div className="container max-w-3xl py-12 space-y-8 text-foreground">
       <div className="space-y-2 border-b pb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Refund & Cancellation Policy</h1>
-        <p className="text-sm text-muted-foreground">Last updated: November 21, 2026</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Refund & cancellation policy</h1>
+        <p className="text-xs text-muted-foreground">Last updated: November 21, 2026</p>
       </div>
 
-      <div className="space-y-6 text-sm leading-relaxed text-muted-foreground">
+      <div className="space-y-6 text-xs sm:text-sm leading-relaxed text-muted-foreground">
         <section className="space-y-2">
-          <h2 className="text-lg font-bold text-foreground">1. Subscription Cancellation</h2>
+          <h2 className="text-base font-semibold text-foreground">1. Subscription cancellation</h2>
           <p>
             You may cancel your PDFFlow Pro subscription at any time with a single click from your{" "}
             <Link href="/account" className="text-primary hover:underline font-medium">

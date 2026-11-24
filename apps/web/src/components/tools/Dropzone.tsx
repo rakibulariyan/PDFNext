@@ -110,30 +110,30 @@ export function Dropzone({
           }}
         />
 
-        <div className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary mb-4">
-          <UploadCloud className="size-7" />
+        <div className="flex size-10 items-center justify-center rounded-lg bg-secondary text-foreground mb-3">
+          <UploadCloud className="size-5" />
         </div>
 
-        <h4 className="text-base font-semibold text-foreground mb-1">
+        <h4 className="text-sm font-semibold text-foreground mb-1">
           Select or drop PDF files here
         </h4>
-        <p className="text-xs text-muted-foreground mb-4 max-w-sm">
-          Files are processed locally on your machine. No server upload occurs.
+        <p className="text-xs text-muted-foreground mb-4 max-w-sm leading-relaxed">
+          Files are processed locally on your device in browser memory.
         </p>
 
         <Button
           type="button"
           size="sm"
           variant="secondary"
-          className="pointer-events-none"
+          className="pointer-events-none h-8 text-xs font-medium px-4"
         >
-          Choose Files
+          Choose files
         </Button>
 
-        <div className="mt-4 flex items-center gap-3 text-[11px] text-muted-foreground">
-          <span>Max {maxFiles} files</span>
+        <div className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+          <span>Up to {maxFiles} files</span>
           <span>•</span>
-          <span>Up to {maxSizeMB} MB per file</span>
+          <span>Max {maxSizeMB} MB per file</span>
         </div>
       </div>
 

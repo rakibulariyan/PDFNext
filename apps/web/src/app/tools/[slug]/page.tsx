@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, ShieldCheck, HardDriveDownload, Sparkles } from "lucide-react";
+import { ChevronRight, ShieldCheck, HardDriveDownload, FileText } from "lucide-react";
 import { TOOLS } from "@/config/tools";
 import { Badge } from "@/components/ui/badge";
 import { MergePdfTool } from "@/components/tools/MergePdfTool";
@@ -95,7 +95,7 @@ export default function ToolPage({ params }: ToolPageProps) {
       default:
         return (
           <div className="max-w-xl mx-auto p-12 text-center rounded-xl border border-dashed bg-card flex flex-col items-center gap-3">
-            <Sparkles className="size-8 text-primary" />
+            <FileText className="size-8 text-muted-foreground" />
             <h3 className="font-semibold text-base text-foreground">
               {tool.name}
             </h3>
@@ -165,21 +165,23 @@ export default function ToolPage({ params }: ToolPageProps) {
           )}
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground mb-3">
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-2">
           {tool.name}
         </h1>
-        <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
+        <p className="text-xs sm:text-sm text-muted-foreground max-w-lg leading-relaxed">
           {tool.description}
         </p>
 
         {isBrowserTool ? (
-          <p className="text-xs text-muted-foreground mt-3 bg-muted/40 rounded-full px-3.5 py-1">
-            🔒 Privacy Guarantee: Documents are processed locally on your machine and never uploaded.
-          </p>
+          <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground mt-3 border border-border/70 rounded-md px-3 py-1 bg-secondary/30">
+            <ShieldCheck className="size-3.5 text-success" />
+            <span>Local processing: Files stay on your device</span>
+          </div>
         ) : (
-          <p className="text-xs text-muted-foreground mt-3 bg-muted/40 rounded-full px-3.5 py-1">
-            ⏱️ Retention Guarantee: Server storage is scrubbed automatically within 60 minutes.
-          </p>
+          <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground mt-3 border border-border/70 rounded-md px-3 py-1 bg-secondary/30">
+            <HardDriveDownload className="size-3.5 text-primary" />
+            <span>Data retention: Server files are deleted within 60 minutes</span>
+          </div>
         )}
       </div>
 
