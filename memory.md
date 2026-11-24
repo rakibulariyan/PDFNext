@@ -308,6 +308,19 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     - `node apps/web/scripts/run-browser-acceptance-test.mjs`: Full end-to-end Edge headless browser verification passed (upload -> hover -> select -> inline edit -> apply changes -> verify document ready screen -> reload PDF.js -> inspect downloaded PDF).
     - `npm --prefix apps/web run typecheck`: Passed with 0 errors.
 
+- [2026-11-25] Phase V2.17 Sejda-Style Sticky Editing Toolbar & Fixed Apply Changes Button:
+  - Sticky Editing Toolbar: Docked the primary editing toolbar at `sticky top-16 z-30` inside a frosted backdrop wrapper (`bg-background/95 backdrop-blur-md border-b border-border/40`). The toolbar remains visible throughout page scrolling underneath the main navbar (`h-16 z-40`), preserving all existing tools (Text, Link, Forms, Images, Sign, Whiteout, Annotate, Shapes, Undo, Redo, document rename, and tool dropdowns).
+  - Sticky Apply Changes Button: Implemented a prominent, elevated green button (`bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg border border-emerald-500/30 rounded-full`) fixed at the bottom centre of the viewport (`fixed bottom-6 left-1/2 -translate-x-1/2 z-30`) inside a frosted pill halo (`bg-background/85 backdrop-blur-md shadow-2xl`). It remains visible at all times throughout PDF scrolling and disappears automatically when the document ready/download screen is reached.
+  - Independent PDF Canvas Scrolling: PDF pages and canvas layers scroll independently underneath both sticky interface elements without any coordinate distortion. Canvas container stacking context was strictly isolated (`isolate z-0`) so canvas children (which use internal z-index 20-50 for handles, guides, and drawings) cannot bleed or overlap above the sticky toolbar or button.
+  - Layout Spacing & Anti-Collision: Added `pb-28` to the editor workspace and `p-6 pb-16` to the canvas container, ensuring that at maximum scroll, all PDF content, page navigation controls (`WorkspaceControls`), and queued edits sit safely above the fixed bottom Apply Changes button without being covered.
+  - Verification: `node apps/web/scripts/test-sticky-scroll-acceptance.mjs` executed in headless browser verifying toolbar docking at top 64px, Apply Changes button fixed at 31px from viewport bottom, canvas scrolling from 501px to -199px underneath, dropdown menus opening cleanly while scrolled, and screenshot artifact generated.
+
+- [2026-11-25] Phase V2.18 Refined PDF Editor Toolbar Layout:
+  - Top Toolbar Focus: Removed the uploaded PDF filename and file-name container from the top editing toolbar, keeping it focused exclusively on PDF editing tools and undo/redo history.
+  - Centred Filename in Bottom Toolbar: Positioned the uploaded PDF filename in the bottom `WorkspaceControls` toolbar horizontally centred using a balanced flex/grid layout (`flex-1 min-w-0 justify-start` on left, `flex-1 min-w-0 justify-end` on right, and centered filename pill in the middle). Added text ellipsis truncation (`truncate`) and hover tooltip (`title` attribute + rich floating hover bubble).
+  - Elimination of Duplicate Apply Changes Button: Removed the duplicate button from the main editing toolbar completely. Exactly one prominent, sticky Apply Changes button remains in the viewport at bottom centre.
+  - Verification: `node apps/web/scripts/test-sticky-scroll-acceptance.mjs` executed in headless browser verifying top toolbar has no filename or Apply Changes button, bottom toolbar displays centered filename with tooltip, exactly 1 Apply Changes button exists in the DOM, and sticky scrolling works smoothly across 0px to 700px scroll offsets.
+
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
 - **Feature name:** Advanced Existing PDF Text Editing Engine.

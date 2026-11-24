@@ -12,6 +12,7 @@
     "test:poc": "node scripts/poc-pdf-text-editor.mjs",
     "test:sejda": "node scripts/test-sejda-editor.mjs",
     "test:inplace": "node scripts/test-inplace-text-editing.mjs",
+    "test:sticky": "node scripts/test-sticky-scroll-acceptance.mjs",
     "test:validation": "node scripts/final-engineering-validation.mjs",
     "generate:fixtures": "node scripts/create-test-fixtures.mjs"
   },

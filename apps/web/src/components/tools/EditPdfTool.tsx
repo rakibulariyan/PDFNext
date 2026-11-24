@@ -2909,33 +2909,35 @@ export function EditPdfTool() {
 
       {/* Active Editor Workspace */}
       {file && (
-        <div className="flex flex-col gap-3">
-          {/* Top Floating Toolbar (Sejda Style) */}
-          <EditorTopToolbar
-            documentTitle={documentTitle}
-            onUpdateDocumentTitle={(newTitle) => {
-              setDocumentTitle(newTitle);
-              const clean = newTitle.endsWith(".pdf") ? newTitle : `${newTitle}.pdf`;
-              setDownloadFileName(clean);
-            }}
-            activeTool={activeTool}
-            onSelectTool={(tool) => {
-              setActiveTool(tool);
-              if (tool !== "select") {
-                setSelectedItemId(null);
-                setInlineEditingId(null);
-              }
-            }}
-            canUndo={historyPast.length > 0}
-            canRedo={historyFuture.length > 0}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            onApplyAndSave={handleApplyAndSave}
-            isProcessing={isProcessing}
-            onOpenSignModal={() => setIsSignModalOpen(true)}
-            onOpenImageUpload={() => imageInputRef.current?.click()}
-            pendingCount={pendingReplacements.length + annotations.length}
-          />
+        <div className="flex flex-col gap-3 pb-28">
+          {/* Top Sticky Editing Toolbar (Sejda Style) */}
+          <div className="sticky top-16 z-30 py-2 -mt-1 bg-background/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-border/40 shadow-xs transition-all">
+            <EditorTopToolbar
+              documentTitle={documentTitle}
+              onUpdateDocumentTitle={(newTitle) => {
+                setDocumentTitle(newTitle);
+                const clean = newTitle.endsWith(".pdf") ? newTitle : `${newTitle}.pdf`;
+                setDownloadFileName(clean);
+              }}
+              activeTool={activeTool}
+              onSelectTool={(tool) => {
+                setActiveTool(tool);
+                if (tool !== "select") {
+                  setSelectedItemId(null);
+                  setInlineEditingId(null);
+                }
+              }}
+              canUndo={historyPast.length > 0}
+              canRedo={historyFuture.length > 0}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              onApplyAndSave={handleApplyAndSave}
+              isProcessing={isProcessing}
+              onOpenSignModal={() => setIsSignModalOpen(true)}
+              onOpenImageUpload={() => imageInputRef.current?.click()}
+              pendingCount={pendingReplacements.length + annotations.length}
+            />
+          </div>
 
           {/* Scanned Document Alert (Rule 5 Compliance) */}
           {isScannedPage && !isExtractingText && (
@@ -2959,7 +2961,7 @@ export function EditPdfTool() {
           )}
 
           {/* PDF Page Canvas Workspace (Neutral Grey Backdrop, Sejda Look & Feel) */}
-          <div className="relative bg-[#3c3e44] dark:bg-zinc-950 p-6 rounded-2xl shadow-inner overflow-auto min-h-[680px] flex justify-center items-start">
+          <div className="relative isolate z-0 bg-[#3c3e44] dark:bg-zinc-950 p-6 pb-16 rounded-2xl shadow-inner overflow-auto min-h-[680px] flex justify-center items-start">
             <div
               ref={containerRef}
               onClick={handleCanvasClick}
@@ -3943,6 +3945,7 @@ export function EditPdfTool() {
             onRotatePage={handleRotatePage}
             onInsertBlankPage={handleInsertBlankPage}
             onDeletePage={handleDeletePage}
+            fileName={documentTitle || file?.name || ""}
           />
 
           {/* Queued Replacements & Redactions Pill Summary */}
@@ -3994,6 +3997,33 @@ export function EditPdfTool() {
                     </button>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sticky Apply Changes Button (Sejda Style, Fixed Bottom Center) */}
+          {!downloadUrl && (
+            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+              <div className="pointer-events-auto p-1.5 rounded-full bg-background/85 dark:bg-zinc-900/85 backdrop-blur-md border border-border/60 shadow-2xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98]">
+                <Button
+                  onClick={handleApplyAndSave}
+                  disabled={isProcessing}
+                  size="lg"
+                  className="h-11 px-7 text-sm font-semibold rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-lg shadow-emerald-700/25 border border-emerald-500/30 gap-2.5 transition-all cursor-pointer"
+                  title="Apply changes and download modified PDF"
+                >
+                  {isProcessing ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Download className="size-4" />
+                  )}
+                  <span>Apply Changes</span>
+                  {pendingReplacements.length + annotations.length > 0 && (
+                    <span className="ml-1 px-2 py-0.5 rounded-full text-xs bg-white/20 font-mono font-bold">
+                      {pendingReplacements.length + annotations.length}
+                    </span>
+                  )}
+                </Button>
               </div>
             </div>
           )}

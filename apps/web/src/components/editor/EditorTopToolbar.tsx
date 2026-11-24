@@ -17,11 +17,8 @@ import {
   ArrowRight,
   Undo2,
   Redo2,
-  Download,
-  Loader2,
   ChevronDown,
   MousePointer2,
-  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorTool } from "@/lib/pdf-text-editor/types";
@@ -179,6 +176,7 @@ interface EditorTopToolbarProps {
   onOpenSignModal: () => void;
   onOpenImageUpload: () => void;
   pendingCount: number;
+  className?: string;
 }
 
 export function EditorTopToolbar({
@@ -195,6 +193,7 @@ export function EditorTopToolbar({
   onOpenSignModal,
   onOpenImageUpload,
   pendingCount,
+  className,
 }: EditorTopToolbarProps) {
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
 
@@ -205,24 +204,13 @@ export function EditorTopToolbar({
   const closeDropdown = () => setActiveDropdown(null);
 
   return (
-    <div className="relative z-30 flex items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-zinc-900 border border-border/80 shadow-md rounded-xl select-none flex-wrap">
+    <div
+      className={`relative z-30 flex items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-zinc-900 border border-border/80 shadow-md rounded-xl select-none flex-wrap ${
+        className || ""
+      }`}
+    >
       {/* Primary Tools Group */}
       <div className="flex items-center gap-1 flex-wrap">
-        {/* Document Filename / Rename Field */}
-        {onUpdateDocumentTitle && (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100/90 dark:bg-zinc-800/90 rounded-lg border border-slate-200 dark:border-zinc-700/60 max-w-[200px] sm:max-w-[240px] mr-1">
-            <FileText className="size-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-            <input
-              type="text"
-              value={documentTitle}
-              onChange={(e) => onUpdateDocumentTitle(e.target.value)}
-              title="Click to rename document"
-              placeholder="document.pdf"
-              className="text-xs font-medium text-slate-800 dark:text-zinc-100 bg-transparent border-none outline-none w-full truncate focus:ring-1 focus:ring-blue-500 rounded px-0.5"
-            />
-          </div>
-        )}
-
         {/* 1. Direct Selection Tool */}
         <div className="relative">
           <Button
@@ -485,7 +473,7 @@ export function EditorTopToolbar({
         />
       </div>
 
-      {/* History & Primary Action Group */}
+      {/* History Action Group */}
       <div className="flex items-center gap-2 ml-auto">
         <div className="flex items-center border rounded-lg overflow-hidden bg-muted/40">
           <Button
@@ -509,26 +497,6 @@ export function EditorTopToolbar({
             <Redo2 className="size-3.5" />
           </Button>
         </div>
-
-        {/* Apply & Download */}
-        <Button
-          onClick={onApplyAndSave}
-          disabled={isProcessing}
-          size="sm"
-          className="h-8 px-3.5 text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
-        >
-          {isProcessing ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <Download className="size-3.5" />
-          )}
-          <span>Apply Changes</span>
-          {pendingCount > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 font-mono">
-              {pendingCount}
-            </span>
-          )}
-        </Button>
       </div>
     </div>
   );
