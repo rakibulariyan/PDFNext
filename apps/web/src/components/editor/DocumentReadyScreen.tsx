@@ -13,7 +13,6 @@ import {
   Trash2,
   Sparkles,
   Share2,
-  HardDrive,
   Check,
   ChevronDown,
   X,
@@ -24,10 +23,50 @@ import {
   AlertTriangle,
   ChevronRight,
   Hash,
+  Plus,
+  ExternalLink,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AdvancedPdfViewer } from "./AdvancedPdfViewer";
+import {
+  getGoogleDriveAccessToken,
+  uploadPdfToGoogleDrive,
+  GoogleDriveUploadResult,
+} from "@/lib/google-drive";
+
+function GoogleDriveLogo({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 87.3 78" className={className} aria-hidden="true" fill="none">
+      <path
+        d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z"
+        fill="#0066DA"
+      />
+      <path
+        d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z"
+        fill="#00AC47"
+      />
+      <path
+        d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z"
+        fill="#EA4335"
+      />
+      <path
+        d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z"
+        fill="#00832D"
+      />
+      <path
+        d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z"
+        fill="#2684FC"
+      />
+      <path
+        d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z"
+        fill="#FFBA00"
+      />
+    </svg>
+  );
+}
 
 interface DocumentReadyScreenProps {
   fileName: string;
@@ -62,6 +101,11 @@ export function DocumentReadyScreen({
   // Confirmation dialogs
   const [confirmStartOver, setConfirmStartOver] = useState(false);
   const [confirmDeleteFiles, setConfirmDeleteFiles] = useState(false);
+
+  // Google Drive upload state
+  const [isUploadingToDrive, setIsUploadingToDrive] = useState(false);
+  const [driveUploadSuccess, setDriveUploadSuccess] = useState<GoogleDriveUploadResult | null>(null);
+  const [driveUploadError, setDriveUploadError] = useState<string | null>(null);
 
   const handleSaveRename = () => {
     let clean = draftName.trim();
@@ -106,10 +150,42 @@ export function DocumentReadyScreen({
     }
   };
 
-  const handleSaveToGoogleDrive = () => {
-    // Standard Google Drive web save link
-    const gDriveUrl = `https://drive.google.com/drive/u/0/my-drive`;
-    window.open(gDriveUrl, "_blank", "noopener,noreferrer");
+  const handleSaveToGoogleDrive = async () => {
+    if (isUploadingToDrive) return;
+
+    setIsUploadingToDrive(true);
+    setDriveUploadError(null);
+    setDriveUploadSuccess(null);
+
+    try {
+      // 1. Get raw bytes of final edited PDF
+      let bytes: ArrayBuffer;
+      if (pdfBuffer) {
+        bytes = pdfBuffer;
+      } else {
+        const res = await fetch(downloadUrl);
+        bytes = await res.arrayBuffer();
+      }
+
+      // 2. Obtain client ID from environment
+      const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+
+      // 3. Authenticate with Google (minimum permission: drive.file)
+      const accessToken = await getGoogleDriveAccessToken(clientId);
+
+      // 4. Upload directly to user's Google Drive via official v3 REST API
+      const result = await uploadPdfToGoogleDrive({
+        accessToken,
+        fileName: draftName,
+        pdfBytes: bytes,
+      });
+
+      setDriveUploadSuccess(result);
+    } catch (err: any) {
+      setDriveUploadError(err.message || "Failed to upload document to Google Drive.");
+    } finally {
+      setIsUploadingToDrive(false);
+    }
   };
 
   const handleDeleteSessionFiles = () => {
@@ -248,16 +324,29 @@ export function DocumentReadyScreen({
                 )}
               </div>
 
-              {/* Save to Google Drive */}
+              {/* Add to Google Drive */}
               <Button
                 variant="outline"
                 size="lg"
                 onClick={handleSaveToGoogleDrive}
-                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-zinc-700"
-                title="Save copy to Google Drive"
+                disabled={isUploadingToDrive}
+                className="h-11 px-4 text-xs font-medium gap-2 rounded-xl border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all cursor-pointer shadow-xs"
+                title="Add copy to Google Drive"
               >
-                <HardDrive className="size-4 text-amber-500" />
-                <span>Google Drive</span>
+                {isUploadingToDrive ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin text-emerald-600" />
+                    <span>Adding to Drive...</span>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Plus className="size-3 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
+                      <GoogleDriveLogo className="size-4 shrink-0" />
+                    </div>
+                    <span>Add to Google Drive</span>
+                  </>
+                )}
               </Button>
 
               {/* Share */}
@@ -284,6 +373,54 @@ export function DocumentReadyScreen({
                 <span>Print</span>
               </Button>
             </div>
+
+            {/* Google Drive Upload Feedback Notifications */}
+            {driveUploadSuccess && (
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 animate-in fade-in">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                  <span className="truncate">
+                    <strong>{driveUploadSuccess.name}</strong> was added to your Google Drive!
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {driveUploadSuccess.webViewLink && (
+                    <a
+                      href={driveUploadSuccess.webViewLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-colors"
+                    >
+                      <span>Open in Drive</span>
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                  <button
+                    onClick={() => setDriveUploadSuccess(null)}
+                    className="text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 p-1"
+                    title="Dismiss"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {driveUploadError && (
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-900 dark:text-rose-200 animate-in fade-in">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="size-4 text-rose-600 shrink-0" />
+                  <span className="truncate">{driveUploadError}</span>
+                </div>
+                <button
+                  onClick={() => setDriveUploadError(null)}
+                  className="text-rose-700 hover:text-rose-900 dark:text-rose-300 p-1 shrink-0"
+                  title="Dismiss"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Embedded Advanced PDF Viewer (Clean Single Source of Truth) */}

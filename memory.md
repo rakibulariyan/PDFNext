@@ -338,6 +338,24 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     - `npm --prefix apps/web run test:sejda`: 17/17 passed.
     - `node apps/web/scripts/test-sticky-scroll-acceptance.mjs`: 100% passed.
 
+- [2026-11-25] Phase V2.20 Google Drive Integration & PDF Viewer Toolbar UI:
+  - Architecture & Implementation:
+    1) Google Drive Integration (`apps/web/src/lib/google-drive.ts` & `DocumentReadyScreen.tsx`):
+       - Replaced generic storage icon with professional "Add to Google Drive" button featuring the official Google Drive vector branding alongside a plus (+) symbol icon.
+       - Official Google Identity Services (GIS) OAuth 2.0 token flow requesting minimal least-privileged scope (`https://www.googleapis.com/auth/drive.file`).
+       - Direct multipart upload to Google Drive v3 REST API preserving PDF filename and exact processed document bytes.
+       - User feedback: loading spinner during upload, actionable success banner with "Open in Drive" link (`webViewLink`), clear error reporting with dismiss controls, and duplicate click prevention.
+       - Security: secrets excluded from frontend code; configurable via `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
+    2) PDF Viewer Thumbnails Control (`AdvancedPdfViewer.tsx`):
+       - Removed visible text label "Thumbnails" to keep the toolbar clean and icon-focused.
+       - Displayed only the thumbnail/sidebar icon with tooltip "Show thumbnails" (and "Hide thumbnails" when open).
+       - Clicking icon toggles the thumbnail sidebar open and closed.
+       - Preserves page navigation and document scroll position.
+  - Verification:
+    - `npx --prefix apps/web tsx apps/web/scripts/test-google-drive-integration.mjs`: 100% passed (multipart composition, 401 expiration handling, 403 quota error handling).
+    - `node apps/web/scripts/test-processing-result-workflow.mjs`: 100% passed in Edge headless browser.
+    - `npm --prefix apps/web run typecheck`: Passed with 0 errors.
+
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
 - **Feature name:** Advanced Existing PDF Text Editing Engine.

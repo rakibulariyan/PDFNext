@@ -233,9 +233,16 @@ async function runAcceptanceTest() {
       const fileNameEl = Array.from(document.querySelectorAll('span')).find(s => s.textContent.includes('valid_multipage.pdf'));
       const renameBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Rename');
       const downloadBtn = Array.from(document.querySelectorAll('a, button')).find(b => b.textContent.includes('Download PDF') || (b.tagName === 'A' && b.getAttribute('download')));
-      const googleDriveBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Google Drive'));
+      const googleDriveBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Add to Google Drive') || b.textContent.includes('Google Drive'));
       const shareBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Share'));
       const printBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Print'));
+
+      // Check Google Drive button details
+      const gDriveBtnDetails = googleDriveBtn ? {
+        text: googleDriveBtn.textContent.trim(),
+        hasPlusIcon: !!googleDriveBtn.querySelector('svg.lucide-plus') || googleDriveBtn.textContent.includes('+'),
+        hasDriveSvg: !!googleDriveBtn.querySelector('svg:not(.lucide-plus):not(.lucide-loader-2)'),
+      } : null;
 
       // Right Column
       const editCard = Array.from(document.querySelectorAll('a, button')).find(b => b.textContent.includes('Edit Existing Text'));
@@ -258,6 +265,7 @@ async function runAcceptanceTest() {
         hasRenameBtn: !!renameBtn,
         hasDownloadBtn: !!downloadBtn,
         hasGoogleDriveBtn: !!googleDriveBtn,
+        gDriveBtnDetails,
         hasShareBtn: !!shareBtn,
         hasPrintBtn: !!printBtn,
         hasEditCard: !!editCard,
@@ -276,6 +284,9 @@ async function runAcceptanceTest() {
     assert(readyPageData.hasRenameBtn, "Rename control button must be present");
     assert(readyPageData.hasDownloadBtn, "Download PDF button must be present");
     assert(readyPageData.hasGoogleDriveBtn, "Google Drive button must be present");
+    assert(readyPageData.gDriveBtnDetails?.text === "Add to Google Drive", "Button text must be 'Add to Google Drive'");
+    assert(readyPageData.gDriveBtnDetails?.hasDriveSvg, "Must have official Google Drive SVG logo");
+    assert(readyPageData.gDriveBtnDetails?.hasPlusIcon, "Must have plus (+) icon alongside Google Drive logo");
     assert(readyPageData.hasShareBtn, "Share button must be present");
     assert(readyPageData.hasPrintBtn, "Print button must be present");
     assert(readyPageData.hasEditCard, "Edit Existing Text card must be present");
@@ -283,6 +294,35 @@ async function runAcceptanceTest() {
     assert(readyPageData.hasBackToEditBtn, "Back to Editing button must be present");
     assert(readyPageData.hasStartOverBtn, "Start Over button must be present");
     assert(readyPageData.hasDeleteFilesBtn, "Delete Files button must be present");
+
+    // Test Google Drive Button Click & Error Handling
+    console.log("  Testing Add to Google Drive button interaction...");
+    await evaluate(`(() => {
+      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Add to Google Drive'));
+      if (btn) btn.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 400));
+
+    const gDriveFeedback = await evaluate(`(() => {
+      const errBanner = document.querySelector('.bg-rose-50, .text-rose-900');
+      return {
+        hasErrorBanner: !!errBanner,
+        errorText: errBanner?.textContent?.trim() || null,
+      };
+    })()`);
+    console.log("✓ Google Drive interaction feedback verified:", gDriveFeedback);
+    assert(gDriveFeedback.hasErrorBanner, "Must show actionable feedback banner when Client ID is unconfigured");
+    assert(
+      gDriveFeedback.errorText?.includes("Google Client ID") || gDriveFeedback.errorText?.includes("NEXT_PUBLIC_GOOGLE_CLIENT_ID"),
+      "Error must inform user of Client ID configuration"
+    );
+
+    // Test dismiss feedback
+    await evaluate(`(() => {
+      const dismissBtn = document.querySelector('.bg-rose-50 button, .text-rose-900 button');
+      if (dismissBtn) dismissBtn.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 200));
 
     // Test Rename Control
     console.log("  Testing Rename control...");
@@ -314,8 +354,13 @@ async function runAcceptanceTest() {
       const hasPageCount = text.includes('/');
       const hasZoom = text.includes('%');
       const tocBtn = Array.from(document.querySelectorAll('.bg-zinc-900 button')).find(
-        b => b.textContent.includes('Thumbnails') || (b.title && b.title.toLowerCase().includes('thumbnails'))
+        b => b.title && b.title.toLowerCase().includes('thumbnails')
       );
+      const tocBtnDetails = tocBtn ? {
+        text: tocBtn.textContent.trim(),
+        title: tocBtn.title,
+        hasSidebarSvg: !!tocBtn.querySelector('svg'),
+      } : null;
       const searchBtn = Array.from(document.querySelectorAll('.bg-zinc-900 button')).find(
         b => b.title && b.title.toLowerCase().includes('search')
       );
@@ -331,6 +376,7 @@ async function runAcceptanceTest() {
         hasPageCount,
         hasZoom,
         hasTocBtn: !!tocBtn,
+        tocBtnDetails,
         hasSearchBtn: !!searchBtn,
         hasAnnoBtn: !!annoBtn,
         hasMoreBtn: !!moreBtn,
@@ -339,29 +385,84 @@ async function runAcceptanceTest() {
     console.log("✓ Viewer Toolbar controls:", viewerState);
     assert(viewerState.hasDarkToolbar, "Dark viewer toolbar must be present");
     assert(viewerState.hasTocBtn, "Table of Contents sidebar toggle button must be present");
+    assert.strictEqual(viewerState.tocBtnDetails?.text, "", "Thumbnails button must NOT have a visible text label");
+    assert.strictEqual(viewerState.tocBtnDetails?.title, "Show thumbnails", "Tooltip must be 'Show thumbnails'");
+    assert(viewerState.tocBtnDetails?.hasSidebarSvg, "Must have thumbnail/sidebar icon");
     assert(viewerState.hasMoreBtn, "More options menu button must be present");
 
     // Open TOC Sidebar
-    console.log("  Testing TOC sidebar toggle...");
+    console.log("  Testing TOC sidebar toggle (Open)...");
     await evaluate(`(() => {
       const btn = Array.from(document.querySelectorAll('.bg-zinc-900 button')).find(
-        b => b.textContent.includes('Thumbnails') || (b.title && b.title.toLowerCase().includes('thumbnails'))
+        b => b.title && b.title.toLowerCase().includes('thumbnails')
       );
       if (btn) btn.click();
     })()`);
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 400));
 
     const tocOpenState = await evaluate(`(() => {
       const page1Label = Array.from(document.querySelectorAll('div, span')).find(el => el.textContent === 'Page 1');
       const pageCount = Array.from(document.querySelectorAll('.font-mono')).filter(el => el.textContent.startsWith('Page')).length;
+      const btn = Array.from(document.querySelectorAll('.bg-zinc-900 button')).find(
+        b => b.title && b.title.toLowerCase().includes('thumbnails')
+      );
       return {
         hasPage1Label: !!page1Label,
         pageThumbnailsCount: pageCount,
+        currentTooltip: btn?.title || null,
       };
     })()`);
     console.log("✓ TOC Sidebar open with thumbnails:", tocOpenState);
     assert(tocOpenState.hasPage1Label, "Page 1 thumbnail label must be present in sidebar");
     assert(tocOpenState.pageThumbnailsCount >= 1, "Page thumbnails must be present in sidebar");
+    assert.strictEqual(tocOpenState.currentTooltip, "Hide thumbnails", "Tooltip must change to 'Hide thumbnails' when open");
+
+    // Close TOC Sidebar by clicking icon again
+    console.log("  Testing TOC sidebar toggle (Close by clicking icon again)...");
+    await evaluate(`(() => {
+      const btn = Array.from(document.querySelectorAll('.bg-zinc-900 button')).find(
+        b => b.title && b.title.toLowerCase().includes('thumbnails')
+      );
+      if (btn) btn.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 400));
+
+    const tocClosedState = await evaluate(`(() => {
+      const page1Label = Array.from(document.querySelectorAll('div, span')).find(el => el.textContent === 'Page 1');
+      const btn = Array.from(document.querySelectorAll('.bg-zinc-900 button')).find(
+        b => b.title && b.title.toLowerCase().includes('thumbnails')
+      );
+      return {
+        isClosed: !page1Label,
+        currentTooltip: btn?.title || null,
+      };
+    })()`);
+    console.log("✓ TOC Sidebar closed on second click:", tocClosedState);
+    assert(tocClosedState.isClosed, "Sidebar must close on toggle click");
+    assert.strictEqual(tocClosedState.currentTooltip, "Show thumbnails", "Tooltip must revert to 'Show thumbnails'");
+
+    // Re-open and close with X button
+    console.log("  Testing TOC sidebar close with X button...");
+    await evaluate(`(() => {
+      const btn = Array.from(document.querySelectorAll('.bg-zinc-900 button')).find(
+        b => b.title && b.title.toLowerCase().includes('thumbnails')
+      );
+      if (btn) btn.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 400));
+
+    await evaluate(`(() => {
+      const closeSidebarBtn = document.querySelector('button[title="Close sidebar"]');
+      if (closeSidebarBtn) closeSidebarBtn.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 400));
+
+    const sidebarClosedViaX = await evaluate(`(() => {
+      const page1Label = Array.from(document.querySelectorAll('div, span')).find(el => el.textContent === 'Page 1');
+      return !page1Label;
+    })()`);
+    console.log("✓ TOC Sidebar closed via X button:", sidebarClosedViaX);
+    assert(sidebarClosedViaX, "Sidebar must close when X button is clicked");
 
     // Open Document Properties Modal
     console.log("  Testing Document Properties Modal...");

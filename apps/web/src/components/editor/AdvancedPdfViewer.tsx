@@ -312,13 +312,12 @@ export function AdvancedPdfViewer({
             variant="ghost"
             size="sm"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className={`h-7 px-2 gap-1.5 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg ${
+            className={`h-7 w-7 p-0 text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg ${
               isSidebarOpen ? "bg-zinc-800 text-white ring-1 ring-zinc-700" : ""
             }`}
-            title="Toggle Table of Contents / Page Thumbnails"
+            title={isSidebarOpen ? "Hide thumbnails" : "Show thumbnails"}
           >
             <Sidebar className="size-3.5" />
-            <span className="hidden sm:inline">Thumbnails</span>
           </Button>
 
           <Button
