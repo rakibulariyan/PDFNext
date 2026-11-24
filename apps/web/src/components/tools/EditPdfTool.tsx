@@ -760,6 +760,7 @@ export function EditPdfTool() {
       newReq,
     ];
 
+    setPendingReplacements(updated);
     pendingReplacementsRef.current = updated;
     pushHistory([...annotations], updated);
     setInlineEditingId(null);
@@ -817,6 +818,8 @@ export function EditPdfTool() {
         newReq,
       ];
 
+      setPendingReplacements(updated);
+      pendingReplacementsRef.current = updated;
       pushHistory([...annotations], updated);
     },
     [scale, fileBuffer, currentPage, pendingReplacements, annotations, pushHistory]
@@ -1305,8 +1308,9 @@ export function EditPdfTool() {
       redactReq,
     ];
 
+    setPendingReplacements(updated);
+    pendingReplacementsRef.current = updated;
     pushHistory([...annotations], updated);
-    setSelectedItemId(null);
     setInlineEditingId(null);
     refreshCanvasMasking(null, updated);
   };

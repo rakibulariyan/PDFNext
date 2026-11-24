@@ -148,14 +148,16 @@ async function runBrowserAcceptanceTest() {
 
             // 2. Populate file input and invoke React props onChange directly
             const inp = document.querySelector('input[accept*="pdf"]');
+            let inpKey = null;
             if (inp) {
               inp.files = dt.files;
+              inpKey = Object.keys(inp).find((k) => k.startsWith('__reactProps') || k.startsWith('__reactFiber'));
               const propKey = Object.keys(inp).find((k) => k.startsWith('__reactProps'));
               if (propKey && inp[propKey] && inp[propKey].onChange) {
                 inp[propKey].onChange({ target: { files: [file] } });
               }
             }
-            return { success: true };
+            return { success: true, hasInp: !!inp, inpKey, allKeys: inp ? Object.keys(inp) : [] };
           } catch (e) {
             return { success: false, error: e.message };
           }
@@ -177,6 +179,9 @@ async function runBrowserAcceptanceTest() {
         `,
         returnByValue: true,
       });
+      if (i % 10 === 0) {
+        console.log("  [Polling Canvas]", i, evalRes.result.value);
+      }
       if (evalRes.result.value?.hasCanvas === true) {
         canvasFound = true;
         break;

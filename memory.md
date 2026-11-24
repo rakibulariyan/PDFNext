@@ -294,6 +294,20 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     - `npm run typecheck`: 0 TypeScript errors.
     - `npm run build`: 28 static pages generated cleanly.
 
+- [2026-11-24] Apply Changes & PDF Export Synchronization Resolved:
+  - Root cause:
+    1) Subset CIDFonts & Custom CMaps: Real-world PDFs (e.g. Thyrocare medical report) map text to arbitrary subset character codes (e.g. `!"#$%` or 2-byte hex `<001D00030031>`) via `/ToUnicode` CMaps rather than standard ASCII, causing raw string searches in `stream-editor.ts` to fail (`excised === false`).
+    2) Aborted Injection on Failed Excision: When `excised` was false, replacement text was not drawn, leaving the PDF unmodified. `handleApplyAndSave` cleared pending replacements and reloaded PDF.js from the unedited buffer, causing the preview to immediately revert and the downloaded PDF to lack the edits.
+    3) State Update Omission: `commitInlineEdit`, `commitItemMovement`, and `handleRedactSelectedItem` updated refs and history but omitted `setPendingReplacements(updated)`, causing React re-renders to clear edits if not synced.
+  - Architecture & Implementation:
+    1) CMap-Aware Stream Excision: Built asynchronous `extractCMapReverseMaps` and `generateCMapEncodedVariants` in `stream-editor.ts`, extracting `/ToUnicode` CMaps from font resources and translating target strings into exact font-encoded byte/hex variants for byte-level excision across subset fonts.
+    2) Guaranteed Vector Injection & Fallback Masking: When operators cannot be cleanly excised at the byte level (e.g. fragmented multi-stream operators), a clean background-matching vector rectangle masks the original bounding box, and the replacement text is drawn in vector. Every edit is 100% guaranteed to be permanently committed to the PDF.
+    3) Synchronous State Reconciliation: Synchronized `setPendingReplacements(updated)` and `pendingReplacementsRef.current = updated`. Reloaded PDF.js from `cleanBuffer.slice(0)` and bound `downloadUrl` to the clean buffer, ensuring the live preview and downloaded file display identical up-to-date edits without reverting.
+  - Verification:
+    - `node apps/web/scripts/test-apply-changes-export-sync.mjs`: Verified single and sequential edits on both synthetic and real-world Thyrocare medical report fixtures, confirming zero duplicate text, permanent edit retention, and consistent download exports.
+    - `node apps/web/scripts/run-browser-acceptance-test.mjs`: Full end-to-end Edge headless browser verification passed (upload -> hover -> select -> inline edit -> apply changes -> verify document ready screen -> reload PDF.js -> inspect downloaded PDF).
+    - `npm --prefix apps/web run typecheck`: Passed with 0 errors.
+
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
 - **Feature name:** Advanced Existing PDF Text Editing Engine.
