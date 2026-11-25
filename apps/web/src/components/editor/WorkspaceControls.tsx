@@ -42,7 +42,7 @@ export function WorkspaceControls({
   fileName,
 }: WorkspaceControlsProps) {
   return (
-    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-2 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-border shadow-lg rounded-2xl select-none text-xs w-full">
+    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-2 bg-white/95 dark:bg-surface-container-lowest/95 backdrop-blur-md border border-border shadow-lg rounded-2xl select-none text-xs w-full">
       {/* Left: Page Navigation & Management */}
       <div className="flex items-center gap-1.5 flex-1 min-w-0 justify-start flex-wrap sm:flex-nowrap">
         <Button
@@ -116,7 +116,7 @@ export function WorkspaceControls({
       {fileName && (
         <div className="order-first sm:order-none w-full sm:w-auto flex items-center justify-center shrink-0 min-w-0 max-w-full sm:max-w-[240px] md:max-w-[320px] lg:max-w-[420px] px-1">
           <div
-            className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-muted/60 dark:bg-zinc-800/60 border border-border/50 text-foreground font-medium text-xs max-w-full truncate hover:bg-muted/90 transition-colors cursor-default"
+            className="group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-muted/60 dark:bg-surface-container/60 border border-border/50 text-foreground font-medium text-xs max-w-full truncate hover:bg-muted/90 transition-colors cursor-default"
             title={fileName}
           >
             <FileText className="size-3.5 text-primary shrink-0" />
@@ -124,7 +124,7 @@ export function WorkspaceControls({
 
             {/* Complete Filename Hover Tooltip Bubble */}
             <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:flex items-center z-50 animate-in fade-in zoom-in-95 duration-150">
-              <div className="bg-slate-900 dark:bg-zinc-800 text-white text-[11px] font-mono px-3 py-1.5 rounded-lg shadow-2xl border border-slate-700 whitespace-nowrap max-w-xs sm:max-w-md md:max-w-lg truncate">
+              <div className="bg-slate-900 dark:bg-surface-container text-white text-[11px] font-mono px-3 py-1.5 rounded-lg shadow-2xl border border-slate-700 whitespace-nowrap max-w-xs sm:max-w-md md:max-w-lg truncate">
                 {fileName}
               </div>
             </div>

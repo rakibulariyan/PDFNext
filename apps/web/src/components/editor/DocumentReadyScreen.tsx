@@ -196,7 +196,7 @@ export function DocumentReadyScreen({
   return (
     <div className="flex flex-col gap-6 w-full max-w-7xl mx-auto py-2 animate-in fade-in duration-200">
       {/* 1. Header (Sejda Style) */}
-      <div className="flex items-center justify-between bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl px-6 py-4 shadow-sm">
+      <div className="flex items-center justify-between bg-white dark:bg-surface-container-lowest border border-slate-200 dark:border-white/[0.08] rounded-2xl px-6 py-4 shadow-sm">
         <div className="flex items-center gap-3.5">
           <div className="size-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
             <CheckCircle2 className="size-6" />
@@ -228,7 +228,7 @@ export function DocumentReadyScreen({
         {/* Left Column — PDF Preview and Download (lg:col-span-8 or 9) */}
         <div className="lg:col-span-8 flex flex-col gap-4">
           {/* Top Action Bar: Filename, Rename, Large Green Download, Drive, Share, Print */}
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
+          <div className="bg-white dark:bg-surface-container-lowest border border-slate-200 dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
             {/* Filename & Inline Rename Control */}
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -241,7 +241,7 @@ export function DocumentReadyScreen({
                       onChange={(e) => setDraftName(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && handleSaveRename()}
                       autoFocus
-                      className="text-xs font-semibold px-2 py-1 bg-slate-50 dark:bg-zinc-800 border border-emerald-500 rounded-md outline-none w-full"
+                      className="text-xs font-semibold px-2 py-1 bg-slate-50 dark:bg-surface-container border border-emerald-500 rounded-md outline-none w-full"
                     />
                     <Button
                       size="sm"
@@ -300,12 +300,12 @@ export function DocumentReadyScreen({
                 </Button>
 
                 {isDownloadDropdownOpen && (
-                  <div className="absolute left-0 top-full mt-1.5 w-48 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-xl p-1 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="absolute left-0 top-full mt-1.5 w-48 bg-white dark:bg-surface-container-lowest border border-slate-200 dark:border-white/[0.08] rounded-xl shadow-xl p-1 z-50 animate-in fade-in zoom-in-95 duration-150">
                     <a
                       href={downloadUrl}
                       download={draftName}
                       onClick={() => setIsDownloadDropdownOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                      className="flex items-center gap-2 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high rounded-lg transition-colors"
                     >
                       <Download className="size-3.5 text-emerald-600" />
                       <span>Download PDF</span>
@@ -315,7 +315,7 @@ export function DocumentReadyScreen({
                         handlePrint();
                         setIsDownloadDropdownOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg transition-colors text-left"
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high rounded-lg transition-colors text-left"
                     >
                       <Printer className="size-3.5 text-slate-500" />
                       <span>Print Document</span>
@@ -330,7 +330,7 @@ export function DocumentReadyScreen({
                 size="lg"
                 onClick={handleSaveToGoogleDrive}
                 disabled={isUploadingToDrive}
-                className="h-11 px-4 text-xs font-medium gap-2 rounded-xl border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all cursor-pointer shadow-xs"
+                className="h-11 px-4 text-xs font-medium gap-2 rounded-xl border-slate-300 dark:border-white/10 bg-white dark:bg-surface-container-lowest hover:bg-slate-50 dark:hover:bg-surface-container-high transition-all cursor-pointer shadow-xs"
                 title="Add copy to Google Drive"
               >
                 {isUploadingToDrive ? (
@@ -354,7 +354,7 @@ export function DocumentReadyScreen({
                 variant="outline"
                 size="lg"
                 onClick={handleShare}
-                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-zinc-700"
+                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-white/10"
                 title="Share document link"
               >
                 <Share2 className="size-4 text-blue-500" />
@@ -366,10 +366,10 @@ export function DocumentReadyScreen({
                 variant="outline"
                 size="lg"
                 onClick={handlePrint}
-                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-zinc-700"
+                className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-slate-300 dark:border-white/10"
                 title="Print document"
               >
-                <Printer className="size-4 text-slate-600 dark:text-zinc-400" />
+                <Printer className="size-4 text-slate-600 dark:text-slate-400" />
                 <span>Print</span>
               </Button>
             </div>
@@ -541,7 +541,7 @@ export function DocumentReadyScreen({
 
                   <Link
                     href="/tools/page-numbers"
-                    className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                    className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-surface-container-high/80 transition-colors text-left group"
                   >
                     <div className="size-8 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
                       <Hash className="size-4" />
@@ -564,7 +564,7 @@ export function DocumentReadyScreen({
           </Card>
 
           {/* Session Lifecycle Action Group */}
-          <Card className="border-slate-200 dark:border-zinc-800 shadow-sm p-3 flex flex-col gap-2">
+          <Card className="border-slate-200 dark:border-white/[0.08] shadow-sm p-3 flex flex-col gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -602,7 +602,7 @@ export function DocumentReadyScreen({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
         >
-          <div className="w-full max-w-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4 text-center">
+          <div className="w-full max-w-sm bg-white dark:bg-surface-container-lowest border border-slate-200 dark:border-white/[0.08] rounded-2xl shadow-2xl p-6 flex flex-col gap-4 text-center">
             <div className="size-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto">
               <RotateCcw className="size-6" />
             </div>
@@ -643,7 +643,7 @@ export function DocumentReadyScreen({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
         >
-          <div className="w-full max-w-sm bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4 text-center">
+          <div className="w-full max-w-sm bg-white dark:bg-surface-container-lowest border border-slate-200 dark:border-white/[0.08] rounded-2xl shadow-2xl p-6 flex flex-col gap-4 text-center">
             <div className="size-12 rounded-full bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto">
               <AlertTriangle className="size-6" />
             </div>

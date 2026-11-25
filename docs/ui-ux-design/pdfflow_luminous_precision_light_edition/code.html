@@ -1,0 +1,492 @@
+<!DOCTYPE html><html lang="en" data-qb-installed="true"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<meta content="web_standard" name="shell-type">
+<title>PDFFlow — Ultra-Fast, Private Local PDF Suite</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-dim": "#F1F5F9",
+            "surface": "#FAF8FF",
+            "surface-container-lowest": "#FFFFFF",
+            "surface-container-low": "#F8FAFC",
+            "surface-container": "#F1F5F9",
+            "surface-container-high": "#E2E8F0",
+            "surface-container-highest": "#CBD5E1",
+            "on-surface": "#0F172A",
+            "on-surface-variant": "#475569",
+            "outline": "#94A3B8",
+            "outline-variant": "rgba(15, 23, 42, 0.08)",
+            "primary": "#2563EB",
+            "primary-container": "#3B82F6",
+            "on-primary": "#FFFFFF",
+            "on-primary-container": "#EFF6FF",
+            "secondary": "#0284C7",
+            "secondary-container": "#E0F2FE",
+            "tertiary": "#7C3AED",
+            "accent-emerald": "#059669"
+          },
+          fontFamily: {
+            sans: ["Geist", "sans-serif"],
+            mono: ["JetBrains Mono", "monospace"]
+          },
+          boxShadow: {
+            'glow-blue': '0 10px 25px -5px rgba(37, 99, 235, 0.18), 0 4px 6px -2px rgba(37, 99, 235, 0.08)',
+            'glow-cyan': '0 10px 25px -5px rgba(2, 132, 199, 0.18), 0 4px 6px -2px rgba(2, 132, 199, 0.08)',
+            'inner-glow': 'inset 0 1px 1px 0 rgba(255, 255, 255, 0.9)',
+            'card-elevation': '0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 25px -5px rgba(15, 23, 42, 0.04)',
+            'card-elevation-hover': '0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 20px 30px -10px rgba(37, 99, 235, 0.12)'
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #F8FAFC;
+        color: #0F172A;
+        font-family: 'Geist', sans-serif;
+      }
+      body { overscroll-behavior: none; }
+      ::-webkit-scrollbar { display: none; }
+    }
+    .grid-bg-light {
+      background-size: 32px 32px;
+      background-image: 
+        linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+    }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-on-surface antialiased relative min-h-screen selection:bg-blue-500/20 selection:text-blue-900">
+<!-- Ambient Dynamic Lighting Backdrop (Linear / Stripe style refined light glow) -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+<div class="absolute -top-[20%] left-1/2 -translate-x-1/2 w-[1100px] h-[650px] bg-gradient-to-b from-blue-200/40 via-indigo-100/30 to-transparent blur-[130px] rounded-full"></div>
+<div class="absolute top-[35%] -left-[180px] w-[550px] h-[550px] bg-sky-200/30 blur-[140px] rounded-full"></div>
+<div class="absolute top-[60%] -right-[180px] w-[600px] h-[600px] bg-indigo-100/40 blur-[140px] rounded-full"></div>
+<div class="absolute inset-0 grid-bg-light opacity-80"></div>
+</div>
+<!-- Header / Navigation -->
+<header class="sticky top-0 w-full z-50 backdrop-blur-xl bg-white/85 border-b border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all">
+<div class="h-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+<div class="flex items-center gap-8">
+<a class="flex items-center gap-2.5 shrink-0 group" data-path="all-tools" href="#">
+<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 p-[1px] shadow-sm flex items-center justify-center">
+<div class="w-full h-full bg-white rounded-[11px] flex items-center justify-center shadow-inner">
+<span class="material-symbols-outlined text-[20px] text-blue-600 group-hover:scale-110 transition-transform">layers</span>
+</div>
+</div>
+<span class="font-bold text-lg tracking-tight text-slate-900">PDFFlow</span>
+
+</a>
+<nav class="hidden md:flex items-center gap-1">
+<a aria-current="page" class="px-3.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50/80 border border-blue-200/60 rounded-lg shadow-sm transition-all" data-path="all-tools" href="#">All Tools</a>
+<a class="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 rounded-lg transition-all" data-path="merge-pdf" href="#">Merge PDF</a>
+<a class="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 rounded-lg transition-all" data-path="pricing" href="#">Pricing</a>
+<a class="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 rounded-lg transition-all" data-path="docs" href="#">Docs</a>
+</nav>
+</div>
+<div class="flex items-center gap-3"><a href="#" data-path="sign-in" class="text-[15px] font-semibold text-slate-800 hover:text-slate-900 hover:opacity-80 transition-all px-3 py-1.5">Login</a>
+<a href="#" data-path="sign-up" class="inline-flex items-center justify-center px-5 py-2 rounded-xl text-white font-bold text-sm shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] bg-blue-600 hover:bg-blue-700">
+  <span>Sign up</span>
+</a>
+<button type="button" aria-label="Apps" class="w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors">
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="3" cy="3" r="1.6"></circle>
+    <circle cx="9" cy="3" r="1.6"></circle>
+    <circle cx="15" cy="3" r="1.6"></circle>
+    <circle cx="3" cy="9" r="1.6"></circle>
+    <circle cx="9" cy="9" r="1.6"></circle>
+    <circle cx="15" cy="9" r="1.6"></circle>
+    <circle cx="3" cy="15" r="1.6"></circle>
+    <circle cx="9" cy="15" r="1.6"></circle>
+    <circle cx="15" cy="15" r="1.6"></circle>
+  </svg>
+</button>
+<button aria-label="Open menu" class="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors" type="button">
+  <span class="material-symbols-outlined text-[22px]">menu</span>
+</button></div>
+</div>
+</header>
+<main class="w-full relative z-10">
+<div class="flex flex-col w-full">
+<!-- Hero Section & High-Fidelity Workspace Preview -->
+<section class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-20 lg:pb-24"><div class="max-w-3xl mx-auto py-12 lg:py-16 flex flex-col items-center text-center">
+  <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-[#111827] leading-[1.15]">
+    Everything you need to work with PDFs.
+  </h1>
+  <p class="mt-4 text-lg sm:text-2xl font-medium text-[#2563EB]">
+    Easy, pleasant and productive PDF editor
+  </p>
+  <div class="mt-8 flex flex-col items-center gap-3">
+    <a href="#tools-explorer" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-semibold text-base shadow-glow-blue transition-all hover:scale-[1.02] active:scale-[0.98]">
+      <span>Edit a PDF Files - It's Free</span>
+      <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+    </a>
+    <a href="#tools-explorer" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 transition-colors mt-1">
+      <span>or choose one of our 12+ PDF tools</span>
+      <span class="material-symbols-outlined text-[18px]">expand_more</span>
+    </a>
+  </div>
+</div></section>
+<!-- Precision Tools Explorer Section -->
+<section class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16" id="tools-explorer">
+<div class="flex flex-col gap-8">
+<!-- Section Header with Search Bar -->
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2">
+<div class="flex flex-col gap-2">
+<div class="inline-flex items-center gap-2 text-xs font-mono font-semibold text-blue-700 uppercase tracking-wider">
+<span class="material-symbols-outlined text-[16px]">widgets</span>
+<span>PDF Tools Explorer</span>
+</div>
+<h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">12 precision tools for every document workflow</h2>
+</div>
+<!-- Sleek Glass Search Input with Keyboard Shortcut Indicator -->
+<div class="relative w-full lg:w-96 group">
+<span class="material-symbols-outlined text-[20px] text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none group-focus-within:text-blue-600 transition-colors">search</span>
+<input class="w-full h-11 pl-11 pr-14 rounded-xl bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 shadow-sm transition-all" id="tool-search" placeholder="Search PDF tools (e.g. merge, redact)..." type="text">
+<div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-0.5 pointer-events-none">
+<kbd class="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 border border-slate-200 rounded">⌘</kbd>
+<kbd class="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 border border-slate-200 rounded">K</kbd>
+</div>
+</div>
+</div>
+<!-- Category Filter Pills -->
+<div class="flex flex-wrap items-center gap-2" id="category-pills">
+<button class="category-pill px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold shadow-glow-blue border border-blue-600 transition-all" data-category="All" type="button">All Tools</button>
+<button class="category-pill px-4 py-2 rounded-xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 text-xs font-medium shadow-xs transition-all" data-category="Organize" type="button">Organize</button>
+<button class="category-pill px-4 py-2 rounded-xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 text-xs font-medium shadow-xs transition-all" data-category="Convert" type="button">Convert</button>
+<button class="category-pill px-4 py-2 rounded-xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 text-xs font-medium shadow-xs transition-all" data-category="Edit" type="button">Edit</button>
+<button class="category-pill px-4 py-2 rounded-xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 text-xs font-medium shadow-xs transition-all" data-category="Optimize" type="button">Optimize</button>
+<button class="category-pill px-4 py-2 rounded-xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 text-xs font-medium shadow-xs transition-all" data-category="Security" type="button">Security</button>
+</div>
+<!-- 12 Precision Tools Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="tools-grid"><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Organize" data-desc="Combine multiple PDFs into one unified document." data-name="Merge PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#F0523B] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l5 5-5 5"></path><path d="M17 7l-5 5 5 5"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#F0523B] transition-colors">Merge PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Combine multiple PDFs into one unified document with custom sequencing.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Organize" data-desc="Extract pages or split a PDF into separate files." data-name="Split PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#F0523B] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"></path><path d="M8 3H3v5"></path><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"></path><path d="m15 9 6-6"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#F0523B] transition-colors">Split PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Extract page ranges or split a PDF into separate standalone files instantly.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Organize" data-desc="Reorder, rotate, or delete PDF pages visually." data-name="Organize Pages" href="#"><div class="w-11 h-11 rounded-lg bg-[#F0523B] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#F0523B] transition-colors">Organize Pages</h3><p class="text-xs text-slate-600 leading-relaxed">Reorder, rotate, clone, or delete PDF pages visually via drag-and-drop.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Convert" data-desc="Convert images into a clean, shareable PDF." data-name="JPG / PNG to PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#EAB308] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#CA8A04] transition-colors">JPG / PNG to PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Convert batch images into a crisp, standardized, shareable PDF format.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Convert" data-desc="Export PDF pages as high-resolution JPG images." data-name="PDF to JPG" href="#"><div class="w-11 h-11 rounded-lg bg-[#EAB308] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><circle cx="10" cy="13" r="2"></circle><path d="m20 17-1.09-1.09a2 2 0 0 0-2.82 0L10 22"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#CA8A04] transition-colors">PDF to JPG</h3><p class="text-xs text-slate-600 leading-relaxed">Export single pages or bulk archive PDF sheets as high-res JPG raster graphics.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Edit" data-desc="Add custom text or image watermarks to pages." data-name="Watermark PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#9333EA] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#9333EA] transition-colors">Watermark PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Add customizable text stamps, opacity controls, or image watermarks dynamically.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Edit" data-desc="Insert customizable page numbering headers/footers." data-name="Page Numbers" href="#"><div class="w-11 h-11 rounded-lg bg-[#9333EA] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="21" y1="6" y2="6"></line><line x1="10" x2="21" y1="12" y2="12"></line><line x1="10" x2="21" y1="18" y2="18"></line><path d="M4 6h1v4"></path><path d="M4 10h2"></path><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#9333EA] transition-colors">Page Numbers</h3><p class="text-xs text-slate-600 leading-relaxed">Insert custom page headers and footers with flexible alignment and numbering schemes.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Edit" data-desc="Update title, author, subject, and PDF keywords." data-name="Edit Metadata" href="#"><div class="w-11 h-11 rounded-lg bg-[#9333EA] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#9333EA] transition-colors">Edit Metadata</h3><p class="text-xs text-slate-600 leading-relaxed">Inspect and modify title, author tags, producer strings, and keyword metadata.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Edit" data-desc="Permanently redact sensitive text and annotations." data-name="Edit &amp; Redact PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#2563EB] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path><path d="M22 21H7"></path><path d="m5 11 9 9"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#2563EB] transition-colors">Edit &amp; Redact PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Permanently scrub sensitive text strings, PII, and vector annotations with zero leak.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Optimize" data-desc="Reduce file size while preserving visual clarity." data-name="Compress PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#65A30D] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"></path><path d="M20 10h-6V4"></path><path d="m14 10 7-7"></path><path d="m3 21 7-7"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#65A30D] transition-colors">Compress PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Reduce file size up to 85% with smart lossless compression and font subsetting.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Security" data-desc="Encrypt documents with strong password protection." data-name="Protect PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#2563EB] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#2563EB] transition-colors">Protect PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Encrypt documents with strong AES-256 password protection and permission locks.</p></div></a><a class="tool-card group bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col gap-4" data-category="Security" data-desc="Remove password restrictions from authorized PDFs." data-name="Unlock PDF" href="#"><div class="w-11 h-11 rounded-lg bg-[#2563EB] flex items-center justify-center shadow-xs"><svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg></div><div class="flex flex-col gap-1.5"><h3 class="text-base font-bold text-slate-900 group-hover:text-[#2563EB] transition-colors">Unlock PDF</h3><p class="text-xs text-slate-600 leading-relaxed">Remove password restrictions and printing barriers from authorized PDF files.</p></div></a></div>
+<!-- Empty State -->
+<div class="hidden bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm" id="tools-empty-state">
+<span class="material-symbols-outlined text-[36px] text-slate-400">search_off</span>
+<p class="text-base font-semibold text-slate-800 mt-3">No matching PDF tools found</p>
+<p class="text-xs text-slate-500 mt-1">Try clearing your search query or selecting "All Tools".</p>
+</div>
+</div>
+</section>
+<!-- Privacy & Security Architecture Section (Bento Refined Light Cards) -->
+<section class="w-full bg-white/70 border-y border-slate-200/80 py-20 relative">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-12">
+<div class="flex flex-col gap-3 max-w-2xl">
+<div class="inline-flex items-center gap-2 text-xs font-mono font-semibold text-emerald-700 uppercase tracking-wider">
+<span class="material-symbols-outlined text-[16px]">shield</span>
+<span>Privacy &amp; Security Architecture</span>
+</div>
+<h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">Your documents. Your privacy. Your control.</h2>
+<p class="text-sm sm:text-base text-slate-600 leading-relaxed">We built PDFFlow from the ground up to never compromise user data. Processing happens where it belongs: on your machine.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<!-- Bento Card 1 -->
+<div class="group bg-white hover:bg-slate-50/50 border border-slate-200 hover:border-blue-300 rounded-2xl p-6 shadow-card-elevation hover:shadow-card-elevation-hover transition-all duration-300 flex flex-col gap-5">
+<div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-blue-100/70 text-blue-600 flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">laptop_mac</span>
+</div>
+<span class="text-xs font-mono text-slate-800 font-semibold">Browser Sandbox</span>
+</div>
+<span class="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">0 KB Uploaded</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<h3 class="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">Local-first processing</h3>
+<p class="text-xs text-slate-600 leading-relaxed">Files stay strictly on your device whenever supported, executing within a native WebAssembly browser runtime without server transfer.</p>
+</div>
+</div>
+<!-- Bento Card 2 -->
+<div class="group bg-white hover:bg-slate-50/50 border border-slate-200 hover:border-cyan-300 rounded-2xl p-6 shadow-card-elevation hover:shadow-card-elevation-hover transition-all duration-300 flex flex-col gap-5">
+<div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-cyan-100/70 text-cyan-700 flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">auto_delete</span>
+</div>
+<span class="text-xs font-mono text-slate-800 font-semibold">Auto-Purge Timer</span>
+</div>
+<span class="font-mono text-[11px] font-bold text-cyan-700 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full">60 Min TTL</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<h3 class="text-base font-bold text-slate-900 group-hover:text-cyan-600 transition-colors">Secure server processing</h3>
+<p class="text-xs text-slate-600 leading-relaxed">When heavy compression or complex OCR is requested, temporary RAM instances auto-purge data after 60 minutes with encrypted TLS 1.3 transit.</p>
+</div>
+</div>
+<!-- Bento Card 3 -->
+<div class="group bg-white hover:bg-slate-50/50 border border-slate-200 hover:border-purple-300 rounded-2xl p-6 shadow-card-elevation hover:shadow-card-elevation-hover transition-all duration-300 flex flex-col gap-5">
+<div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-purple-100/70 text-purple-600 flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">bolt</span>
+</div>
+<span class="text-xs font-mono text-slate-800 font-semibold">Instant Session</span>
+</div>
+<span class="font-mono text-[11px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">No Sign-Up</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<h3 class="text-base font-bold text-slate-900 group-hover:text-purple-600 transition-colors">No account required</h3>
+<p class="text-xs text-slate-600 leading-relaxed">Access the full precision PDF toolkit with zero barriers. No credit cards, no login hurdles, and no annoying spam notifications.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Engineered for Speed Bento Grid -->
+<section class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+<div class="flex flex-col gap-10">
+<div class="flex flex-col gap-2">
+<span class="text-xs font-mono uppercase tracking-wider text-blue-700 font-semibold">Engineered for Speed</span>
+<h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Built for modern document workflows</h2>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-6 gap-5">
+<!-- Large Card 1 -->
+<div class="md:col-span-3 bg-white border border-slate-200 hover:border-blue-400 rounded-2xl p-7 shadow-card-elevation hover:shadow-card-elevation-hover flex flex-col justify-between gap-6 transition-all">
+<div class="flex items-center justify-between">
+<div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[24px]">speed</span>
+</div>
+<!-- Glowing Speed Curve Vector -->
+<svg class="w-32 h-9 text-blue-600 drop-shadow-[0_2px_8px_rgba(37,99,235,0.3)]" fill="none" viewBox="0 0 120 32" xmlns="http://www.w3.org/2000/svg">
+<path d="M2 28L24 22L46 24L68 12L90 15L118 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+</svg>
+</div>
+<div>
+<h3 class="text-lg font-bold text-slate-900">Fast PDF processing</h3>
+<p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">Near-instantaneous document manipulation powered by compiled C++ WebAssembly multi-threaded worker pools.</p>
+</div>
+</div>
+<!-- Large Card 2 -->
+<div class="md:col-span-3 bg-white border border-slate-200 hover:border-cyan-400 rounded-2xl p-7 shadow-card-elevation hover:shadow-card-elevation-hover flex flex-col justify-between gap-6 transition-all">
+<div class="w-11 h-11 rounded-xl bg-cyan-50 border border-cyan-100 text-cyan-700 flex items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[24px]">web</span>
+</div>
+<div>
+<h3 class="text-lg font-bold text-slate-900">Browser-based document operations</h3>
+<p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">Run complex merges, page splits, and rotation transforms right inside your browser window without bloated native software.</p>
+</div>
+</div>
+<!-- Small Bento 1 -->
+<div class="md:col-span-2 bg-white border border-slate-200 hover:border-purple-300 rounded-2xl p-6 shadow-card-elevation hover:shadow-card-elevation-hover flex flex-col gap-3 transition-all">
+<div class="w-10 h-10 rounded-xl bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[22px]">shield</span>
+</div>
+<h3 class="text-base font-bold text-slate-900">Secure document handling</h3>
+<p class="text-xs text-slate-600 leading-relaxed">Strict zero-retention policies and client-side encryption primitives protect your data.</p>
+</div>
+<!-- Small Bento 2 -->
+<div class="md:col-span-2 bg-white border border-slate-200 hover:border-emerald-300 rounded-2xl p-6 shadow-card-elevation hover:shadow-card-elevation-hover flex flex-col gap-3 transition-all">
+<div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[22px]">person_off</span>
+</div>
+<h3 class="text-base font-bold text-slate-900">No unnecessary registration</h3>
+<p class="text-xs text-slate-600 leading-relaxed">Start working on your PDFs immediately without setting passwords or sharing your email.</p>
+</div>
+<!-- Small Bento 3 -->
+<div class="md:col-span-2 bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-6 shadow-card-elevation hover:shadow-card-elevation-hover flex flex-col gap-3 transition-all">
+<div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shadow-xs">
+<span class="material-symbols-outlined text-[22px]">devices</span>
+</div>
+<h3 class="text-base font-bold text-slate-900">Cross-device responsive</h3>
+<p class="text-xs text-slate-600 leading-relaxed">Consistent, high-precision visual tool experience across desktop workstations, tablets, and phones.</p>
+</div>
+</div>
+</div>
+</section>
+</div>
+<!-- Interactive Workspace Thumbnails & Filtering Script -->
+<script>
+      (function () {
+        const searchInput = document.getElementById('tool-search');
+        const pills = document.querySelectorAll('.category-pill');
+        const cards = document.querySelectorAll('.tool-card');
+        const emptyState = document.getElementById('tools-empty-state');
+        const filterTriggers = document.querySelectorAll('[data-filter-trigger]');
+        let activeCategory = 'All';
+
+        function filterTools() {
+          const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+          let visibleCount = 0;
+
+          cards.forEach((card) => {
+            const category = card.getAttribute('data-category') || '';
+            const name = (card.getAttribute('data-name') || '').toLowerCase();
+            const desc = (card.getAttribute('data-desc') || '').toLowerCase();
+
+            const matchesCategory = activeCategory === 'All' || category === activeCategory;
+            const matchesQuery = !query || name.includes(query) || desc.includes(query) || category.toLowerCase().includes(query);
+
+            if (matchesCategory && matchesQuery) {
+              card.classList.remove('hidden');
+              visibleCount++;
+            } else {
+              card.classList.add('hidden');
+            }
+          });
+
+          if (emptyState) {
+            if (visibleCount === 0) {
+              emptyState.classList.remove('hidden');
+            } else {
+              emptyState.classList.add('hidden');
+            }
+          }
+        }
+
+        function setActiveCategory(category) {
+          activeCategory = category;
+          pills.forEach((pill) => {
+            const isMatch = (pill.getAttribute('data-category') === category) || 
+                            (category === 'All' && pill.getAttribute('data-category') === 'All');
+            if (isMatch) {
+              pill.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+              pill.classList.add('bg-blue-600', 'text-white', 'shadow-glow-blue', 'border-blue-600');
+            } else {
+              pill.classList.remove('bg-blue-600', 'text-white', 'shadow-glow-blue', 'border-blue-600');
+              pill.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+            }
+          });
+          filterTools();
+        }
+
+        pills.forEach((pill) => {
+          pill.addEventListener('click', () => {
+            setActiveCategory(pill.getAttribute('data-category'));
+          });
+        });
+
+        filterTriggers.forEach((trigger) => {
+          trigger.addEventListener('click', () => {
+            setActiveCategory(trigger.getAttribute('data-filter-trigger'));
+          });
+        });
+
+        if (searchInput) {
+          searchInput.addEventListener('input', filterTools);
+        }
+
+        // Keyboard shortcut ⌘K or Ctrl+K for search
+        window.addEventListener('keydown', (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+            e.preventDefault();
+            if (searchInput) {
+              searchInput.focus();
+              searchInput.select();
+            }
+          }
+        });
+
+        const thumbs = document.querySelectorAll('.workspace-thumb');
+        const canvasKicker = document.getElementById('canvas-kicker');
+        const canvasHeading = document.getElementById('canvas-heading');
+        const canvasPageBadge = document.getElementById('canvas-page-badge');
+
+        const pageData = {
+          '1': { kicker: 'Executive Summary • Q4 2025', heading: 'Consolidated Revenue & Margin', badge: 'Page 1 of 12' },
+          '2': { kicker: 'Regional Breakdown • Q4 2025', heading: 'EMEA & APAC Expansion Metrics', badge: 'Page 2 of 12' },
+          '3': { kicker: 'Operating Expenses • Q4 2025', heading: 'Infrastructure & R&D Allocation', badge: 'Page 3 of 12' },
+          '4': { kicker: 'Forward Guidance • FY 2026', heading: 'Q1 Projected Cash Flow', badge: 'Page 4 of 12' }
+        };
+
+        thumbs.forEach((thumb) => {
+          thumb.addEventListener('click', () => {
+            const page = thumb.getAttribute('data-page');
+            thumbs.forEach((t) => {
+              t.classList.remove('bg-blue-50', 'border-2', 'border-blue-600', 'text-blue-800');
+              t.classList.add('bg-slate-50', 'border', 'border-slate-200', 'text-slate-600');
+            });
+            thumb.classList.remove('bg-slate-50', 'border', 'border-slate-200', 'text-slate-600');
+            thumb.classList.add('bg-blue-50', 'border-2', 'border-blue-600', 'text-blue-800');
+
+            if (pageData[page]) {
+              if (canvasKicker) canvasKicker.textContent = pageData[page].kicker;
+              if (canvasHeading) canvasHeading.textContent = pageData[page].heading;
+              if (canvasPageBadge) canvasPageBadge.textContent = pageData[page].badge;
+            }
+          });
+        });
+      })();
+    </script>
+</main>
+<!-- Modern Refined Light Footer -->
+<footer class="w-full bg-white border-t border-slate-200/90 py-16 relative z-10">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 pb-12">
+<div class="lg:col-span-2 flex flex-col gap-4">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-600">
+<span class="material-symbols-outlined text-[18px]">layers</span>
+</div>
+<span class="font-bold text-lg text-slate-900">PDFFlow</span>
+</div>
+<p class="text-xs text-slate-600 max-w-xs leading-relaxed">
+            Privacy-first online PDF tools engineered for speed, high precision, and zero-knowledge local browser processing.
+          </p>
+<div class="inline-flex items-center gap-2 text-slate-700 font-mono text-xs mt-1">
+<span class="material-symbols-outlined text-[16px] text-emerald-600">verified</span>
+<span class="font-semibold text-emerald-700">100% Client-Side Ready</span>
+</div>
+</div>
+<div class="flex flex-col gap-3">
+<h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900">PDF Tools</h3>
+<ul class="flex flex-col gap-2 text-xs text-slate-600">
+<li><a class="hover:text-blue-600 transition-colors" data-path="merge-pdf" href="#">Merge PDF</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Split PDF</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Compress PDF</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Convert PDF</a></li>
+</ul>
+</div>
+<div class="flex flex-col gap-3">
+<h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900">Product</h3>
+<ul class="flex flex-col gap-2 text-xs text-slate-600">
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">All Tools</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="pricing" href="#">Pricing Plans</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="get-started" href="#">Enterprise</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Changelog</a></li>
+</ul>
+</div>
+<div class="flex flex-col gap-3">
+<h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900">Privacy &amp; Security</h3>
+<ul class="flex flex-col gap-2 text-xs text-slate-600">
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Local Architecture</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Security Whitepaper</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">SOC 2 Compliance</a></li>
+</ul>
+</div>
+<div class="flex flex-col gap-3">
+<h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900">Legal &amp; Support</h3>
+<ul class="flex flex-col gap-2 text-xs text-slate-600">
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Privacy Policy</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Terms of Service</a></li>
+<li><a class="hover:text-blue-600 transition-colors" data-path="all-tools" href="#">Contact Support</a></li>
+</ul>
+<div class="flex items-center gap-3 pt-2 text-slate-500">
+<a aria-label="Support Email" class="hover:text-blue-600 transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">mail</span></a>
+<a aria-label="Help Center" class="hover:text-blue-600 transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">help</span></a>
+<a aria-label="Documentation" class="hover:text-blue-600 transition-colors" href="#"><span class="material-symbols-outlined text-[18px]">terminal</span></a>
+</div>
+</div>
+</div>
+<div class="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-slate-500">
+<span>© 2025 PDFFlow. All rights reserved.</span>
+<span class="text-slate-600">Files never leave your device. Processed locally in your browser memory.</span>
+</div>
+</div>
+</footer>
+
+
+
+
+</body></html>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { UploadCloud, File, AlertCircle } from "lucide-react";
+import { UploadCloud, AlertCircle } from "lucide-react";
 import { cn, formatBytes } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -84,16 +84,24 @@ export function Dropzone({
   return (
     <div className={cn("w-full flex flex-col gap-3", className)}>
       <div
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
         className={cn(
-          "relative flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-xl border-2 border-dashed transition-all cursor-pointer select-none",
+          "relative flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-2xl border-2 border-dashed transition-all duration-200 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shadow-card-elevation dark:shadow-sm",
           isDragOver
-            ? "border-primary bg-primary/5 ring-4 ring-primary/10"
-            : "border-border hover:border-primary/50 hover:bg-muted/30 bg-card",
-          error && "border-destructive/50 bg-destructive/5"
+            ? "border-blue-600 dark:border-blue-400 bg-blue-50/70 dark:bg-blue-500/10 ring-4 ring-blue-500/15"
+            : "border-slate-300 dark:border-white/15 hover:border-blue-400 dark:hover:border-blue-500/50 bg-white dark:bg-surface-container-lowest/85 hover:bg-slate-50/70 dark:hover:bg-surface-container-low/90",
+          error && "border-destructive/60 bg-destructive/5"
         )}
       >
         <input
@@ -105,40 +113,39 @@ export function Dropzone({
           onChange={(e) => {
             if (e.target.files) {
               validateAndAddFiles(e.target.files);
-              e.target.value = ""; // Reset
+              e.target.value = "";
             }
           }}
         />
 
-        <div className="flex size-10 items-center justify-center rounded-lg bg-secondary text-foreground mb-3">
-          <UploadCloud className="size-5" />
+        <div className="flex size-12 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/25 text-blue-600 dark:text-blue-400 mb-4 shadow-xs">
+          <UploadCloud className="size-6" />
         </div>
 
-        <h4 className="text-sm font-semibold text-foreground mb-1">
-          Select or drop PDF files here
+        <h4 className="text-base font-bold text-slate-900 dark:text-white mb-1">
+          Select or drop {accept === "application/pdf" ? "PDF" : ""} files here
         </h4>
-        <p className="text-xs text-muted-foreground mb-4 max-w-sm leading-relaxed">
-          Files are processed locally on your device in browser memory.
+        <p className="text-xs text-slate-600 dark:text-on-surface-variant mb-5 max-w-sm leading-relaxed">
+          Drag and drop your document here, or click to browse from your device.
         </p>
 
         <Button
           type="button"
-          size="sm"
-          variant="secondary"
-          className="pointer-events-none h-8 text-xs font-medium px-4"
+          size="default"
+          className="pointer-events-none h-9 text-xs font-semibold px-5"
         >
           Choose files
         </Button>
 
-        <div className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
-          <span>Up to {maxFiles} files</span>
+        <div className="mt-5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.08] text-[11px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
+          <span>Up to {maxFiles} {maxFiles === 1 ? "file" : "files"}</span>
           <span>•</span>
           <span>Max {maxSizeMB} MB per file</span>
         </div>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 p-3 text-xs text-destructive bg-destructive/10 rounded-md border border-destructive/20">
+        <div className="flex items-center gap-2 p-3 text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 rounded-xl border border-red-200 dark:border-red-500/25">
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>

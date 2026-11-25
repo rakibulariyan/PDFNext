@@ -22,6 +22,16 @@ const config: Config = {
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        surface: "var(--surface)",
+        "surface-dim": "var(--surface-dim)",
+        "surface-container-lowest": "var(--surface-container-lowest)",
+        "surface-container-low": "var(--surface-container-low)",
+        "surface-container": "var(--surface-container)",
+        "surface-container-high": "var(--surface-container-high)",
+        "surface-container-highest": "var(--surface-container-highest)",
+        "on-surface": "var(--on-surface)",
+        "on-surface-variant": "var(--on-surface-variant)",
+        "outline-variant": "var(--outline-variant)",
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
@@ -58,12 +68,24 @@ const config: Config = {
       },
       borderRadius: {
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        md: "calc(var(--radius) - 4px)",
+        sm: "calc(var(--radius) - 8px)",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "system-ui", "sans-serif"],
+        sans: ["Geist", "var(--font-inter)", "system-ui", "sans-serif"],
+        display: ["Geist", "var(--font-inter)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "JetBrains Mono", "monospace"],
+      },
+      boxShadow: {
+        "glow-blue":
+          "0 10px 25px -5px rgba(37, 99, 235, 0.22), 0 4px 6px -2px rgba(37, 99, 235, 0.1)",
+        "glow-cyan":
+          "0 10px 25px -5px rgba(2, 132, 199, 0.2), 0 4px 6px -2px rgba(2, 132, 199, 0.08)",
+        "inner-glow": "inset 0 1px 1px 0 rgba(255, 255, 255, 0.15)",
+        "card-elevation":
+          "0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 25px -5px rgba(15, 23, 42, 0.04)",
+        "card-elevation-hover":
+          "0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 20px 30px -10px rgba(37, 99, 235, 0.12)",
       },
     },
   },

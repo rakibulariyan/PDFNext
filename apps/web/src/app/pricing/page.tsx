@@ -88,15 +88,15 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="container max-w-5xl py-12 space-y-12">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
       <div className="text-center space-y-3 max-w-xl mx-auto">
-        <span className="text-xs font-medium text-muted-foreground border border-border/70 rounded-md px-2.5 py-1">
-          Simple pricing
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+        <Badge variant="mono" className="mx-auto">
+          Simple Pricing
+        </Badge>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
           Plans for individuals and teams
         </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-on-surface-variant leading-relaxed">
           Use all basic PDF tools for free without an account. Upgrade for larger file limits, batch processing, and priority servers.
         </p>
       </div>
@@ -147,16 +147,16 @@ export default function PricingPage() {
             </CardContent>
           </div>
           <CardFooter className="pt-6">
-            <Button variant="outline" className="w-full h-9 text-xs" asChild>
-              <Link href="/#tools">Start processing free</Link>
+            <Button variant="outline" className="w-full h-10 text-xs font-semibold" asChild>
+              <Link href="/#tools-explorer">Start processing free</Link>
             </Button>
           </CardFooter>
         </Card>
 
         {/* Pro Plan */}
-        <Card className="flex flex-col justify-between border border-primary/50 shadow-xs relative bg-card">
+        <Card className="flex flex-col justify-between border-2 border-blue-600/70 dark:border-blue-500/50 shadow-glow-blue relative">
           <div className="absolute -top-3 right-6">
-            <span className="bg-primary text-primary-foreground font-medium text-[11px] px-2.5 py-0.5 rounded-md shadow-xs">
+            <span className="bg-blue-600 text-white font-mono font-semibold text-[11px] px-3 py-1 rounded-full shadow-sm">
               Recommended
             </span>
           </div>

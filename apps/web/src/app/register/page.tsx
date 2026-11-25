@@ -72,10 +72,10 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="container flex min-h-[calc(100vh-14rem)] items-center justify-center py-12">
-      <Card className="w-full max-w-md shadow-md">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-xl font-semibold tracking-tight text-foreground">Create an account</CardTitle>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex min-h-[calc(100vh-14rem)] items-center justify-center py-12">
+      <Card className="w-full max-w-md shadow-card-elevation dark:shadow-glow-blue">
+        <CardHeader className="space-y-1.5 text-center">
+          <CardTitle className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Create an account</CardTitle>
           <CardDescription className="text-xs">
             Higher file limits and persistent history
           </CardDescription>

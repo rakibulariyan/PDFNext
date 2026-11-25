@@ -3,7 +3,9 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, ShieldCheck, HardDriveDownload, FileText } from "lucide-react";
 import { TOOLS } from "@/config/tools";
+import { TOOL_VISUALS } from "@/components/tools/tool-icons";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { MergePdfTool } from "@/components/tools/MergePdfTool";
 import { SplitPdfTool } from "@/components/tools/SplitPdfTool";
 import { OrganizePagesTool } from "@/components/tools/OrganizePagesTool";
@@ -61,6 +63,8 @@ export default function ToolPage({ params }: ToolPageProps) {
   }
 
   const isBrowserTool = tool.mode === "browser";
+  const visual = TOOL_VISUALS[tool.slug];
+  const ToolIcon = visual?.icon || FileText;
 
   const renderToolComponent = () => {
     switch (tool.slug) {
@@ -122,67 +126,56 @@ export default function ToolPage({ params }: ToolPageProps) {
   };
 
   return (
-    <div className="container py-8 md:py-12 flex flex-col gap-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 flex flex-col gap-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       {/* Breadcrumb Navigation */}
-      <nav className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Link href="/" className="hover:text-foreground transition-colors">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-on-surface-variant">
+        <Link href="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">
           Home
         </Link>
         <ChevronRight className="size-3" />
-        <Link href="/#tools" className="hover:text-foreground transition-colors">
+        <Link href="/#tools-explorer" className="hover:text-slate-900 dark:hover:text-white transition-colors">
           Tools
         </Link>
         <ChevronRight className="size-3" />
-        <span className="text-foreground font-medium">{tool.name}</span>
+        <span className="text-slate-900 dark:text-white font-semibold">{tool.name}</span>
       </nav>
 
       {/* Tool Header */}
       <div className="flex flex-col items-center text-center max-w-2xl mx-auto">
-        <div className="flex items-center gap-2 mb-3">
-          <Badge variant="secondary" className="text-xs">
-            {tool.category}
-          </Badge>
+        <div
+          className={cn(
+            "w-12 h-12 rounded-xl text-white flex items-center justify-center shadow-md mb-4",
+            visual?.iconBg || "bg-blue-600"
+          )}
+        >
+          <ToolIcon className="size-6" />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
+          <Badge variant="mono">{tool.category}</Badge>
           {isBrowserTool ? (
-            <Badge
-              variant="outline"
-              className="text-xs text-success border-success/30 flex items-center gap-1"
-            >
+            <Badge variant="success" className="font-mono text-[11px]">
               <ShieldCheck className="size-3" />
-              Runs 100% in Browser
+              Browser Sandbox • 0 KB Uploaded
             </Badge>
           ) : (
-            <Badge
-              variant="outline"
-              className="text-xs text-primary border-primary/30 flex items-center gap-1"
-            >
+            <Badge variant="default" className="font-mono text-[11px]">
               <HardDriveDownload className="size-3" />
-              Server Processed
+              Server Engine • 60 Min Auto-Purge
             </Badge>
           )}
         </div>
 
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-2">
+        <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
           {tool.name}
         </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground max-w-lg leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-on-surface-variant max-w-lg leading-relaxed">
           {tool.description}
         </p>
-
-        {isBrowserTool ? (
-          <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground mt-3 border border-border/70 rounded-md px-3 py-1 bg-secondary/30">
-            <ShieldCheck className="size-3.5 text-success" />
-            <span>Local processing: Files stay on your device</span>
-          </div>
-        ) : (
-          <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground mt-3 border border-border/70 rounded-md px-3 py-1 bg-secondary/30">
-            <HardDriveDownload className="size-3.5 text-primary" />
-            <span>Data retention: Server files are deleted within 60 minutes</span>
-          </div>
-        )}
       </div>
 
       {/* Tool Interface Mount */}

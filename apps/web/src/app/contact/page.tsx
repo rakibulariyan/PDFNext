@@ -21,10 +21,10 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="container max-w-2xl py-12 space-y-8">
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-8">
       <div className="text-center space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Contact & support</h1>
-        <p className="text-xs text-muted-foreground">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Contact &amp; support</h1>
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-on-surface-variant">
           Have a question, feedback, or need technical assistance? We are here to help.
         </p>
       </div>

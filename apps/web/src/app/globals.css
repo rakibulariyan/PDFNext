@@ -4,76 +4,107 @@
 
 @layer base {
   :root {
-    /* Unslop Drafting / Paper Ramp (Light) */
-    --background: 210 14% 98%;
-    --foreground: 222 47% 11%;
+    /* Luminous Precision (Light Edition) */
+    --background: 210 40% 98%; /* #F8FAFC */
+    --foreground: 222 47% 11%; /* #0F172A */
 
-    --card: 0 0% 100%;
+    --card: 0 0% 100%; /* #FFFFFF */
     --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    /* Utilitarian Precision Drafting Blue */
-    --primary: 224 76% 48%;
-    --primary-foreground: 210 40% 98%;
-    --primary-hover: 224 76% 42%;
+    /* Electric Cobalt #2563EB */
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 224 76% 48%;
 
-    --secondary: 220 14% 96%;
+    --secondary: 210 40% 96%; /* #F1F5F9 */
     --secondary-foreground: 222 47% 11%;
 
-    --muted: 220 14% 94%;
-    --muted-foreground: 215 16% 46%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 19% 35%; /* #475569 */
 
-    --accent: 220 14% 95%;
+    --accent: 210 40% 95%;
     --accent-foreground: 222 47% 11%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 84% 50%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 142 71% 42%;
-    --success-foreground: 210 40% 98%;
+    --success: 160 84% 39%; /* #10B981 */
+    --success-foreground: 0 0% 100%;
 
-    --border: 220 13% 90%;
-    --input: 220 13% 90%;
-    --ring: 224 76% 48%;
+    --border: 214 32% 91%; /* #E2E8F0 */
+    --input: 214 32% 91%;
+    --ring: 221 83% 53%;
 
-    --radius: 0.5rem;
+    /* Design System Surface Tokens */
+    --surface: #faf8ff;
+    --surface-dim: #f1f5f9;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #f8fafc;
+    --surface-container: #f1f5f9;
+    --surface-container-high: #e2e8f0;
+    --surface-container-highest: #cbd5e1;
+    --on-surface: #0f172a;
+    --on-surface-variant: #475569;
+    --outline: #94a3b8;
+    --outline-variant: rgba(15, 23, 42, 0.08);
+    --tw-dropdown-bg: #ffffff;
+    --tw-dropdown-border: #e2e8f0;
+
+    --radius: 0.75rem;
   }
 
   .dark {
-    /* Unslop Deep Slate / Ink Ramp (Dark) */
-    --background: 222 18% 9%;
-    --foreground: 220 10% 93%;
+    /* Obsidian Kinetic (Dark Edition) */
+    --background: 222 41% 6%; /* #090D16 */
+    --foreground: 210 40% 98%; /* #F8FAFC */
 
-    --card: 222 16% 12%;
-    --card-foreground: 220 10% 93%;
+    --card: 224 38% 8%; /* #0D111D */
+    --card-foreground: 210 40% 98%;
 
-    --popover: 222 16% 12%;
-    --popover-foreground: 220 10% 93%;
+    --popover: 223 36% 11%; /* #111726 */
+    --popover-foreground: 210 40% 98%;
 
+    /* Electric Sapphire #3B82F6 */
     --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --primary-hover: 217 91% 66%;
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 221 83% 53%;
 
-    --secondary: 222 17% 16%;
-    --secondary-foreground: 220 10% 93%;
+    --secondary: 222 39% 14%; /* #151D30 */
+    --secondary-foreground: 210 40% 98%;
 
-    --muted: 222 17% 16%;
-    --muted-foreground: 218 10% 55%;
+    --muted: 223 36% 11%; /* #111726 */
+    --muted-foreground: 215 20% 65%; /* #94A3B8 */
 
-    --accent: 222 17% 16%;
-    --accent-foreground: 220 10% 93%;
+    --accent: 223 37% 17%; /* #1C253C */
+    --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 63% 40%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 142 71% 40%;
-    --success-foreground: 210 40% 98%;
+    --success: 160 84% 39%;
+    --success-foreground: 0 0% 100%;
 
-    --border: 220 16% 18%;
-    --input: 220 16% 18%;
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
     --ring: 217 91% 60%;
+
+    /* Design System Surface Tokens */
+    --surface: #090d16;
+    --surface-dim: #070a11;
+    --surface-container-lowest: #0d111d;
+    --surface-container-low: #111726;
+    --surface-container: #151d30;
+    --surface-container-high: #1c253c;
+    --surface-container-highest: #24304d;
+    --on-surface: #f8fafc;
+    --on-surface-variant: #94a3b8;
+    --outline: #334155;
+    --outline-variant: rgba(255, 255, 255, 0.08);
+    --tw-dropdown-bg: #0d111d;
+    --tw-dropdown-border: rgba(255, 255, 255, 0.1);
   }
 }
 
@@ -81,8 +112,32 @@
   * {
     @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground antialiased min-h-screen selection:bg-primary/15 selection:text-foreground;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+
+  html {
+    scroll-behavior: smooth;
   }
+
+  body {
+    @apply bg-background text-foreground antialiased min-h-screen overflow-x-hidden selection:bg-blue-500/20 selection:text-blue-900 dark:selection:bg-primary/30 dark:selection:text-white;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overscroll-behavior-y: none;
+  }
+}
+
+.grid-bg-light {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+}
+
+.grid-bg-dark {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

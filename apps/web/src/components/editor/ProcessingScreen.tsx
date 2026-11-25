@@ -42,7 +42,7 @@ export function ProcessingScreen({
       aria-labelledby="processing-heading"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-md bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6 sm:p-8 flex flex-col items-center text-center">
+      <div className="relative w-full max-w-md bg-white dark:bg-surface-container-lowest border border-slate-200 dark:border-white/[0.08] rounded-2xl shadow-2xl p-6 sm:p-8 flex flex-col items-center text-center">
         {/* Error State */}
         {error ? (
           <>

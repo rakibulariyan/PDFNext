@@ -100,7 +100,7 @@ function ToolbarDropdown({
         className={`h-8 px-2.5 text-xs gap-1.5 font-medium transition-all ${
           isActive
             ? "bg-primary text-primary-foreground font-semibold shadow-sm"
-            : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high"
         }`}
         aria-haspopup="true"
         aria-expanded={isOpen}
@@ -118,7 +118,7 @@ function ToolbarDropdown({
         <div
           role="menu"
           aria-orientation="vertical"
-          className={`absolute left-0 top-full mt-1.5 ${widthClass} bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150`}
+          className={`absolute left-0 top-full mt-1.5 ${widthClass} bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/[0.08] rounded-xl shadow-xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150`}
           style={{
             backgroundColor: "var(--tw-dropdown-bg, #FFFFFF)",
             borderColor: "var(--tw-dropdown-border, #E2E8F0)",
@@ -137,18 +137,18 @@ function ToolbarDropdown({
                 className={`w-full text-left px-3 py-2 text-xs font-medium rounded-lg transition-colors flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   item.active
                     ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold"
-                    : "text-slate-900 dark:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                    : "text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-surface-container-high"
                 }`}
               >
-                <span className="size-4 shrink-0 flex items-center justify-center text-slate-500 dark:text-zinc-400">
+                <span className="size-4 shrink-0 flex items-center justify-center text-slate-500 dark:text-slate-400">
                   {item.icon}
                 </span>
                 <div className="flex flex-col flex-1 leading-tight">
-                  <span className="text-[12px] font-medium text-slate-900 dark:text-zinc-100">
+                  <span className="text-[12px] font-medium text-slate-900 dark:text-slate-100">
                     {item.label}
                   </span>
                   {item.description && (
-                    <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-normal mt-0.5">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal mt-0.5">
                       {item.description}
                     </span>
                   )}
@@ -205,7 +205,7 @@ export function EditorTopToolbar({
 
   return (
     <div
-      className={`relative z-30 flex items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-zinc-900 border border-border/80 shadow-md rounded-xl select-none flex-wrap ${
+      className={`relative z-30 flex items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-surface-container-lowest border border-border/80 shadow-md rounded-xl select-none flex-wrap ${
         className || ""
       }`}
     >
@@ -223,7 +223,7 @@ export function EditorTopToolbar({
             className={`h-8 px-2.5 text-xs gap-1.5 ${
               activeTool === "select"
                 ? "bg-primary text-primary-foreground font-semibold shadow-sm"
-                : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high"
             }`}
             title="Click or double-click existing text on the document to edit inline"
           >
@@ -244,7 +244,7 @@ export function EditorTopToolbar({
             className={`h-8 px-2.5 text-xs gap-1.5 ${
               activeTool === "text"
                 ? "bg-primary text-primary-foreground font-semibold shadow-sm"
-                : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high"
             }`}
             title="Click anywhere to add a new text box"
           >
@@ -265,7 +265,7 @@ export function EditorTopToolbar({
             className={`h-8 px-2.5 text-xs gap-1.5 ${
               activeTool === "link"
                 ? "bg-primary text-primary-foreground font-semibold shadow-sm"
-                : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high"
             }`}
             title="Create clickable hyperlink box"
           >
@@ -369,7 +369,7 @@ export function EditorTopToolbar({
             className={`h-8 px-2.5 text-xs gap-1.5 ${
               activeTool === "whiteout"
                 ? "bg-primary text-primary-foreground font-semibold shadow-sm"
-                : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high"
             }`}
             title="Visual Whiteout (Covers content visually without permanent stream deletion)"
           >
@@ -441,7 +441,7 @@ export function EditorTopToolbar({
               id: "shape_rect",
               label: "Rectangle",
               description: "Bordered rectangular frame",
-              icon: <Square className="size-3.5 text-slate-600 dark:text-zinc-300" />,
+              icon: <Square className="size-3.5 text-slate-600 dark:text-slate-300" />,
               active: activeTool === "shape_rect",
               onClick: () => onSelectTool("shape_rect"),
             },
@@ -449,7 +449,7 @@ export function EditorTopToolbar({
               id: "shape_circle",
               label: "Ellipse / Circle",
               description: "Rounded elliptical boundary",
-              icon: <Circle className="size-3.5 text-slate-600 dark:text-zinc-300" />,
+              icon: <Circle className="size-3.5 text-slate-600 dark:text-slate-300" />,
               active: activeTool === "shape_circle",
               onClick: () => onSelectTool("shape_circle"),
             },
@@ -457,7 +457,7 @@ export function EditorTopToolbar({
               id: "shape_line",
               label: "Line",
               description: "Straight line segment",
-              icon: <Minus className="size-3.5 text-slate-600 dark:text-zinc-300" />,
+              icon: <Minus className="size-3.5 text-slate-600 dark:text-slate-300" />,
               active: activeTool === "shape_line",
               onClick: () => onSelectTool("shape_line"),
             },
@@ -465,7 +465,7 @@ export function EditorTopToolbar({
               id: "shape_arrow",
               label: "Arrow",
               description: "Directional pointer arrow",
-              icon: <ArrowRight className="size-3.5 text-slate-600 dark:text-zinc-300" />,
+              icon: <ArrowRight className="size-3.5 text-slate-600 dark:text-slate-300" />,
               active: activeTool === "shape_arrow",
               onClick: () => onSelectTool("shape_arrow"),
             },

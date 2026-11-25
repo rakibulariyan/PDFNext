@@ -153,7 +153,7 @@ export function SignatureModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-zinc-900 border border-border shadow-2xl rounded-2xl w-full max-w-lg overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-surface-container-lowest border border-border shadow-2xl rounded-2xl w-full max-w-lg overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b">
           <div className="flex items-center gap-2">
