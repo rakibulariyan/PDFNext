@@ -362,6 +362,15 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     - `npm --prefix apps/web run test:sejda`: 17/17 passed.
     - `npm --prefix apps/web run build`: 28/28 static and SSG pages generated cleanly.
     - `pytest`: 43/43 tests passed in 12.72s.
+- [2026-11-25] Dark mode styling and global SaaS upload component upgrade:
+  - Fixed dark mode CSS tokens in `globals.css` and `tailwind.config.ts` by using space-separated RGB channel format for `--surface*` tokens, allowing Tailwind opacity slash modifiers (`/80`, `/90`) to compile valid CSS.
+  - Resolved 32px precision square grid pattern in dark mode (`.dark .grid-bg`) to match `pdfflow_obsidian_kinetic_dark_edition` reference design.
+  - Upgraded global `Dropzone` upload component across all tools to premium SaaS design:
+    - `rounded-2xl` card with subtle dashed borders and theme-aware surface tint.
+    - Large primary `Upload Files` CTA button (`220-240px` width, `54-56px` height, PDFFlow brand blue `#2563EB`).
+    - Large `CloudUpload` icon in rounded container with hover transitions.
+    - Full drag-over, keyboard, and uploading progress states.
+  - Verification: `next build` passed 28/28 routes cleanly, all 35 web tests passed.
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

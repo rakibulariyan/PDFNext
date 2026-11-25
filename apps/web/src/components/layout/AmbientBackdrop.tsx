@@ -11,7 +11,7 @@ export function AmbientBackdrop() {
       {/* Right accent glow */}
       <div className="absolute top-[60%] -right-[180px] w-[600px] h-[600px] bg-indigo-100/40 dark:bg-indigo-500/10 blur-[140px] dark:blur-[150px] rounded-full" />
       {/* Architectural 32px precision grid */}
-      <div className="absolute inset-0 grid-bg-light dark:grid-bg-dark opacity-80 dark:opacity-75" />
+      <div className="absolute inset-0 grid-bg opacity-90 dark:opacity-85" />
     </div>
   );
 }

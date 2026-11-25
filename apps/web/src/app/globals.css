@@ -38,18 +38,18 @@
     --input: 214 32% 91%;
     --ring: 221 83% 53%;
 
-    /* Design System Surface Tokens */
-    --surface: #faf8ff;
-    --surface-dim: #f1f5f9;
-    --surface-container-lowest: #ffffff;
-    --surface-container-low: #f8fafc;
-    --surface-container: #f1f5f9;
-    --surface-container-high: #e2e8f0;
-    --surface-container-highest: #cbd5e1;
-    --on-surface: #0f172a;
-    --on-surface-variant: #475569;
-    --outline: #94a3b8;
-    --outline-variant: rgba(15, 23, 42, 0.08);
+    /* Design System Surface Tokens (RGB decimal channels for full opacity slash support) */
+    --surface: 250 248 255;
+    --surface-dim: 241 245 249;
+    --surface-container-lowest: 255 255 255;
+    --surface-container-low: 248 250 252;
+    --surface-container: 241 245 249;
+    --surface-container-high: 226 232 240;
+    --surface-container-highest: 203 213 225;
+    --on-surface: 15 23 42;
+    --on-surface-variant: 71 85 105;
+    --outline: 148 163 184;
+    --outline-variant: 15 23 42;
     --tw-dropdown-bg: #ffffff;
     --tw-dropdown-border: #e2e8f0;
 
@@ -91,18 +91,18 @@
     --input: 217 33% 17%;
     --ring: 217 91% 60%;
 
-    /* Design System Surface Tokens */
-    --surface: #090d16;
-    --surface-dim: #070a11;
-    --surface-container-lowest: #0d111d;
-    --surface-container-low: #111726;
-    --surface-container: #151d30;
-    --surface-container-high: #1c253c;
-    --surface-container-highest: #24304d;
-    --on-surface: #f8fafc;
-    --on-surface-variant: #94a3b8;
-    --outline: #334155;
-    --outline-variant: rgba(255, 255, 255, 0.08);
+    /* Design System Surface Tokens (RGB decimal channels for full opacity slash support) */
+    --surface: 9 13 22;                     /* #090d16 */
+    --surface-dim: 7 10 17;                 /* #070a11 */
+    --surface-container-lowest: 13 17 29;   /* #0d111d */
+    --surface-container-low: 17 23 38;      /* #111726 */
+    --surface-container: 21 29 48;          /* #151d30 */
+    --surface-container-high: 28 37 60;     /* #1c253c */
+    --surface-container-highest: 36 48 77;  /* #24304d */
+    --on-surface: 248 250 252;              /* #f8fafc */
+    --on-surface-variant: 148 163 184;      /* #94a3b8 */
+    --outline: 51 65 85;                    /* #334155 */
+    --outline-variant: 255 255 255;
     --tw-dropdown-bg: #0d111d;
     --tw-dropdown-border: rgba(255, 255, 255, 0.1);
   }
@@ -124,18 +124,21 @@
   }
 }
 
+.grid-bg,
 .grid-bg-light {
   background-size: 32px 32px;
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
 }
 
+.dark .grid-bg,
+.dark .grid-bg-dark,
 .grid-bg-dark {
   background-size: 32px 32px;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
 }
 
 .tabular-nums {
