@@ -437,13 +437,43 @@ export function DocumentReadyScreen({
           )}
         </div>
 
-        {/* Right Column — Continue editing this document (lg:col-span-4) */}
+        {/* Right Column — Actions & Continue editing (lg:col-span-4) */}
         <div className="lg:col-span-4 flex flex-col gap-4">
+          {/* Action Panel */}
+          <Card className="border-slate-200 dark:border-white/[0.08] shadow-sm p-3 flex flex-col gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onContinueEditing}
+              className="w-full h-9 text-xs font-medium gap-2 border-primary/40 text-primary hover:bg-primary/10"
+            >
+              <Edit3 className="size-3.5" /> Back to Editing
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmStartOver(true)}
+              className="w-full h-9 text-xs font-medium gap-2 text-foreground hover:bg-secondary"
+            >
+              <RotateCcw className="size-3.5" /> Process Another File
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmDeleteFiles(true)}
+              className="w-full h-9 text-xs font-medium gap-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="size-3.5" /> Delete Files Now
+            </Button>
+          </Card>
+
           <Card className="border border-border/80 shadow-xs overflow-hidden">
             <div className="p-4 bg-secondary/40 border-b border-border/80">
               <h2 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <FileText className="size-3.5 text-primary" />
-                Continue editing this document
+                Next steps with this document
               </h2>
             </div>
 
@@ -561,36 +591,6 @@ export function DocumentReadyScreen({
                 {showMoreTools ? "Show Less" : "Show More Tools"}
               </button>
             </CardContent>
-          </Card>
-
-          {/* Session Lifecycle Action Group */}
-          <Card className="border-slate-200 dark:border-white/[0.08] shadow-sm p-3 flex flex-col gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onContinueEditing}
-              className="w-full h-9 text-xs font-medium gap-2 border-primary/40 text-primary hover:bg-primary/10"
-            >
-              <Edit3 className="size-3.5" /> Back to Editing
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmStartOver(true)}
-              className="w-full h-9 text-xs font-medium gap-2 text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcw className="size-3.5" /> Start Over
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmDeleteFiles(true)}
-              className="w-full h-9 text-xs font-medium gap-2 text-destructive hover:text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="size-3.5" /> Delete Files
-            </Button>
           </Card>
         </div>
       </div>

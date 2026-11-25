@@ -507,7 +507,7 @@ export function ProcessingResultScreen({
 
         {/* Right Column — Summary & Next Actions */}
         <div className="lg:col-span-4 flex flex-col gap-4">
-          {/* Document Summary Card */}
+          {/* 1. Document Summary Card */}
           <Card className="border border-slate-200 dark:border-white/[0.08] shadow-xs overflow-hidden">
             <div className="p-4 bg-slate-50/80 dark:bg-surface-container/60 border-b border-slate-200 dark:border-white/[0.08]">
               <h2 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -551,7 +551,39 @@ export function ProcessingResultScreen({
             </CardContent>
           </Card>
 
-          {/* Next Workflow Steps */}
+          {/* 2. Action Panel */}
+          <Card className="border-slate-200 dark:border-white/[0.08] shadow-xs p-3 flex flex-col gap-2">
+            {onContinueEditing && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onContinueEditing}
+                className="w-full h-9 text-xs font-medium gap-2 border-primary/40 text-primary hover:bg-primary/10"
+              >
+                <Edit3 className="size-3.5" /> Modify Settings / Back
+              </Button>
+            )}
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmStartOver(true)}
+              className="w-full h-9 text-xs font-medium gap-2 text-foreground hover:bg-secondary"
+            >
+              <RotateCcw className="size-3.5" /> Process Another File
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmDeleteFiles(true)}
+              className="w-full h-9 text-xs font-medium gap-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="size-3.5" /> Delete Files Now
+            </Button>
+          </Card>
+
+          {/* 3. Next steps with this document */}
           <Card className="border border-border/80 shadow-xs overflow-hidden">
             <div className="p-4 bg-secondary/40 border-b border-border/80">
               <h2 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -682,38 +714,6 @@ export function ProcessingResultScreen({
                 {showMoreTools ? "Show Less" : "Show More Tools"}
               </button>
             </CardContent>
-          </Card>
-
-          {/* Session Lifecycle Action Group */}
-          <Card className="border-slate-200 dark:border-white/[0.08] shadow-xs p-3 flex flex-col gap-2">
-            {onContinueEditing && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onContinueEditing}
-                className="w-full h-9 text-xs font-medium gap-2 border-primary/40 text-primary hover:bg-primary/10"
-              >
-                <Edit3 className="size-3.5" /> Modify Settings / Back
-              </Button>
-            )}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setConfirmStartOver(true)}
-              className="w-full h-9 text-xs font-medium gap-2 text-foreground hover:bg-secondary"
-            >
-              <RotateCcw className="size-3.5" /> Process Another File
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmDeleteFiles(true)}
-              className="w-full h-9 text-xs font-medium gap-2 text-destructive hover:text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="size-3.5" /> Delete Files Now
-            </Button>
           </Card>
         </div>
       </div>
