@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 export function SplitPdfTool() {
   const [file, setFile] = useState<File | null>(null);
@@ -30,6 +31,9 @@ export function SplitPdfTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [splitPdfBuffer, setSplitPdfBuffer] = useState<ArrayBuffer | null>(null);
+  const [splitSizeBytes, setSplitSizeBytes] = useState<number | undefined>(undefined);
+  const [extractedPagesCount, setExtractedPagesCount] = useState<number>(0);
 
   const handleFileSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -112,9 +116,13 @@ export function SplitPdfTool() {
       setStatusMessage("Generating extracted PDF...");
 
       const pdfBytes = await newDoc.save();
-      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const rawBuffer = pdfBytes.buffer as ArrayBuffer;
+      const blob = new Blob([rawBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
 
+      setSplitPdfBuffer(rawBuffer);
+      setSplitSizeBytes(blob.size);
+      setExtractedPagesCount(pageIndices.length);
       setDownloadUrl(url);
       const baseName = file.name.replace(/\.pdf$/i, "");
       setDownloadFileName(`${baseName}_extracted.pdf`);
@@ -137,9 +145,31 @@ export function SplitPdfTool() {
     setTotalPages(0);
     setRangeInput("");
     setDownloadUrl(null);
+    setSplitPdfBuffer(null);
+    setSplitSizeBytes(undefined);
+    setExtractedPagesCount(0);
     setErrorMessage(null);
     setProgress(0);
   };
+
+  if (downloadUrl && file) {
+    return (
+      <ProcessingResultScreen
+        title="Extracted PDF is Ready"
+        statusDescription={`Extracted ${extractedPagesCount} ${extractedPagesCount === 1 ? "page" : "pages"} from "${file.name}".`}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
+        originalFileName={file.name}
+        pdfBuffer={splitPdfBuffer}
+        fileSize={splitSizeBytes}
+        pageCount={extractedPagesCount}
+        toolSlug="split-pdf"
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={resetAll}
+        onContinueEditing={() => setDownloadUrl(null)}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">

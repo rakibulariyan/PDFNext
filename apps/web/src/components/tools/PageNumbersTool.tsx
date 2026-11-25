@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 export function PageNumbersTool() {
   const [file, setFile] = useState<File | null>(null);
@@ -31,6 +32,8 @@ export function PageNumbersTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [numberedBuffer, setNumberedBuffer] = useState<ArrayBuffer | null>(null);
+  const [numberedSizeBytes, setNumberedSizeBytes] = useState<number | undefined>(undefined);
 
   const handleFileSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -114,9 +117,12 @@ export function PageNumbersTool() {
       setProgress(95);
 
       const pdfBytes = await doc.save();
-      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const rawBuffer = pdfBytes.buffer as ArrayBuffer;
+      const blob = new Blob([rawBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
 
+      setNumberedBuffer(rawBuffer);
+      setNumberedSizeBytes(blob.size);
       setDownloadUrl(url);
       const baseName = file.name.replace(/\.pdf$/i, "");
       setDownloadFileName(`${baseName}_numbered.pdf`);
@@ -135,9 +141,30 @@ export function PageNumbersTool() {
     setFile(null);
     setTotalPages(0);
     setDownloadUrl(null);
+    setNumberedBuffer(null);
+    setNumberedSizeBytes(undefined);
     setErrorMessage(null);
     setProgress(0);
   };
+
+  if (downloadUrl && file) {
+    return (
+      <ProcessingResultScreen
+        title="Page Numbers Applied"
+        statusDescription={`Inserted formatted page numbers across ${totalPages} pages of "${file.name}".`}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
+        originalFileName={file.name}
+        pdfBuffer={numberedBuffer}
+        fileSize={numberedSizeBytes}
+        pageCount={totalPages}
+        toolSlug="page-numbers"
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={resetAll}
+        onContinueEditing={() => setDownloadUrl(null)}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">

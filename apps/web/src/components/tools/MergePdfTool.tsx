@@ -22,6 +22,7 @@ import { Dropzone } from "./Dropzone";
 import { DocumentPreviewCard } from "./DocumentPreviewCard";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 interface PdfItem {
   id: string;
@@ -37,6 +38,8 @@ export function MergePdfTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [mergedPdfBuffer, setMergedPdfBuffer] = useState<ArrayBuffer | null>(null);
+  const [mergedSizeBytes, setMergedSizeBytes] = useState<number | undefined>(undefined);
 
   // Drag and drop reordering states
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -157,6 +160,8 @@ export function MergePdfTool() {
       if (remaining.length === 0) {
         if (downloadUrl) URL.revokeObjectURL(downloadUrl);
         setDownloadUrl(null);
+        setMergedPdfBuffer(null);
+        setMergedSizeBytes(undefined);
         setErrorMessage(null);
         setProgress(0);
       }
@@ -170,6 +175,8 @@ export function MergePdfTool() {
     }
     setItems([]);
     setDownloadUrl(null);
+    setMergedPdfBuffer(null);
+    setMergedSizeBytes(undefined);
     setErrorMessage(null);
     setProgress(0);
   };
@@ -220,9 +227,12 @@ export function MergePdfTool() {
       setProgress(95);
 
       const mergedPdfBytes = await mergedPdf.save();
-      const blob = new Blob([mergedPdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const rawBuffer = mergedPdfBytes.buffer as ArrayBuffer;
+      const blob = new Blob([rawBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
 
+      setMergedPdfBuffer(rawBuffer);
+      setMergedSizeBytes(blob.size);
       setDownloadUrl(url);
       setDownloadFileName(
         `merged_${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.pdf`
@@ -258,7 +268,26 @@ export function MergePdfTool() {
     );
   }
 
-  // 2. Post-Upload State: Document Management Workspace & Right Action Panel
+  // 2. Result State: Global Processing Result Screen
+  if (downloadUrl) {
+    return (
+      <ProcessingResultScreen
+        title="PDF Documents Merged Successfully"
+        statusDescription={`Merged ${items.length} PDF documents into a single unified file.`}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
+        pdfBuffer={mergedPdfBuffer}
+        fileSize={mergedSizeBytes}
+        pageCount={totalPages}
+        toolSlug="merge-pdf"
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={clearAll}
+        onContinueEditing={() => setDownloadUrl(null)}
+      />
+    );
+  }
+
+  // 3. Post-Upload State: Document Management Workspace & Right Action Panel
   return (
     <div className="w-full max-w-7xl mx-auto flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
       {/* Hidden File Picker to Append More Files */}

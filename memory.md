@@ -373,6 +373,12 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
     - Desktop fixed/sticky right-side Action Panel with reorder guidance, summary metrics, and PDFFlow primary brand blue CTA button (`#2563EB`).
     - Automatic return to initial Dropzone screen when all documents are removed.
   - Verification: `tsc --noEmit` passed with 0 errors, `next build` passed 28/28 routes, all 35 web tests passed.
+- [2026-11-26] Global PDF Processing Result & Download Experience:
+  - Reusable Result Component (`ProcessingResultScreen.tsx`): Built unified post-processing and download experience based on `DocumentReadyScreen.tsx`.
+  - Standardized 3-Stage Experience: Stage 1 (Upload/manage) -> Stage 2 (Configure/process) -> Stage 3 (Result preview & download).
+  - Feature-complete action bar: Output file rename, large green Download button with print dropdown, Add to Google Drive, Share API, Print, embedded `AdvancedPdfViewer` with buffer resolution, document summary, related tool recommendations, Process Another File, and Delete Files Now.
+  - Integrated across all PDF tools: `MergePdfTool`, `SplitPdfTool`, `ServerJobTool` (Compress, Protect, Unlock), `OrganizePagesTool`, `WatermarkPdfTool`, `PageNumbersTool`, `EditMetadataTool`, `ImageToPdfTool`.
+  - Verification: `tsc --noEmit` passed with 0 errors, `npm run test:web` (8/8 PoC pillars, 10/10 engine tests, 17/17 Sejda editor tests passed).
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 interface ImageItem {
   id: string;
@@ -36,6 +37,8 @@ export function ImageToPdfTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [convertedBuffer, setConvertedBuffer] = useState<ArrayBuffer | null>(null);
+  const [convertedSizeBytes, setConvertedSizeBytes] = useState<number | undefined>(undefined);
 
   const handleImagesSelected = (files: File[]) => {
     setErrorMessage(null);
@@ -75,6 +78,8 @@ export function ImageToPdfTool() {
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
     setImages([]);
     setDownloadUrl(null);
+    setConvertedBuffer(null);
+    setConvertedSizeBytes(undefined);
     setErrorMessage(null);
     setProgress(0);
   };
@@ -153,9 +158,12 @@ export function ImageToPdfTool() {
       setProgress(95);
 
       const pdfBytes = await doc.save();
-      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const rawBuffer = pdfBytes.buffer as ArrayBuffer;
+      const blob = new Blob([rawBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
 
+      setConvertedBuffer(rawBuffer);
+      setConvertedSizeBytes(blob.size);
       setDownloadUrl(url);
       setDownloadFileName(
         `images_${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.pdf`
@@ -170,6 +178,24 @@ export function ImageToPdfTool() {
       setIsProcessing(false);
     }
   };
+
+  if (downloadUrl && images.length > 0) {
+    return (
+      <ProcessingResultScreen
+        title="Images Converted to PDF"
+        statusDescription={`Successfully compiled ${images.length} images into a single PDF.`}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
+        pdfBuffer={convertedBuffer}
+        fileSize={convertedSizeBytes}
+        pageCount={images.length}
+        toolSlug="jpg-to-pdf"
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={clearAll}
+        onContinueEditing={() => setDownloadUrl(null)}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">

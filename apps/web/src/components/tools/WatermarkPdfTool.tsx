@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 export function WatermarkPdfTool() {
   const [file, setFile] = useState<File | null>(null);
@@ -34,6 +35,8 @@ export function WatermarkPdfTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [watermarkedBuffer, setWatermarkedBuffer] = useState<ArrayBuffer | null>(null);
+  const [watermarkedSizeBytes, setWatermarkedSizeBytes] = useState<number | undefined>(undefined);
 
   const handleFileSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -107,9 +110,12 @@ export function WatermarkPdfTool() {
       setProgress(95);
 
       const pdfBytes = await doc.save();
-      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const rawBuffer = pdfBytes.buffer as ArrayBuffer;
+      const blob = new Blob([rawBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
 
+      setWatermarkedBuffer(rawBuffer);
+      setWatermarkedSizeBytes(blob.size);
       setDownloadUrl(url);
       const baseName = file.name.replace(/\.pdf$/i, "");
       setDownloadFileName(`${baseName}_watermarked.pdf`);
@@ -129,9 +135,30 @@ export function WatermarkPdfTool() {
     setFile(null);
     setTotalPages(0);
     setDownloadUrl(null);
+    setWatermarkedBuffer(null);
+    setWatermarkedSizeBytes(undefined);
     setErrorMessage(null);
     setProgress(0);
   };
+
+  if (downloadUrl && file) {
+    return (
+      <ProcessingResultScreen
+        title="Watermark Applied Successfully"
+        statusDescription={`Stamped "${watermarkText}" across all ${totalPages} pages of "${file.name}".`}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
+        originalFileName={file.name}
+        pdfBuffer={watermarkedBuffer}
+        fileSize={watermarkedSizeBytes}
+        pageCount={totalPages}
+        toolSlug="watermark-pdf"
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={resetAll}
+        onContinueEditing={() => setDownloadUrl(null)}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">

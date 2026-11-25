@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 interface ServerJobToolProps {
   toolSlug: string;
@@ -45,6 +46,7 @@ export function ServerJobTool({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasDownload, setHasDownload] = useState(false);
+  const [downloadFileName, setDownloadFileName] = useState("");
 
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -188,6 +190,7 @@ export function ServerJobTool({
     setJobId(null);
     setJobStatus(null);
     setHasDownload(false);
+    setDownloadFileName("");
     setIsProcessing(false);
     setErrorMessage(null);
     setProgress(0);
@@ -196,6 +199,44 @@ export function ServerJobTool({
   const downloadUrl = jobId
     ? `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/jobs/${jobId}/download`
     : null;
+
+  if (hasDownload && downloadUrl && file) {
+    const defaultOutputName = downloadFileName || (
+      toolSlug === "compress-pdf"
+        ? file.name.replace(/\.pdf$/i, "_compressed.pdf")
+        : toolSlug === "protect-pdf"
+        ? file.name.replace(/\.pdf$/i, "_protected.pdf")
+        : file.name.replace(/\.pdf$/i, "_unlocked.pdf")
+    );
+
+    return (
+      <ProcessingResultScreen
+        title={`${toolName} Completed`}
+        statusDescription={`Your document has been processed by our secure bounded server worker.`}
+        downloadUrl={downloadUrl}
+        downloadFileName={defaultOutputName}
+        originalFileName={file.name}
+        fileSize={file.size}
+        isServerProcessed={true}
+        toolSlug={toolSlug}
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={resetAll}
+        onContinueEditing={() => setHasDownload(false)}
+        secondaryActions={
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={handleImmediateDelete}
+            className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl border-rose-300 dark:border-rose-900/50 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+            title="Immediately wipe file from server"
+          >
+            <Trash2 className="size-4" />
+            <span>Purge from Server</span>
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">

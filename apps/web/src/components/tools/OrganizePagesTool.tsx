@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 interface PageItem {
   originalIndex: number;
@@ -37,6 +38,8 @@ export function OrganizePagesTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [organizedBuffer, setOrganizedBuffer] = useState<ArrayBuffer | null>(null);
+  const [organizedSizeBytes, setOrganizedSizeBytes] = useState<number | undefined>(undefined);
 
   const handleFileSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -132,9 +135,12 @@ export function OrganizePagesTool() {
       setProgress(90);
 
       const pdfBytes = await newDoc.save();
-      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const rawBuffer = pdfBytes.buffer as ArrayBuffer;
+      const blob = new Blob([rawBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
 
+      setOrganizedBuffer(rawBuffer);
+      setOrganizedSizeBytes(blob.size);
       setDownloadUrl(url);
       const baseName = file.name.replace(/\.pdf$/i, "");
       setDownloadFileName(`${baseName}_organized.pdf`);
@@ -154,9 +160,30 @@ export function OrganizePagesTool() {
     setFile(null);
     setPages([]);
     setDownloadUrl(null);
+    setOrganizedBuffer(null);
+    setOrganizedSizeBytes(undefined);
     setErrorMessage(null);
     setProgress(0);
   };
+
+  if (downloadUrl && file) {
+    return (
+      <ProcessingResultScreen
+        title="Pages Organized Successfully"
+        statusDescription={`Reordered, rotated, or organized ${pages.length} pages in "${file.name}".`}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
+        originalFileName={file.name}
+        pdfBuffer={organizedBuffer}
+        fileSize={organizedSizeBytes}
+        pageCount={pages.length}
+        toolSlug="organize-pages"
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={resetAll}
+        onContinueEditing={() => setDownloadUrl(null)}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">

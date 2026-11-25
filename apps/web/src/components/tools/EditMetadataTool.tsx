@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 
 export function EditMetadataTool() {
   const [file, setFile] = useState<File | null>(null);
@@ -34,6 +35,9 @@ export function EditMetadataTool() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("");
+  const [metadataBuffer, setMetadataBuffer] = useState<ArrayBuffer | null>(null);
+  const [metadataSizeBytes, setMetadataSizeBytes] = useState<number | undefined>(undefined);
+  const [pageCount, setPageCount] = useState<number | undefined>(undefined);
 
   const handleFileSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -46,6 +50,7 @@ export function EditMetadataTool() {
       const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
 
       setFile(selected);
+      setPageCount(doc.getPageCount());
       setTitle(doc.getTitle() || "");
       setAuthor(doc.getAuthor() || "");
       setSubject(doc.getSubject() || "");
@@ -87,9 +92,12 @@ export function EditMetadataTool() {
       setStatusMessage("Saving updated PDF...");
 
       const pdfBytes = await doc.save();
-      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: "application/pdf" });
+      const rawBuffer = pdfBytes.buffer as ArrayBuffer;
+      const blob = new Blob([rawBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
 
+      setMetadataBuffer(rawBuffer);
+      setMetadataSizeBytes(blob.size);
       setDownloadUrl(url);
       const baseName = file.name.replace(/\.pdf$/i, "");
       setDownloadFileName(`${baseName}_updated.pdf`);
@@ -113,9 +121,31 @@ export function EditMetadataTool() {
     setCreator("");
     setProducer("");
     setDownloadUrl(null);
+    setMetadataBuffer(null);
+    setMetadataSizeBytes(undefined);
+    setPageCount(undefined);
     setErrorMessage(null);
     setProgress(0);
   };
+
+  if (downloadUrl && file) {
+    return (
+      <ProcessingResultScreen
+        title="Metadata Updated Successfully"
+        statusDescription={`Updated document properties and timestamps for "${file.name}".`}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
+        originalFileName={file.name}
+        pdfBuffer={metadataBuffer}
+        fileSize={metadataSizeBytes}
+        pageCount={pageCount}
+        toolSlug="edit-metadata"
+        onUpdateDownloadFileName={setDownloadFileName}
+        onStartOver={resetAll}
+        onContinueEditing={() => setDownloadUrl(null)}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">
