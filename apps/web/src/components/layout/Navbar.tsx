@@ -10,23 +10,48 @@ import {
   Shield,
   User,
   X,
-  ArrowRight,
 } from "lucide-react";
-import { TOOLS, type ToolDefinition } from "@/config/tools";
+import { TOOLS } from "@/config/tools";
 import { TOOL_VISUALS } from "@/components/tools/tool-icons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { cn } from "@/lib/utils";
 
-const MEGA_MENU_GROUPS: Array<{
-  category: ToolDefinition["category"];
+const MEGA_MENU_COLUMNS: Array<{
+  id: string;
   label: string;
+  slugs: string[];
 }> = [
-    { category: "Organize", label: "Organize" },
-    { category: "Convert", label: "Convert" },
-    { category: "Edit", label: "Edit & Redact" },
-    { category: "Optimize", label: "Optimize" },
-    { category: "Security", label: "Security" },
-  ];
+  {
+    id: "organize",
+    label: "Organize PDF",
+    slugs: ["merge-pdf", "split-pdf", "organize-pages"],
+  },
+  {
+    id: "optimize",
+    label: "Optimize PDF",
+    slugs: ["compress-pdf"],
+  },
+  {
+    id: "convert-to",
+    label: "Convert to PDF",
+    slugs: ["jpg-to-pdf"],
+  },
+  {
+    id: "convert-from",
+    label: "Convert from PDF",
+    slugs: ["pdf-to-jpg"],
+  },
+  {
+    id: "edit",
+    label: "Edit PDF",
+    slugs: ["edit-pdf", "watermark-pdf", "page-numbers", "edit-metadata"],
+  },
+  {
+    id: "security",
+    label: "PDF Security",
+    slugs: ["protect-pdf", "unlock-pdf"],
+  },
+];
 
 export function Navbar() {
   const pathname = usePathname();
@@ -34,7 +59,24 @@ export function Navbar() {
   const [userRole, setUserRole] = useState<string | null>(null);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expandedMobileGroup, setExpandedMobileGroup] = useState<string | null>("organize");
   const megaMenuRef = useRef<HTMLDivElement>(null);
+  const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const openMegaMenu = () => {
+    if (hoverCloseTimerRef.current) {
+      clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+    setMegaMenuOpen(true);
+  };
+
+  const scheduleCloseMegaMenu = () => {
+    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+    hoverCloseTimerRef.current = setTimeout(() => {
+      setMegaMenuOpen(false);
+    }, 120);
+  };
 
   useEffect(() => {
     fetch("/api/v1/auth/me", { credentials: "include" })
@@ -78,11 +120,15 @@ export function Navbar() {
     };
   }, []);
 
-  const isHome = pathname === "/";
-  const isPricing = pathname === "/pricing";
   const isMerge = pathname === "/tools/merge-pdf";
-  const isContact = pathname === "/contact";
-  const isTools = (pathname === "/tools" || pathname.startsWith("/tools/")) && !isMerge;
+  const isSplit = pathname === "/tools/split-pdf";
+  const isCompress = pathname === "/tools/compress-pdf";
+  const isPricing = pathname === "/pricing";
+  const isTools =
+    (pathname === "/tools" || pathname.startsWith("/tools/")) &&
+    !isMerge &&
+    !isSplit &&
+    !isCompress;
 
   return (
     <header
@@ -107,106 +153,74 @@ export function Navbar() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="Main navigation">
-            <button
-              type="button"
-              onClick={() => setMegaMenuOpen((prev) => !prev)}
-              aria-expanded={megaMenuOpen}
-              aria-controls="tools-mega-menu"
-              className={cn(
-                "group relative inline-flex items-center gap-1.5 py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md cursor-pointer",
-                isTools
-                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
-                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
-              )}
-            >
-              <span className="relative flex items-center gap-1.5 pb-1">
-                <span>All Tools</span>
-                <ChevronDown
-                  className={cn(
-                    "size-4 transition-transform duration-150 text-current",
-                    megaMenuOpen && "rotate-180"
-                  )}
-                />
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
-                    isTools
-                      ? "scale-x-100"
-                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
-                  )}
-                />
-              </span>
-            </button>
+            {[
+              { href: "/tools/merge-pdf", label: "Merge PDF", active: isMerge },
+              { href: "/tools/split-pdf", label: "Split PDF", active: isSplit },
+              { href: "/tools/compress-pdf", label: "Compress PDF", active: isCompress },
+              { href: "/pricing", label: "Pricing", active: isPricing },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "group relative inline-flex items-center py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md whitespace-nowrap",
+                  item.active
+                    ? "text-[#2563EB] dark:text-blue-400 font-semibold"
+                    : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
+                )}
+              >
+                <span className="relative pb-1">
+                  <span>{item.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
+                      item.active
+                        ? "scale-x-100"
+                        : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                    )}
+                  />
+                </span>
+              </Link>
+            ))}
 
-            <Link
-              href="/tools/merge-pdf"
-              className={cn(
-                "group relative inline-flex items-center py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md",
-                isMerge
-                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
-                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
-              )}
+            <div
+              onMouseEnter={openMegaMenu}
+              onMouseLeave={scheduleCloseMegaMenu}
+              className="relative flex items-center"
             >
-              <span className="relative pb-1">
-                <span>Merge PDF</span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
-                    isMerge
-                      ? "scale-x-100"
-                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
-                  )}
-                />
-              </span>
-            </Link>
-
-            <Link
-              href="/pricing"
-              className={cn(
-                "group relative inline-flex items-center py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md",
-                isPricing
-                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
-                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
-              )}
-            >
-              <span className="relative pb-1">
-                <span>Pricing</span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
-                    isPricing
-                      ? "scale-x-100"
-                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
-                  )}
-                />
-              </span>
-            </Link>
-
-            <Link
-              href="/contact"
-              className={cn(
-                "group relative inline-flex items-center py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md",
-                isContact
-                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
-                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
-              )}
-            >
-              <span className="relative pb-1">
-                <span>Contact Us</span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
-                    isContact
-                      ? "scale-x-100"
-                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
-                  )}
-                />
-              </span>
-            </Link>
+              <button
+                type="button"
+                onClick={() => setMegaMenuOpen((prev) => !prev)}
+                aria-expanded={megaMenuOpen}
+                aria-controls="tools-mega-menu"
+                className={cn(
+                  "group relative inline-flex items-center gap-1.5 py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md cursor-pointer whitespace-nowrap",
+                  isTools || megaMenuOpen
+                    ? "text-[#2563EB] dark:text-blue-400 font-semibold"
+                    : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
+                )}
+              >
+                <span className="relative flex items-center gap-1.5 pb-1">
+                  <span>All Tools</span>
+                  <ChevronDown
+                    className={cn(
+                      "size-4 transition-transform duration-150 text-current",
+                      megaMenuOpen && "rotate-180"
+                    )}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
+                      isTools
+                        ? "scale-x-100"
+                        : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                    )}
+                  />
+                </span>
+              </button>
+            </div>
           </nav>
         </div>
 
@@ -298,40 +312,30 @@ export function Navbar() {
       {megaMenuOpen && (
         <div
           id="tools-mega-menu"
-          className="hidden md:block absolute left-0 right-0 top-full border-b border-slate-200/90 dark:border-white/[0.08] bg-white/95 dark:bg-[#0D111D]/95 backdrop-blur-2xl shadow-xl dark:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.7)]"
+          onMouseEnter={openMegaMenu}
+          onMouseLeave={scheduleCloseMegaMenu}
+          className="hidden md:block absolute left-1/2 -translate-x-1/2 top-full pt-2.5 w-[96vw] max-w-[1800px] z-50"
         >
-          <div className="w-full px-5 sm:px-6 md:px-8 xl:px-10 py-6">
-            <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-200/80 dark:border-white/[0.08]">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                  All 12 PDF Tools
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Client-first local execution & isolated server engines
-                </span>
-              </div>
-              <Link
-                href="/#tools-explorer"
-                onClick={() => setMegaMenuOpen(false)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-              >
-                <span>Open Tools Explorer</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </div>
+          <div className="relative rounded-2xl bg-white dark:bg-[#0D111D] border border-slate-200/90 dark:border-white/[0.1] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.8)] p-8 lg:p-9">
+            {/* Centered Top Pointer / Notch */}
+            <div
+              aria-hidden="true"
+              className="absolute -top-[7px] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rotate-45 bg-white dark:bg-[#0D111D] border-l border-t border-slate-200/90 dark:border-white/[0.1]"
+            />
 
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-6">
-              {MEGA_MENU_GROUPS.map((group) => {
-                const groupTools = TOOLS.filter(
-                  (t) => t.category === group.category
-                );
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 xl:gap-8">
+              {MEGA_MENU_COLUMNS.map((col) => {
+                const colTools = col.slugs
+                  .map((slug) => TOOLS.find((t) => t.slug === slug))
+                  .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
                 return (
-                  <div key={group.category} className="flex flex-col gap-2.5">
-                    <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-2">
-                      {group.label}
+                  <div key={col.id} className="flex flex-col">
+                    <h3 className="text-[15px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-4 px-2.5">
+                      {col.label}
                     </h3>
-                    <div className="flex flex-col gap-1">
-                      {groupTools.map((tool) => {
+                    <div className="flex flex-col gap-3">
+                      {colTools.map((tool) => {
                         const visual = TOOL_VISUALS[tool.slug];
                         const Icon = visual?.icon;
                         return (
@@ -339,17 +343,17 @@ export function Navbar() {
                             key={tool.slug}
                             href={`/tools/${tool.slug}`}
                             onClick={() => setMegaMenuOpen(false)}
-                            className="group flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors"
+                            className="group flex items-center gap-3 min-h-[42px] px-2.5 py-2 rounded-lg hover:bg-blue-50/80 dark:hover:bg-blue-500/10 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                           >
                             <div
                               className={cn(
-                                "size-8 rounded-lg flex items-center justify-center text-white shrink-0 shadow-xs",
-                                visual?.iconBg || "bg-blue-600"
+                                "w-6 h-6 rounded-md flex items-center justify-center text-white shrink-0",
+                                visual?.iconBg || "bg-[#2563EB]"
                               )}
                             >
-                              {Icon && <Icon className="size-4" />}
+                              {Icon && <Icon className="size-3.5" />}
                             </div>
-                            <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                            <span className="text-[15px] font-medium text-[#161616] dark:text-slate-200 group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors duration-150 leading-snug">
                               {tool.name}
                             </span>
                           </Link>
@@ -366,7 +370,7 @@ export function Navbar() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200/80 dark:border-white/[0.08] bg-white/95 dark:bg-[#0D111D]/95 backdrop-blur-xl max-h-[calc(100vh-3.5rem)] overflow-y-auto">
+        <div className="md:hidden border-t border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D111D] max-h-[calc(100vh-4.75rem)] overflow-y-auto">
           <div className="px-4 py-4 space-y-5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -375,62 +379,104 @@ export function Navbar() {
               <ThemeToggle showLabel />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <Link
-                href="/#tools-explorer"
-                className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-semibold text-slate-900 dark:text-white text-center"
+                href="/tools/merge-pdf"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg bg-[#2563EB] text-xs font-semibold text-white text-center"
               >
-                All Tools
+                Merge PDF
+              </Link>
+              <Link
+                href="/tools/split-pdf"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-semibold text-[#161616] dark:text-white text-center"
+              >
+                Split PDF
+              </Link>
+              <Link
+                href="/tools/compress-pdf"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-semibold text-[#161616] dark:text-white text-center"
+              >
+                Compress PDF
               </Link>
               <Link
                 href="/pricing"
-                className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-semibold text-slate-900 dark:text-white text-center"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-semibold text-[#161616] dark:text-white text-center"
               >
                 Pricing
               </Link>
               <Link
-                href="/tools/edit-pdf"
-                className="px-3 py-2 rounded-lg bg-blue-600 text-xs font-semibold text-white text-center"
+                href="/#tools-explorer"
+                onClick={() => setMobileMenuOpen(false)}
+                className="col-span-2 sm:col-span-1 px-3 py-2.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-semibold text-[#161616] dark:text-white text-center"
               >
-                Edit PDF
-              </Link>
-              <Link
-                href="/contact"
-                className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-xs font-semibold text-slate-900 dark:text-white text-center"
-              >
-                Support
+                All Tools
               </Link>
             </div>
 
+            {/* Expandable Tool Categories */}
             <div className="space-y-2">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                Quick Tools
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                {TOOLS.map((tool) => {
-                  const visual = TOOL_VISUALS[tool.slug];
-                  const Icon = visual?.icon;
-                  return (
-                    <Link
-                      key={tool.slug}
-                      href={`/tools/${tool.slug}`}
-                      className="flex items-center gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/60 dark:bg-white/[0.03]"
+              {MEGA_MENU_COLUMNS.map((col) => {
+                const isExpanded = expandedMobileGroup === col.id;
+                const colTools = col.slugs
+                  .map((slug) => TOOLS.find((t) => t.slug === slug))
+                  .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+                return (
+                  <div
+                    key={col.id}
+                    className="rounded-xl border border-slate-200/80 dark:border-white/[0.08] overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() =>
+                        setExpandedMobileGroup((prev) =>
+                          prev === col.id ? null : col.id
+                        )
+                      }
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 bg-slate-50/70 dark:bg-white/[0.03]"
                     >
-                      <div
+                      <span>{col.label}</span>
+                      <ChevronDown
                         className={cn(
-                          "size-7 rounded-lg flex items-center justify-center text-white shrink-0",
-                          visual?.iconBg || "bg-blue-600"
+                          "size-4 transition-transform duration-150",
+                          isExpanded && "rotate-180"
                         )}
-                      >
-                        {Icon && <Icon className="size-3.5" />}
+                      />
+                    </button>
+                    {isExpanded && (
+                      <div className="p-2 space-y-1 bg-white dark:bg-[#0D111D]">
+                        {colTools.map((tool) => {
+                          const visual = TOOL_VISUALS[tool.slug];
+                          const Icon = visual?.icon;
+                          return (
+                            <Link
+                              key={tool.slug}
+                              href={`/tools/${tool.slug}`}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className="flex items-center gap-3 min-h-[42px] px-2.5 py-2 rounded-lg hover:bg-blue-50/80 dark:hover:bg-blue-500/10 text-[#161616] dark:text-slate-200 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors"
+                            >
+                              <div
+                                className={cn(
+                                  "w-6 h-6 rounded-md flex items-center justify-center text-white shrink-0",
+                                  visual?.iconBg || "bg-[#2563EB]"
+                                )}
+                              >
+                                {Icon && <Icon className="size-3.5" />}
+                              </div>
+                              <span className="text-sm font-medium">{tool.name}</span>
+                            </Link>
+                          );
+                        })}
                       </div>
-                      <span className="text-xs font-medium text-slate-900 dark:text-white truncate">
-                        {tool.name}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {isAuthenticated && userRole === "admin" && (

@@ -402,6 +402,9 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 - [2026-11-26] Global Back-to-Top Button & Complete Technical SEO Optimization:
   - `BackToTopButton.tsx`: Globally mounted in `layout.tsx` (`right: 24px`, `bottom: 100px`, `> 300px` scroll threshold, `rAF` throttled, `prefers-reduced-motion` aware); removed TOC and duplicate Back-to-Top from `LegalPageLayout.tsx`.
   - SEO Architecture (`src/config/seo.ts`, `ToolSeoContent.tsx`, `opengraph-image.tsx`, `docs/SEO-STRATEGY.md`): Unique keyword-targeted metadata, crawlable how-to/feature/FAQ/related-tool content on all 12 tool routes, Schema.org JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`, `BreadcrumbList`, `FAQPage`), `noindex` on auth/admin routes, canonicalized legacy legal aliases, and GSC/GA4 env readiness.
+- [2026-11-26] Header Mega Menu & Navigation Order Redesign (`Navbar.tsx`):
+  - Redesigned `All Tools` Mega Menu (`96vw`, `max-w-[1800px]`, 6 columns matching actual 12 tools, centered top pointer, 24px colored icons, `#2563EB` hover states, Light/Dark theme support, mobile expandable sections).
+  - Reordered main navigation to: `Merge PDF`, `Split PDF`, `Compress PDF`, `Pricing`, `All Tools` (removed `Contact Us` from header; kept in Footer).
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

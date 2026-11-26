@@ -343,6 +343,9 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
     - [x] `BackToTopButton` fixed at `right: 24px`, `bottom: 100px`, appearing after 300px scroll with `requestAnimationFrame` throttling and `prefers-reduced-motion` support; removed duplicate buttons from `LegalPageLayout.tsx` and removed TOC from legal pages.
     - [x] Centralized tool SEO profiles (`src/config/seo.ts`) + crawlable `ToolSeoContent.tsx` (how-to steps, features, use cases, FAQs, related tools) + `SoftwareApplication`/`BreadcrumbList`/`FAQPage` JSON-LD on all 12 `/tools/[slug]` pages.
     - [x] Homepage `Organization` + `WebSite` JSON-LD, dynamic `opengraph-image.tsx`, `pricing` metadata, `noindex` on `/login`, `/register`, `/account`, `/admin`, canonicalization on legacy `/privacy`, `/terms`, `/refund`, GSC/GA4 env hooks, updated `robots.ts`, and `docs/SEO-STRATEGY.md`.
+  - [x] Header Mega Menu & Navigation Order Redesign (`Navbar.tsx`):
+    - [x] Reference-style 6-column Mega Menu (`Organize PDF`, `Optimize PDF`, `Convert to PDF`, `Convert from PDF`, `Edit PDF`, `PDF Security`) with centered top pointer, 24px colored square icons, hover bridge, and mobile expandable categories.
+    - [x] Updated main navigation order to `Merge PDF`, `Split PDF`, `Compress PDF`, `Pricing`, `All Tools` (mega menu); removed `Contact Us` from main header (kept in Footer and `/contact`).
 
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.
