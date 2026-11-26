@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, ShieldCheck, HardDriveDownload, FileText } from "lucide-react";
+import { ChevronRight, HardDriveDownload, FileText } from "lucide-react";
 import { TOOLS } from "@/config/tools";
 import { TOOL_VISUALS } from "@/components/tools/tool-icons";
 import { Badge } from "@/components/ui/badge";
@@ -157,12 +157,7 @@ export default function ToolPage({ params }: ToolPageProps) {
 
         <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
           <Badge variant="mono">{tool.category}</Badge>
-          {isBrowserTool ? (
-            <Badge variant="success" className="font-mono text-[11px]">
-              <ShieldCheck className="size-3" />
-              Browser Sandbox • 0 KB Uploaded
-            </Badge>
-          ) : (
+          {!isBrowserTool && (
             <Badge variant="default" className="font-mono text-[11px]">
               <HardDriveDownload className="size-3" />
               Server Engine • 60 Min Auto-Purge
