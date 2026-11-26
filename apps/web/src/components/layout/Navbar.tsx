@@ -86,42 +86,42 @@ export function Navbar() {
   return (
     <header
       ref={megaMenuRef}
-      className="sticky top-0 w-full z-50 backdrop-blur-xl bg-white/85 dark:bg-surface/80 border-b border-slate-200/80 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none transition-all"
+      className="sticky top-0 w-full z-50 backdrop-blur-xl bg-white/90 dark:bg-[#0D111D]/85 border-b border-slate-200/80 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none transition-all"
     >
-      <div className="h-14 sm:h-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="h-[76px] lg:h-20 w-full px-5 sm:px-6 md:px-8 xl:px-10 flex items-center justify-between gap-4">
         {/* Left: Brand & Primary Nav */}
-        <div className="flex items-center gap-6 lg:gap-8 shrink-0">
+        <div className="flex items-center gap-6 lg:gap-8 xl:gap-10 shrink-0">
           <Link
             href="/"
-            className="flex items-center gap-2 sm:gap-2.5 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+            className="flex items-center gap-2.5 sm:gap-3 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-blue-500 dark:to-indigo-600 p-[1px] shadow-sm dark:shadow-glow-blue flex items-center justify-center">
-              <div className="w-full h-full bg-white dark:bg-[#0D111D] rounded-[10px] sm:rounded-[11px] flex items-center justify-center shadow-inner dark:shadow-none">
-                <Layers className="size-[18px] sm:size-5 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-blue-500 dark:to-indigo-600 p-[1px] shadow-sm dark:shadow-glow-blue flex items-center justify-center">
+              <div className="w-full h-full bg-white dark:bg-[#0D111D] rounded-[11px] flex items-center justify-center shadow-inner dark:shadow-none">
+                <Layers className="size-5 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" />
               </div>
             </div>
-            <span className="font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:bg-gradient-to-r dark:from-white dark:via-slate-100 dark:to-slate-400 dark:bg-clip-text dark:text-transparent">
+            <span className="font-bold text-lg sm:text-xl tracking-tight text-slate-900 dark:bg-gradient-to-r dark:from-white dark:via-slate-100 dark:to-slate-400 dark:bg-clip-text dark:text-transparent">
               PDFFlow
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1.5" aria-label="Main navigation">
+          <nav className="hidden md:flex items-center gap-1.5 lg:gap-2.5" aria-label="Main navigation">
             <button
               type="button"
               onClick={() => setMegaMenuOpen((prev) => !prev)}
               aria-expanded={megaMenuOpen}
               aria-controls="tools-mega-menu"
               className={cn(
-                "inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                "inline-flex items-center gap-1.5 px-3.5 py-2 text-[15px] font-semibold rounded-xl transition-all",
                 megaMenuOpen || isHome
                   ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 shadow-sm dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-on-surface-variant dark:hover:text-white dark:hover:bg-white/[0.04]"
+                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
               )}
             >
               <span>All Tools</span>
               <ChevronDown
                 className={cn(
-                  "size-3.5 transition-transform duration-150",
+                  "size-4 transition-transform duration-150",
                   megaMenuOpen && "rotate-180"
                 )}
               />
@@ -130,10 +130,10 @@ export function Navbar() {
             <Link
               href="/tools/merge-pdf"
               className={cn(
-                "px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all",
+                "px-3.5 py-2 text-[15px] font-medium rounded-xl transition-all",
                 isMerge
-                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-on-surface-variant dark:hover:text-white dark:hover:bg-white/[0.04]"
+                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 font-semibold dark:text-white dark:bg-white/[0.08] dark:border-white/10"
+                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
               )}
             >
               Merge PDF
@@ -142,10 +142,10 @@ export function Navbar() {
             <Link
               href="/pricing"
               className={cn(
-                "px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all",
+                "px-3.5 py-2 text-[15px] font-medium rounded-xl transition-all",
                 isPricing
-                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-on-surface-variant dark:hover:text-white dark:hover:bg-white/[0.04]"
+                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 font-semibold dark:text-white dark:bg-white/[0.08] dark:border-white/10"
+                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
               )}
             >
               Pricing
@@ -154,10 +154,10 @@ export function Navbar() {
             <Link
               href="/contact"
               className={cn(
-                "px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all",
+                "px-3.5 py-2 text-[15px] font-medium rounded-xl transition-all",
                 isContact
-                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-on-surface-variant dark:hover:text-white dark:hover:bg-white/[0.04]"
+                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 font-semibold dark:text-white dark:bg-white/[0.08] dark:border-white/10"
+                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
               )}
             >
               Support
@@ -166,25 +166,25 @@ export function Navbar() {
         </div>
 
         {/* Right: Theme Switch, Auth, App Launcher, Mobile Menu */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          <ThemeToggle className="hidden sm:inline-flex" />
+        <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 shrink-0">
+          <ThemeToggle className="hidden sm:inline-flex size-10 rounded-xl" />
 
           {isAuthenticated ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {userRole === "admin" && (
                 <Link
                   href="/admin"
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[14px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
                 >
-                  <Shield className="size-3.5 text-blue-600 dark:text-blue-400" />
+                  <Shield className="size-4 text-blue-600 dark:text-blue-400" />
                   <span>Admin</span>
                 </Link>
               )}
               <Link
                 href="/account"
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-white font-semibold text-xs sm:text-sm shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500"
+                className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white font-semibold text-[15px] shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500"
               >
-                <User className="size-3.5" />
+                <User className="size-4" />
                 <span>Account</span>
               </Link>
             </div>
@@ -192,13 +192,13 @@ export function Navbar() {
             <>
               <Link
                 href="/login"
-                className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-on-surface-variant hover:text-slate-900 dark:hover:text-white transition-colors px-2.5 sm:px-3 py-1.5"
+                className="text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors px-3 sm:px-3.5 py-2 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.05]"
               >
                 Login
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center justify-center px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-xl text-white font-bold text-xs sm:text-sm shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500"
+                className="inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white font-semibold text-[15px] shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500"
               >
                 Sign up
               </Link>
@@ -211,7 +211,7 @@ export function Navbar() {
             onClick={() => setMegaMenuOpen((prev) => !prev)}
             aria-label="Open tools launcher"
             aria-expanded={megaMenuOpen}
-            className="hidden sm:flex w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.08] items-center justify-center text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+            className="hidden sm:flex size-10 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.08] items-center justify-center text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
           >
             <svg
               width="18"
@@ -238,7 +238,7 @@ export function Navbar() {
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
-            className="md:hidden inline-flex items-center justify-center p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-on-surface-variant hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors"
+            className="md:hidden inline-flex items-center justify-center size-10 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors"
           >
             {mobileMenuOpen ? (
               <X className="size-5" />
@@ -255,7 +255,7 @@ export function Navbar() {
           id="tools-mega-menu"
           className="hidden md:block absolute left-0 right-0 top-full border-b border-slate-200/90 dark:border-white/[0.08] bg-white/95 dark:bg-[#0D111D]/95 backdrop-blur-2xl shadow-xl dark:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.7)]"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="w-full px-5 sm:px-6 md:px-8 xl:px-10 py-6">
             <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-200/80 dark:border-white/[0.08]">
               <div className="flex items-center gap-3">
                 <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
