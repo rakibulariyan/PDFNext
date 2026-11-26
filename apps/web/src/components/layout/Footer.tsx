@@ -56,6 +56,26 @@ export function Footer() {
 
           <div className="flex flex-col gap-3">
             <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
+              Company
+            </h3>
+            <ul className="flex flex-col gap-2">
+              <li>
+                <FooterLink href="/">Home</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="/#privacy-architecture">About Us</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="/contact">Contact Us</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="/pricing">FAQ</FooterLink>
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
               PDF Tools
             </h3>
             <ul className="flex flex-col gap-2">
@@ -96,24 +116,7 @@ export function Footer() {
 
           <div className="flex flex-col gap-3">
             <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
-              Privacy &amp; Security
-            </h3>
-            <ul className="flex flex-col gap-2">
-              <li>
-                <FooterLink href="/#privacy-architecture">Local Architecture</FooterLink>
-              </li>
-              <li>
-                <FooterLink href="/tools/protect-pdf">AES-256 Encryption</FooterLink>
-              </li>
-              <li>
-                <FooterLink href="/refund">Refund Policy</FooterLink>
-              </li>
-            </ul>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
-              Legal &amp; Support
+              Legal
             </h3>
             <ul className="flex flex-col gap-2">
               <li>
@@ -123,7 +126,7 @@ export function Footer() {
                 <FooterLink href="/terms">Terms of Service</FooterLink>
               </li>
               <li>
-                <FooterLink href="/contact">Contact Support</FooterLink>
+                <FooterLink href="/refund">Refund Policy</FooterLink>
               </li>
             </ul>
             <div className="flex items-center gap-3 pt-2 text-slate-500 dark:text-slate-400">

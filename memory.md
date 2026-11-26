@@ -382,7 +382,7 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 - [2026-11-26] Navigation Active State, Merge Workspace & Footer Link Interactions:
   - Header Navigation (`Navbar.tsx`): Decoupled active state from `isHome` and `megaMenuOpen`. Strict route-based active state (`isTools`, `isMerge`, `isPricing`, `isContact`). 2px blue center-outward animated underline (250ms ease), default `#161616` and brand blue `#2563EB`.
   - Merge PDF Workspace (`MergePdfTool.tsx`, `DocumentPreviewCard.tsx`): Aligned with reference screen layout; paper-like clean thumbnails with hover-only drag handles (no top-left badge overlays), brand blue floating Add button (`#2563EB` with document count badge), alphabetical sort button (`ArrowDownAZ`), `#F4F5F8` canvas, centered header, instruction callout box, and bottom Merge PDF action button in website blue.
-  - Global Footer Link Interactions (`Footer.tsx`): Reusable `FooterLink` component matching navigation 250ms center-outward 2px blue underline animation across all 4 footer columns with reduced-motion support, theme-aware tokens, and accessible focus rings.
+  - Global Footer Link Interactions & Restructuring (`Footer.tsx`): Reusable `FooterLink` component matching navigation 250ms center-outward 2px blue underline animation; restructured columns to Brand, Company (Home, About Us, Contact Us, FAQ), PDF Tools, Product, and Legal (incorporating Refund Policy); removed Privacy & Security column.
   - Verification: `tsc --noEmit` passed with 0 errors, `npm run test:web` (all 35 tests passed).
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing

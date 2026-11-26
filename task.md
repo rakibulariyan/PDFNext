@@ -320,7 +320,7 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] Backend test suite: `pytest` (43/43 passed).
   - [x] Navigation & Header active state overhaul (`Navbar.tsx`): Route-based active detection decoupled from hover and `megaMenuOpen` states, animated 2px center-outward underline (250ms ease), default `#161616` and brand blue `#2563EB`.
   - [x] Merge PDF Workspace & Action Panel (`MergePdfTool.tsx`, `DocumentPreviewCard.tsx`): Matched reference screen layout with paper-like cards (clean previews without index badge overlays), floating Add button (`#2563EB` with file count badge), alphabetical sort button (`ArrowDownAZ`), clean canvas (`#F4F5F8`), centered header, instruction callout box, and bottom Merge PDF action button in website blue.
-  - [x] Global Footer link interaction alignment (`Footer.tsx`): Reusable `FooterLink` component matching navigation 250ms center-outward 2px blue underline animation across all 4 footer columns with reduced-motion and accessible focus support.
+  - [x] Global Footer link interaction alignment & column restructuring (`Footer.tsx`): Reusable `FooterLink` component matching navigation 250ms center-outward 2px blue underline animation across all footer columns; restructured layout with new Company column (Home, About Us, Contact Us, FAQ), PDF Tools, Product, and Legal (including Refund Policy); removed redundant Privacy & Security column.
 
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.
