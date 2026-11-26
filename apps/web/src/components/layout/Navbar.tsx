@@ -11,8 +11,6 @@ import {
   User,
   X,
   ArrowRight,
-  Zap,
-  Server,
 } from "lucide-react";
 import { TOOLS, type ToolDefinition } from "@/config/tools";
 import { TOOL_VISUALS } from "@/components/tools/tool-icons";
@@ -306,26 +304,9 @@ export function Navbar() {
                             >
                               {Icon && <Icon className="size-4" />}
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                                  {tool.name}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1 text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                                {tool.mode === "browser" ? (
-                                  <>
-                                    <Zap className="size-2.5 text-emerald-600 dark:text-emerald-400" />
-                                    <span>Local</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Server className="size-2.5 text-blue-600 dark:text-blue-400" />
-                                    <span>Server</span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                              {tool.name}
+                            </span>
                           </Link>
                         );
                       })}
