@@ -1,9 +1,11 @@
 import os
+import tempfile
 import uuid
+import zipfile
 from datetime import datetime, timezone, timedelta
-from typing import Optional, Dict, Any, Tuple
+from typing import Optional, Dict, Any, List
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from app.db.session import get_db
@@ -14,6 +16,7 @@ from app.models.guest_session import GuestSession
 from app.models.tool import Tool
 from app.models.job import Job
 from app.models.job_file import JobFile
+from app.services.entitlements import get_tool_feature_access, get_user_entitlements
 from app.services.storage import delete_storage_file, ensure_storage_dirs, EXTENSION_MIME_TYPES
 from app.queue.redis import get_queue
 from app.worker import process_job_task
@@ -55,6 +58,86 @@ class CreateJobRequest(BaseModel):
     password: Optional[str] = None
     preset: Optional[str] = "ebook"
     html_content: Optional[str] = None
+    ocr: Optional[bool] = False
+
+
+class BatchZipRequest(BaseModel):
+    job_ids: List[uuid.UUID]
+
+
+@router.get("/tool-options/{tool_slug}")
+def get_tool_options_entitlements(
+    tool_slug: str,
+    caller: CallerIdentity = Depends(get_caller_identity),
+    db: Session = Depends(get_db),
+):
+    """Returns centralized feature access levels (FREE | PREMIUM) for a tool."""
+    access = get_tool_feature_access(tool_slug)
+    user_has_premium = False
+    if caller.is_user and caller.user:
+        ent = get_user_entitlements(db, caller.user.id)
+        user_has_premium = ent.get("tier") == "pro"
+    return {
+        "tool_slug": tool_slug,
+        "features": access,
+        "user_has_premium": user_has_premium,
+    }
+
+
+@router.post("/batch-zip")
+def download_batch_zip(
+    req: BatchZipRequest,
+    background_tasks: BackgroundTasks,
+    caller: CallerIdentity = Depends(get_caller_identity),
+    db: Session = Depends(get_db),
+):
+    """Packages multiple authorized completed job outputs into a single ZIP archive."""
+    if not req.job_ids or len(req.job_ids) > 30:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": {"code": "INVALID_BATCH", "message": "Provide between 1 and 30 job IDs."}},
+        )
+
+    files_to_zip: List[tuple[str, str]] = []
+    used_names: Dict[str, int] = {}
+
+    for jid in req.job_ids:
+        job = get_authorized_job(jid, caller, db)
+        if not job or job.status != "completed":
+            continue
+        output_file = (
+            db.query(JobFile)
+            .filter(JobFile.job_id == jid, JobFile.role == "output", JobFile.deleted_at.is_(None))
+            .first()
+        )
+        if not output_file or not os.path.exists(output_file.storage_path):
+            continue
+
+        raw_name = os.path.basename(output_file.original_name or f"{jid}.docx")
+        base, ext = os.path.splitext(raw_name)
+        count = used_names.get(raw_name, 0) + 1
+        used_names[raw_name] = count
+        arcname = raw_name if count == 1 else f"{base} ({count}){ext}"
+        files_to_zip.append((output_file.storage_path, arcname))
+
+    if not files_to_zip:
+        raise HTTPException(
+            status_code=404,
+            detail={"error": {"code": "NO_OUTPUT_FILES", "message": "No completed output files available for ZIP."}},
+        )
+
+    fd, zip_path = tempfile.mkstemp(suffix=".zip")
+    os.close(fd)
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for disk_path, arcname in files_to_zip:
+            zf.write(disk_path, arcname=arcname)
+
+    background_tasks.add_task(delete_storage_file, zip_path)
+    return FileResponse(
+        path=zip_path,
+        media_type="application/zip",
+        filename="pdfflow_converted_word_files.zip",
+    )
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_job(
@@ -108,6 +191,26 @@ def create_job(
             detail={"error": {"code": "INVALID_FILE_PATH", "message": "Uploaded file does not exist."}},
         )
 
+    # Check future-ready feature entitlement (currently FREE by default)
+    if req.tool_slug == "pdf-to-word" and req.ocr:
+        access = get_tool_feature_access("pdf-to-word")
+        if access.get("ocr") == "PREMIUM":
+            has_pro = (
+                caller.is_user
+                and caller.user is not None
+                and get_user_entitlements(db, caller.user.id).get("tier") == "pro"
+            )
+            if not has_pro:
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "error": {
+                            "code": "PREMIUM_REQUIRED",
+                            "message": "OCR PDF-to-Word conversion requires a Pro subscription.",
+                        }
+                    },
+                )
+
     # Validate password requirements for security tools
     if req.tool_slug == "protect-pdf" and not req.password:
         raise HTTPException(
@@ -154,6 +257,7 @@ def create_job(
     options = {
         "password": req.password,
         "preset": req.preset or "ebook",
+        "ocr": bool(req.ocr),
     }
 
     # Enqueue to Redis via RQ (or run inline if redis is unavailable in test)

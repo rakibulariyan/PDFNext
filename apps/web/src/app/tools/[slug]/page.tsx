@@ -18,6 +18,7 @@ import { PageNumbersTool } from "@/components/tools/PageNumbersTool";
 import { EditMetadataTool } from "@/components/tools/EditMetadataTool";
 import { EditPdfTool } from "@/components/tools/EditPdfTool";
 import { OcrPdfTool } from "@/components/tools/OcrPdfTool";
+import { PdfToWordTool } from "@/components/tools/PdfToWordTool";
 import { ServerJobTool } from "@/components/tools/ServerJobTool";
 
 interface ToolPageProps {
@@ -102,11 +103,12 @@ export default function ToolPage({ params }: ToolPageProps) {
         return <EditPdfTool />;
       case "ocr-pdf":
         return <OcrPdfTool />;
+      case "pdf-to-word":
+        return <PdfToWordTool />;
       case "word-to-pdf":
       case "powerpoint-to-pdf":
       case "excel-to-pdf":
       case "html-to-pdf":
-      case "pdf-to-word":
       case "pdf-to-powerpoint":
       case "pdf-to-excel":
       case "compress-pdf":

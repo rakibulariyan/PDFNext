@@ -1,8 +1,24 @@
+import os
 import uuid
 from datetime import datetime, timezone
-from typing import Dict, Any
+from typing import Dict, Any, Literal
 from sqlalchemy.orm import Session
 from app.models.subscription import Subscription
+
+AccessLevel = Literal["FREE", "PREMIUM"]
+
+# Centralized tool feature entitlement configuration.
+# Change PDFFLOW_PDF_TO_WORD_OCR_ACCESS=PREMIUM in environment to gate OCR behind Pro later.
+DEFAULT_TOOL_FEATURE_ACCESS: Dict[str, Dict[str, AccessLevel]] = {
+    "pdf-to-word": {
+        "no_ocr": "FREE",
+        "ocr": "PREMIUM" if os.getenv("PDFFLOW_PDF_TO_WORD_OCR_ACCESS", "FREE").upper() == "PREMIUM" else "FREE",
+    }
+}
+
+
+def get_tool_feature_access(tool_slug: str) -> Dict[str, AccessLevel]:
+    return DEFAULT_TOOL_FEATURE_ACCESS.get(tool_slug, {})
 
 FREE_TIER_ENTITLEMENTS: Dict[str, Any] = {
     "tier": "free",

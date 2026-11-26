@@ -102,7 +102,12 @@ def process_job_task(
             elif tool_slug == "html-to-pdf":
                 output_size = html_to_pdf(input_file.storage_path, output_path)
             elif tool_slug == "pdf-to-word":
-                output_size = pdf_to_word(input_file.storage_path, output_path)
+                use_ocr = bool(options.get("ocr", False))
+                job.progress = 55
+                db.commit()
+                output_size = pdf_to_word(input_file.storage_path, output_path, ocr=use_ocr)
+                job.progress = 85
+                db.commit()
             elif tool_slug == "pdf-to-powerpoint":
                 output_size = pdf_to_powerpoint(input_file.storage_path, output_path)
             elif tool_slug == "pdf-to-excel":

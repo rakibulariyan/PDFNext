@@ -519,53 +519,17 @@ def pdf_to_word(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
+    ocr: bool = False,
 ) -> int:
-    """Extracts text and tables from PDF into a valid DOCX document."""
-    try:
-        doc = DocxDocument()
-        with pdfplumber.open(input_path) as pdf:
-            total_pages = len(pdf.pages)
-            if total_pages == 0:
-                doc.add_paragraph("(Empty PDF)")
+    """Converts PDF into a layout-aware DOCX preserving typography, images, tables, columns, and headers/footers."""
+    from app.services.pdf_to_word_engine import convert_pdf_to_docx_layout
 
-            for page_idx, page in enumerate(pdf.pages):
-                if page_idx > 0:
-                    doc.add_page_break()
-
-                tables = page.extract_tables() or []
-                text = page.extract_text() or ""
-
-                if text.strip():
-                    for line in text.splitlines():
-                        cleaned = line.strip()
-                        if cleaned:
-                            doc.add_paragraph(cleaned)
-
-                for tbl in tables:
-                    clean_rows = [
-                        [cell or "" for cell in row]
-                        for row in tbl
-                        if row and any(cell is not None for cell in row)
-                    ]
-                    if not clean_rows:
-                        continue
-                    cols = max(len(r) for r in clean_rows)
-                    word_table = doc.add_table(rows=len(clean_rows), cols=cols)
-                    word_table.style = "Table Grid"
-                    for r_i, row in enumerate(clean_rows):
-                        for c_i, val in enumerate(row):
-                            word_table.cell(r_i, c_i).text = str(val).strip()
-
-        doc.save(output_path)
-    except PdfEngineError:
-        raise
-    except Exception as exc:
-        raise PdfEngineError("PROCESSING_FAILED", f"Failed to convert PDF to Word: {exc}")
-
-    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
-        raise PdfEngineError("PROCESSING_FAILED", "PDF to Word produced empty output.")
-
-    return os.path.getsize(output_path)
+    return convert_pdf_to_docx_layout(
+        input_path=input_path,
+        output_path=output_path,
+        timeout_seconds=timeout_seconds,
+        use_ocr=ocr,
+    )
 
 
 def pdf_to_powerpoint(

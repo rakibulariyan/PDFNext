@@ -1,0 +1,150 @@
+import io
+import zipfile
+from PIL import Image, ImageDraw
+from docx import Document as DocxDocument
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas as rl_canvas
+
+from app.services.entitlements import DEFAULT_TOOL_FEATURE_ACCESS
+
+
+def _make_text_pdf(text: str) -> bytes:
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=A4)
+    c.setFont("Helvetica", 12)
+    c.drawString(60, 760, text)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def _make_scanned_pdf() -> bytes:
+    img = Image.new("RGB", (400, 200), color=(248, 250, 252))
+    draw = ImageDraw.Draw(img)
+    draw.text((40, 80), "SCANNED BATCH PAGE", fill=(15, 23, 42))
+    ibuf = io.BytesIO()
+    img.save(ibuf, format="PNG")
+    ibuf.seek(0)
+
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=A4)
+    c.drawImage(ImageReader(ibuf), 50, 500, width=300, height=150)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def test_pdf_to_word_multi_file_batch_and_zip_download(client):
+    inputs = [
+        ("report.pdf", _make_text_pdf("First Batch Document"), False),
+        ("report.pdf", _make_text_pdf("Duplicate Filename Document"), False),
+        ("scanned.pdf", _make_scanned_pdf(), True),
+    ]
+
+    job_ids = []
+    for fname, pdf_bytes, use_ocr in inputs:
+        up = client.post(
+            "/api/v1/uploads",
+            files={"file": (fname, io.BytesIO(pdf_bytes), "application/pdf")},
+            data={"tool_slug": "pdf-to-word"},
+        )
+        assert up.status_code == 200
+        up_data = up.json()
+
+        jr = client.post(
+            "/api/v1/jobs",
+            json={
+                "tool_slug": "pdf-to-word",
+                "storage_path": up_data["storage_path"],
+                "original_name": fname,
+                "size_bytes": up_data["size_bytes"],
+                "ocr": use_ocr,
+            },
+        )
+        assert jr.status_code == 201
+        jid = jr.json()["job_id"]
+        job_ids.append(jid)
+
+        # Individual DOCX download works
+        dl = client.get(f"/api/v1/jobs/{jid}/download")
+        assert dl.status_code == 200
+        assert dl.content.startswith(b"PK")
+        doc = DocxDocument(io.BytesIO(dl.content))
+        assert len(doc.paragraphs) >= 1
+
+    # Batch ZIP download packages all 3 outputs with deduplicated filenames
+    zip_res = client.post("/api/v1/jobs/batch-zip", json={"job_ids": job_ids})
+    assert zip_res.status_code == 200
+    assert zip_res.headers["content-type"] == "application/zip"
+
+    with zipfile.ZipFile(io.BytesIO(zip_res.content), "r") as zf:
+        names = zf.namelist()
+        assert len(names) == 3
+        assert "report.docx" in names
+        assert "report (2).docx" in names
+        assert "scanned.docx" in names
+        for name in names:
+            doc = DocxDocument(io.BytesIO(zf.read(name)))
+            assert len(doc.paragraphs) >= 1
+
+
+def test_pdf_to_word_entitlements_free_now_and_premium_ready(client, monkeypatch):
+    # 1. Default FREE state
+    opt = client.get("/api/v1/jobs/tool-options/pdf-to-word")
+    assert opt.status_code == 200
+    assert opt.json()["features"]["no_ocr"] == "FREE"
+    assert opt.json()["features"]["ocr"] == "FREE"
+
+    pdf_bytes = _make_text_pdf("Entitlement Check")
+    up = client.post(
+        "/api/v1/uploads",
+        files={"file": ("ent.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+        data={"tool_slug": "pdf-to-word"},
+    )
+    up_data = up.json()
+
+    # Guest can use OCR when FREE
+    ok_res = client.post(
+        "/api/v1/jobs",
+        json={
+            "tool_slug": "pdf-to-word",
+            "storage_path": up_data["storage_path"],
+            "original_name": "ent.pdf",
+            "size_bytes": up_data["size_bytes"],
+            "ocr": True,
+        },
+    )
+    assert ok_res.status_code == 201
+
+    # 2. Simulate future PREMIUM configuration for OCR
+    monkeypatch.setitem(DEFAULT_TOOL_FEATURE_ACCESS["pdf-to-word"], "ocr", "PREMIUM")
+
+    opt_prem = client.get("/api/v1/jobs/tool-options/pdf-to-word")
+    assert opt_prem.json()["features"]["ocr"] == "PREMIUM"
+
+    blocked_res = client.post(
+        "/api/v1/jobs",
+        json={
+            "tool_slug": "pdf-to-word",
+            "storage_path": up_data["storage_path"],
+            "original_name": "ent.pdf",
+            "size_bytes": up_data["size_bytes"],
+            "ocr": True,
+        },
+    )
+    assert blocked_res.status_code == 403
+    assert blocked_res.json()["detail"]["error"]["code"] == "PREMIUM_REQUIRED"
+
+    # No OCR remains FREE even when OCR is PREMIUM
+    free_res = client.post(
+        "/api/v1/jobs",
+        json={
+            "tool_slug": "pdf-to-word",
+            "storage_path": up_data["storage_path"],
+            "original_name": "ent.pdf",
+            "size_bytes": up_data["size_bytes"],
+            "ocr": False,
+        },
+    )
+    assert free_res.status_code == 201
