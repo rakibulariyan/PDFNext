@@ -1,11 +1,22 @@
 import type { Metadata } from "next";
 import { HelpCircle } from "lucide-react";
 import { FaqDirectory } from "@/components/faq/FaqDirectory";
+import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
   title: "Frequently Asked Questions — PDFFlow",
   description:
     "Find answers to common questions about using PDFFlow, including browser vs. server processing, file limits, privacy, security, and Pro plans.",
+  alternates: {
+    canonical: getCanonicalUrl("/faq"),
+  },
+  openGraph: {
+    title: "Frequently Asked Questions — PDFFlow",
+    description:
+      "Answers to common questions about PDFFlow PDF tools, privacy, file limits, and pricing.",
+    url: getCanonicalUrl("/faq"),
+    type: "website",
+  },
 };
 
 export default function FaqPage() {

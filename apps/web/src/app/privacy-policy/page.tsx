@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import { LEGAL_DOCUMENTS } from "@/config/legal";
+import { LegalPageLayout } from "@/components/legal/LegalPageLayout";
+import { getCanonicalUrl } from "@/config/seo";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy — PDFFlow",
+  description:
+    "Read how PDFFlow handles data, local browser processing, server-assisted PDF compression/encryption, and 60-minute temporary file deletion.",
+  alternates: {
+    canonical: getCanonicalUrl("/privacy-policy"),
+  },
+};
+
+export default function PrivacyPolicyRoutePage() {
+  return <LegalPageLayout initialDoc={LEGAL_DOCUMENTS["privacy-policy"]} />;
+}

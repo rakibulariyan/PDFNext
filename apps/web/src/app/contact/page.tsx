@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getCanonicalUrl } from "@/config/seo";
 import {
   HelpCircle,
   Wrench,
@@ -14,6 +15,16 @@ export const metadata: Metadata = {
   title: "Contact Us — PDFFlow Support",
   description:
     "Have a question, need technical assistance, or want to share feedback? Send a message to the PDFFlow team.",
+  alternates: {
+    canonical: getCanonicalUrl("/contact"),
+  },
+  openGraph: {
+    title: "Contact Us — PDFFlow Support",
+    description:
+      "Get in touch with PDFFlow for technical support, bug reports, feature requests, or billing questions.",
+    url: getCanonicalUrl("/contact"),
+    type: "website",
+  },
 };
 
 const CONTACT_CHANNELS = [

@@ -122,13 +122,13 @@ export function Footer() {
             </h3>
             <ul className="flex flex-col gap-2.5">
               <li>
-                <FooterLink href="/privacy">Privacy Policy</FooterLink>
+                <FooterLink href="/privacy-policy">Privacy Policy</FooterLink>
               </li>
               <li>
-                <FooterLink href="/terms">Terms of Service</FooterLink>
+                <FooterLink href="/terms-of-service">Terms of Service</FooterLink>
               </li>
               <li>
-                <FooterLink href="/refund">Refund Policy</FooterLink>
+                <FooterLink href="/refund-policy">Refund Policy</FooterLink>
               </li>
             </ul>
           </div>

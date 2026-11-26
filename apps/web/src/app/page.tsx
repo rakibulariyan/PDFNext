@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ChevronRight,
@@ -13,10 +14,55 @@ import {
 } from "lucide-react";
 import { ToolsExplorer } from "@/components/home/ToolsExplorer";
 import { HomeFaqSection } from "@/components/faq/HomeFaqSection";
+import { getCanonicalUrl } from "@/config/seo";
+
+export const metadata: Metadata = {
+  title: "PDFFlow — Fast, Privacy-First Online PDF Tools & Editor",
+  description:
+    "Merge, split, compress, edit, redact, convert, and password-protect PDFs online. Most tools run locally in your browser with zero file upload and no sign-up required.",
+  alternates: {
+    canonical: getCanonicalUrl("/"),
+  },
+  openGraph: {
+    title: "PDFFlow — Fast, Privacy-First Online PDF Tools",
+    description:
+      "12+ PDF tools for merging, splitting, editing, redacting, compressing, and converting PDFs—engineered for local browser processing.",
+    url: getCanonicalUrl("/"),
+    siteName: "PDFFlow",
+    type: "website",
+  },
+};
 
 export default function HomePage() {
+  const homeJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "PDFFlow",
+      url: getCanonicalUrl("/"),
+      parentOrganization: {
+        "@type": "Organization",
+        name: "BarakWebsoft",
+        url: "https://barakwebsoft.com",
+      },
+      sameAs: ["https://github.com/rakibulariyan"],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "PDFFlow",
+      url: getCanonicalUrl("/"),
+      description:
+        "Privacy-first online PDF toolkit with browser-based local processing and isolated server engines.",
+    },
+  ];
+
   return (
     <div className="flex flex-col w-full">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+      />
       {/* Hero Section */}
       <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 sm:pt-12 sm:pb-16 lg:pt-20 lg:pb-24">
         <div className="max-w-3xl mx-auto py-4 sm:py-12 lg:py-16 flex flex-col items-center text-center">

@@ -32,6 +32,7 @@ import { ContactMessagesPanel } from "@/components/admin/support/ContactMessages
 import { EmailTemplatesPanel } from "@/components/admin/support/EmailTemplatesPanel";
 import { EmailSettingsPanel } from "@/components/admin/support/EmailSettingsPanel";
 import { NotificationLogsPanel } from "@/components/admin/support/NotificationLogsPanel";
+import { LegalContentPanel } from "@/components/admin/legal/LegalContentPanel";
 
 interface AdminStats {
   total_users: number;
@@ -99,6 +100,7 @@ export default function AdminDashboardPage() {
     | "support-templates"
     | "support-settings"
     | "support-logs"
+    | "legal-content"
   >("overview");
 
   const loadAdminData = async () => {
@@ -298,6 +300,7 @@ export default function AdminDashboardPage() {
               { id: "support-templates", label: "Email Templates", icon: Mail },
               { id: "support-settings", label: "Email Settings", icon: Settings },
               { id: "support-logs", label: "Notification Logs", icon: Bell },
+              { id: "legal-content", label: "Legal Content", icon: FileText },
             ].map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -326,6 +329,7 @@ export default function AdminDashboardPage() {
           {activeTab === "support-templates" && <EmailTemplatesPanel />}
           {activeTab === "support-settings" && <EmailSettingsPanel />}
           {activeTab === "support-logs" && <NotificationLogsPanel />}
+          {activeTab === "legal-content" && <LegalContentPanel />}
 
       {/* Tab 1: Overview */}
       {activeTab === "overview" && stats && (

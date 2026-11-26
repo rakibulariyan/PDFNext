@@ -335,6 +335,14 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
     - [x] Real SMTP dispatch & Fernet-encrypted credentials (`email_service.py`) recording every attempt in `notification_logs` (`sent`, `failed`, `skipped_unconfigured`, `skipped_inactive`).
     - [x] Admin Panel Support Management sidebar (`ContactMessagesPanel.tsx`, `EmailTemplatesPanel.tsx`, `EmailSettingsPanel.tsx`, `NotificationLogsPanel.tsx`) with stats, filters, CSV export, ticket detail & reply workflow, template preview/test, SMTP settings, and delivery logs.
     - [x] Backend tests (`tests/test_contact_support.py`): 48/48 pytest tests passing.
+  - [x] Legal Pages & Legal Content Management (`/privacy-policy`, `/terms-of-service`, `/refund-policy`, preserved `/privacy`, `/terms`, `/refund`):
+    - [x] Shared `LegalPageLayout` with breadcrumb navigation, sticky desktop TOC, collapsible mobile TOC, 860px reading width, numbered sections, back-to-top, related links, and Contact Support CTA.
+    - [x] Backend `legal_documents` & `legal_document_revisions` models, Alembic migration `b7c2d9e4a110`, public/admin APIs (`legal.py`), and `LegalContentPanel` in `/admin` with live preview, publish toggle, and revision restore.
+    - [x] Updated `Footer.tsx` Legal links and `sitemap.ts` to `/privacy-policy`, `/terms-of-service`, `/refund-policy`.
+  - [x] Global Floating Back-to-Top Button (`BackToTopButton.tsx` in `layout.tsx`) & Complete Technical SEO Optimization:
+    - [x] `BackToTopButton` fixed at `right: 24px`, `bottom: 100px`, appearing after 300px scroll with `requestAnimationFrame` throttling and `prefers-reduced-motion` support; removed duplicate buttons from `LegalPageLayout.tsx` and removed TOC from legal pages.
+    - [x] Centralized tool SEO profiles (`src/config/seo.ts`) + crawlable `ToolSeoContent.tsx` (how-to steps, features, use cases, FAQs, related tools) + `SoftwareApplication`/`BreadcrumbList`/`FAQPage` JSON-LD on all 12 `/tools/[slug]` pages.
+    - [x] Homepage `Organization` + `WebSite` JSON-LD, dynamic `opengraph-image.tsx`, `pricing` metadata, `noindex` on `/login`, `/register`, `/account`, `/admin`, canonicalization on legacy `/privacy`, `/terms`, `/refund`, GSC/GA4 env hooks, updated `robots.ts`, and `docs/SEO-STRATEGY.md`.
 
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.

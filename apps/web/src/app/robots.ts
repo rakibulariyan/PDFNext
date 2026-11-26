@@ -1,8 +1,7 @@
 import { MetadataRoute } from "next";
+import { SITE_URL } from "@/config/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://pdfflow.com";
-
   return {
     rules: [
       {
@@ -13,9 +12,12 @@ export default function robots(): MetadataRoute.Robots {
           "/admin/*",
           "/api/*",
           "/account",
+          "/login",
+          "/register",
+          "/health",
         ],
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

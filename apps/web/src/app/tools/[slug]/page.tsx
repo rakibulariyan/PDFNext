@@ -3,7 +3,9 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, HardDriveDownload, FileText } from "lucide-react";
 import { TOOLS } from "@/config/tools";
+import { getCanonicalUrl, TOOL_SEO_PROFILES } from "@/config/seo";
 import { TOOL_VISUALS } from "@/components/tools/tool-icons";
+import { ToolSeoContent } from "@/components/tools/ToolSeoContent";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { MergePdfTool } from "@/components/tools/MergePdfTool";
@@ -31,26 +33,33 @@ export function generateMetadata({ params }: ToolPageProps): Metadata {
   const tool = TOOLS.find((t) => t.slug === params.slug);
   if (!tool) return {};
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://pdfflow.com";
-  const url = `${baseUrl}/tools/${tool.slug}`;
+  const seo = TOOL_SEO_PROFILES[tool.slug];
+  const url = getCanonicalUrl(`/tools/${tool.slug}`);
+  const title = seo?.seoTitle || `${tool.name} — Free Online PDF Tool | PDFFlow`;
+  const description = seo?.metaDescription || tool.description;
 
   return {
-    title: `${tool.name} — Free & Fast Online Tool | PDFFlow`,
-    description: tool.description,
+    title,
+    description,
+    keywords: seo ? [seo.primaryKeyword, ...seo.secondaryKeywords] : undefined,
     alternates: {
       canonical: url,
     },
+    robots: {
+      index: true,
+      follow: true,
+    },
     openGraph: {
-      title: `${tool.name} — PDFFlow`,
-      description: tool.description,
+      title,
+      description,
       url,
       siteName: "PDFFlow",
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
-      title: `${tool.name} — PDFFlow`,
-      description: tool.description,
+      title,
+      description,
     },
   };
 }
@@ -111,19 +120,64 @@ export default function ToolPage({ params }: ToolPageProps) {
     }
   };
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: tool.name,
-    description: tool.description,
-    applicationCategory: "UtilitiesApplication",
-    operatingSystem: "All",
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
+  const seo = TOOL_SEO_PROFILES[tool.slug];
+  const canonicalUrl = getCanonicalUrl(`/tools/${tool.slug}`);
+
+  const jsonLd: Record<string, unknown>[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: tool.name,
+      description: seo?.metaDescription || tool.description,
+      url: canonicalUrl,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Web",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "INR",
+      },
     },
-  };
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: getCanonicalUrl("/"),
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Tools",
+          item: getCanonicalUrl("/#tools-explorer"),
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: tool.name,
+          item: canonicalUrl,
+        },
+      ],
+    },
+  ];
+
+  if (seo && seo.faqs.length > 0) {
+    jsonLd.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: seo.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answer,
+        },
+      })),
+    });
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 flex flex-col gap-8">
@@ -175,6 +229,9 @@ export default function ToolPage({ params }: ToolPageProps) {
 
       {/* Tool Interface Mount */}
       <div className="w-full">{renderToolComponent()}</div>
+
+      {/* Crawlable SEO Content, How-To Steps, FAQs & Related Tools */}
+      {seo && <ToolSeoContent tool={tool} seo={seo} />}
     </div>
   );
 }

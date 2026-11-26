@@ -14,6 +14,7 @@ from app.models.contact_reply import ContactReply
 from app.models.email_template import EmailTemplate
 from app.models.email_setting import EmailSetting
 from app.models.notification_log import NotificationLog
+from app.models.legal_document import LegalDocument, LegalDocumentRevision
 
 __all__ = [
     "GuestSession",
@@ -32,4 +33,6 @@ __all__ = [
     "EmailTemplate",
     "EmailSetting",
     "NotificationLog",
+    "LegalDocument",
+    "LegalDocumentRevision",
 ]

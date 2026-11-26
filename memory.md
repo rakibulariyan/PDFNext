@@ -396,6 +396,12 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Services & APIs (`contact.py`, `admin_support.py`, `email_templates.py`, `email_service.py`, `contact_storage.py`): Public `POST /api/v1/contact` with magic-byte attachment validation (5 MB max), honeypot, and rate limiting; Admin Support APIs for ticket management, replies, CSV export, safe allowlist-based HTML-escaped templates, Fernet-encrypted SMTP settings, and delivery logs.
   - Frontend (`/contact`, `/admin`): Upgraded `/contact` with full ticket form and `/admin` with Support Management sidebar (`ContactMessagesPanel`, `EmailTemplatesPanel`, `EmailSettingsPanel`, `NotificationLogsPanel`).
   - Verification: `pytest` passed 48/48 tests.
+- [2026-11-26] Legal Pages & Legal Content Management:
+  - Routes & Layout (`LegalPageLayout.tsx`, `src/config/legal.ts`): Implemented `/privacy-policy`, `/terms-of-service`, and `/refund-policy` (while preserving `/privacy`, `/terms`, `/refund`) with sticky/collapsible TOC, breadcrumbs, and accurate PDFFlow processing/Razorpay details + `[CONFIRM: ...]` placeholders for legal counsel review.
+  - Admin CMS & Revision History (`legal_document.py`, `b7c2d9e4a110`, `legal.py`, `LegalContentPanel.tsx`): Added DB-backed legal document editing, live preview, publish/unpublish, and revision restore in `/admin`.
+- [2026-11-26] Global Back-to-Top Button & Complete Technical SEO Optimization:
+  - `BackToTopButton.tsx`: Globally mounted in `layout.tsx` (`right: 24px`, `bottom: 100px`, `> 300px` scroll threshold, `rAF` throttled, `prefers-reduced-motion` aware); removed TOC and duplicate Back-to-Top from `LegalPageLayout.tsx`.
+  - SEO Architecture (`src/config/seo.ts`, `ToolSeoContent.tsx`, `opengraph-image.tsx`, `docs/SEO-STRATEGY.md`): Unique keyword-targeted metadata, crawlable how-to/feature/FAQ/related-tool content on all 12 tool routes, Schema.org JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`, `BreadcrumbList`, `FAQPage`), `noindex` on auth/admin routes, canonicalized legacy legal aliases, and GSC/GA4 env readiness.
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

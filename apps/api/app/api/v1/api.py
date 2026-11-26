@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     admin,
     contact,
     admin_support,
+    legal,
 )
 
 api_router = APIRouter()
@@ -18,6 +19,8 @@ api_router.include_router(health.router, tags=["Health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(admin.router, prefix="/admin", tags=["Admin"])
 api_router.include_router(admin_support.router, prefix="/admin/support", tags=["Admin Support"])
+api_router.include_router(legal.admin_router, prefix="/admin/legal", tags=["Admin Legal"])
+api_router.include_router(legal.public_router, prefix="/legal", tags=["Legal"])
 api_router.include_router(contact.router, prefix="/contact", tags=["Contact"])
 api_router.include_router(plans.router, prefix="/plans", tags=["Plans"])
 api_router.include_router(billing.router, prefix="/billing", tags=["Billing"])
