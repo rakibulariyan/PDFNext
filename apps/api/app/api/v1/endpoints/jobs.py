@@ -14,7 +14,7 @@ from app.models.guest_session import GuestSession
 from app.models.tool import Tool
 from app.models.job import Job
 from app.models.job_file import JobFile
-from app.services.storage import delete_storage_file
+from app.services.storage import delete_storage_file, ensure_storage_dirs, EXTENSION_MIME_TYPES
 from app.queue.redis import get_queue
 from app.worker import process_job_task
 
@@ -49,11 +49,12 @@ def get_authorized_job(job_id: uuid.UUID, caller: CallerIdentity, db: Session) -
 
 class CreateJobRequest(BaseModel):
     tool_slug: str
-    storage_path: str
+    storage_path: Optional[str] = None
     original_name: Optional[str] = None
-    size_bytes: int
+    size_bytes: int = 0
     password: Optional[str] = None
     preset: Optional[str] = "ebook"
+    html_content: Optional[str] = None
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_job(
@@ -81,8 +82,27 @@ def create_job(
         db.commit()
         db.refresh(tool)
 
+    # Support direct HTML markup submission for html-to-pdf
+    storage_path = req.storage_path or ""
+    size_bytes = req.size_bytes
+    original_name = req.original_name
+
+    if req.tool_slug == "html-to-pdf" and req.html_content and not storage_path:
+        raw_html = req.html_content.encode("utf-8")
+        if len(raw_html) > 5 * 1024 * 1024:
+            raise HTTPException(
+                status_code=413,
+                detail={"error": {"code": "FILE_TOO_LARGE", "message": "HTML content exceeds 5 MB limit."}},
+            )
+        storage_dir = ensure_storage_dirs()
+        storage_path = os.path.join(storage_dir, f"{uuid.uuid4().hex}.html")
+        with open(storage_path, "wb") as f:
+            f.write(raw_html)
+        size_bytes = len(raw_html)
+        original_name = original_name or "document.html"
+
     # Check that storage_path exists and belongs to private storage
-    if not os.path.exists(req.storage_path):
+    if not storage_path or not os.path.exists(storage_path):
         raise HTTPException(
             status_code=400,
             detail={"error": {"code": "INVALID_FILE_PATH", "message": "Uploaded file does not exist."}},
@@ -107,7 +127,7 @@ def create_job(
         guest_session_id=caller.guest_session.id if not caller.is_user else None,
         status="queued",
         progress=0,
-        input_bytes=req.size_bytes,
+        input_bytes=size_bytes,
         created_at=now,
         expires_at=expires_at,
     )
@@ -115,14 +135,17 @@ def create_job(
     db.commit()
     db.refresh(job)
 
+    input_ext = os.path.splitext(storage_path)[1].lower()
+    input_mime = EXTENSION_MIME_TYPES.get(input_ext, "application/pdf")
+
     # Create input JobFile record
     job_file = JobFile(
         job_id=job.id,
         role="input",
-        storage_path=req.storage_path,
-        original_name=req.original_name,
-        mime_type="application/pdf",
-        size_bytes=req.size_bytes,
+        storage_path=storage_path,
+        original_name=original_name,
+        mime_type=input_mime,
+        size_bytes=size_bytes,
         created_at=now,
     )
     db.add(job_file)
@@ -211,7 +234,7 @@ def download_job_output(
 
     return FileResponse(
         path=output_file.storage_path,
-        media_type="application/pdf",
+        media_type=output_file.mime_type or "application/pdf",
         filename=output_file.original_name or "pdfflow_processed.pdf",
     )
 

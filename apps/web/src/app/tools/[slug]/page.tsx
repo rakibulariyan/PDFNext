@@ -17,6 +17,7 @@ import { PdfToImageTool } from "@/components/tools/PdfToImageTool";
 import { PageNumbersTool } from "@/components/tools/PageNumbersTool";
 import { EditMetadataTool } from "@/components/tools/EditMetadataTool";
 import { EditPdfTool } from "@/components/tools/EditPdfTool";
+import { OcrPdfTool } from "@/components/tools/OcrPdfTool";
 import { ServerJobTool } from "@/components/tools/ServerJobTool";
 
 interface ToolPageProps {
@@ -85,17 +86,31 @@ export default function ToolPage({ params }: ToolPageProps) {
         return <OrganizePagesTool />;
       case "watermark-pdf":
         return <WatermarkPdfTool />;
+      case "png-to-pdf":
+        return <ImageToPdfTool variant="png" toolSlug="png-to-pdf" />;
       case "jpg-to-pdf":
-        return <ImageToPdfTool />;
+        return <ImageToPdfTool variant="jpg" toolSlug="jpg-to-pdf" />;
       case "pdf-to-jpg":
-        return <PdfToImageTool />;
+        return <PdfToImageTool format="jpg" />;
+      case "pdf-to-png":
+        return <PdfToImageTool format="png" />;
       case "page-numbers":
         return <PageNumbersTool />;
       case "edit-metadata":
         return <EditMetadataTool />;
       case "edit-pdf":
         return <EditPdfTool />;
+      case "ocr-pdf":
+        return <OcrPdfTool />;
+      case "word-to-pdf":
+      case "powerpoint-to-pdf":
+      case "excel-to-pdf":
+      case "html-to-pdf":
+      case "pdf-to-word":
+      case "pdf-to-powerpoint":
+      case "pdf-to-excel":
       case "compress-pdf":
+      case "repair-pdf":
       case "protect-pdf":
       case "unlock-pdf":
         return (

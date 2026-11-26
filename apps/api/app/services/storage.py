@@ -2,7 +2,7 @@ import os
 import uuid
 import hashlib
 from datetime import datetime, timezone, timedelta
-from typing import Tuple, BinaryIO
+from typing import Tuple, Optional, Set
 from fastapi import UploadFile, HTTPException
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -10,6 +10,20 @@ from app.models.job import Job
 from app.models.job_file import JobFile
 
 PDF_MAGIC_BYTES = b"%PDF-"
+ZIP_MAGIC_PREFIXES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+OLE2_MAGIC_BYTES = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+EXTENSION_MIME_TYPES = {
+    ".pdf": "application/pdf",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".doc": "application/msword",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".xls": "application/vnd.ms-excel",
+    ".html": "text/html",
+    ".htm": "text/html",
+}
 
 def ensure_storage_dirs() -> str:
     """Ensures private temporary storage directory exists with proper permissions."""
@@ -17,22 +31,57 @@ def ensure_storage_dirs() -> str:
     os.makedirs(base_dir, exist_ok=True)
     return base_dir
 
-def validate_pdf_magic_bytes(header: bytes) -> bool:
-    """Verifies that the file starts with %PDF-."""
-    return header.startswith(PDF_MAGIC_BYTES)
+def validate_pdf_magic_bytes(header: bytes, allow_offset: bool = False) -> bool:
+    """Verifies that the file starts with %PDF- (or contains it near the start when repairing)."""
+    if header.startswith(PDF_MAGIC_BYTES):
+        return True
+    if allow_offset:
+        return PDF_MAGIC_BYTES in header[:4096]
+    return False
+
+def validate_file_magic_bytes(header: bytes, extension: str, allow_offset_pdf: bool = False) -> bool:
+    """Validates file signature/magic bytes against the expected extension."""
+    ext = extension.lower()
+    if ext == ".pdf":
+        return validate_pdf_magic_bytes(header, allow_offset=allow_offset_pdf)
+    if ext in (".docx", ".pptx", ".xlsx"):
+        return header.startswith(ZIP_MAGIC_PREFIXES)
+    if ext in (".doc", ".ppt", ".xls"):
+        return header.startswith(OLE2_MAGIC_BYTES) or (ext == ".doc" and header.lstrip().startswith(b"{\\rtf"))
+    if ext in (".html", ".htm"):
+        if b"\x00" in header:
+            return False
+        try:
+            header.decode("utf-8", errors="strict")
+            return True
+        except UnicodeDecodeError:
+            # Allow partial multi-byte UTF-8 sequence at chunk boundary
+            try:
+                header[:-4].decode("utf-8", errors="strict")
+                return True
+            except UnicodeDecodeError:
+                return False
+    return False
 
 async def save_upload_stream(
     upload_file: UploadFile,
     max_bytes: int = 50 * 1024 * 1024,
+    allowed_extensions: Optional[Set[str]] = None,
+    allow_offset_pdf: bool = False,
 ) -> Tuple[str, int, str]:
     """
     Streams an incoming uploaded file to private storage outside the web root.
     Validates magic bytes and enforces size limits.
     Returns: (absolute_storage_path, size_bytes, sha256_hash)
     """
+    allowed = allowed_extensions or {".pdf"}
+    ext = os.path.splitext(upload_file.filename or "")[1].lower()
+    if ext not in allowed:
+        ext = next(iter(allowed))
+
     storage_dir = ensure_storage_dirs()
     file_uuid = uuid.uuid4().hex
-    target_path = os.path.join(storage_dir, f"{file_uuid}.pdf")
+    target_path = os.path.join(storage_dir, f"{file_uuid}{ext}")
 
     hasher = hashlib.sha256()
     total_bytes = 0
@@ -42,13 +91,13 @@ async def save_upload_stream(
         with open(target_path, "wb") as f:
             while chunk := await upload_file.read(64 * 1024): # 64KB chunks
                 if not header_checked:
-                    if not validate_pdf_magic_bytes(chunk):
+                    if not validate_file_magic_bytes(chunk, ext, allow_offset_pdf=allow_offset_pdf):
                         raise HTTPException(
                             status_code=400,
                             detail={
                                 "error": {
                                     "code": "INVALID_FILE_SIGNATURE",
-                                    "message": "File does not start with standard PDF magic bytes (%PDF-).",
+                                    "message": f"File signature does not match expected {ext} format.",
                                 }
                             },
                         )

@@ -11,7 +11,12 @@ import {
   User,
   X,
 } from "lucide-react";
-import { TOOLS } from "@/config/tools";
+import {
+  TOOLS,
+  CONVERT_TO_PDF_SLUGS,
+  CONVERT_FROM_PDF_SLUGS,
+  OPTIMIZE_PDF_SLUGS,
+} from "@/config/tools";
 import { TOOL_VISUALS } from "@/components/tools/tool-icons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { cn } from "@/lib/utils";
@@ -19,7 +24,7 @@ import { cn } from "@/lib/utils";
 const MEGA_MENU_COLUMNS: Array<{
   id: string;
   label: string;
-  slugs: string[];
+  slugs: readonly string[];
 }> = [
   {
     id: "organize",
@@ -29,17 +34,17 @@ const MEGA_MENU_COLUMNS: Array<{
   {
     id: "optimize",
     label: "Optimize PDF",
-    slugs: ["compress-pdf"],
+    slugs: OPTIMIZE_PDF_SLUGS,
   },
   {
     id: "convert-to",
     label: "Convert to PDF",
-    slugs: ["jpg-to-pdf"],
+    slugs: CONVERT_TO_PDF_SLUGS,
   },
   {
     id: "convert-from",
     label: "Convert from PDF",
-    slugs: ["pdf-to-jpg"],
+    slugs: CONVERT_FROM_PDF_SLUGS,
   },
   {
     id: "edit",
@@ -368,18 +373,18 @@ export function Navbar() {
               />
             )}
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 xl:gap-8">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-5 xl:gap-7">
               {MEGA_MENU_COLUMNS.map((col) => {
                 const colTools = col.slugs
                   .map((slug) => TOOLS.find((t) => t.slug === slug))
                   .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
                 return (
-                  <div key={col.id} className="flex flex-col">
-                    <h3 className="text-[15px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-4 px-2.5">
+                  <div key={col.id} className="flex flex-col min-w-0">
+                    <h3 className="text-[14px] xl:text-[15px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-3.5 px-2.5">
                       {col.label}
                     </h3>
-                    <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-2">
                       {colTools.map((tool) => {
                         const visual = TOOL_VISUALS[tool.slug];
                         const Icon = visual?.icon;

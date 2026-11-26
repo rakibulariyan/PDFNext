@@ -28,7 +28,15 @@ interface ImageItem {
   previewUrl: string;
 }
 
-export function ImageToPdfTool() {
+export interface ImageToPdfToolProps {
+  variant?: "jpg" | "png";
+  toolSlug?: string;
+}
+
+export function ImageToPdfTool({ variant = "jpg", toolSlug }: ImageToPdfToolProps) {
+  const resolvedSlug = toolSlug || (variant === "png" ? "png-to-pdf" : "jpg-to-pdf");
+  const acceptStr = variant === "png" ? "image/png,.png" : "image/jpeg,.jpg,.jpeg";
+  const formatLabel = variant === "png" ? "PNG" : "JPG";
   const [images, setImages] = useState<ImageItem[]>([]);
   const [orientation, setOrientation] = useState<"fit" | "portrait" | "landscape">("fit");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -166,7 +174,7 @@ export function ImageToPdfTool() {
       setConvertedSizeBytes(blob.size);
       setDownloadUrl(url);
       setDownloadFileName(
-        `images_${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.pdf`
+        `${variant}_to_pdf_${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.pdf`
       );
       setProgress(100);
       setStatusMessage("Conversion complete!");
@@ -182,14 +190,14 @@ export function ImageToPdfTool() {
   if (downloadUrl && images.length > 0) {
     return (
       <ProcessingResultScreen
-        title="Images Converted to PDF"
-        statusDescription={`Successfully compiled ${images.length} images into a single PDF.`}
+        title={`${formatLabel} Images Converted to PDF`}
+        statusDescription={`Successfully compiled ${images.length} ${formatLabel} ${images.length === 1 ? "image" : "images"} into a single PDF.`}
         downloadUrl={downloadUrl}
         downloadFileName={downloadFileName}
         pdfBuffer={convertedBuffer}
         fileSize={convertedSizeBytes}
         pageCount={images.length}
-        toolSlug="jpg-to-pdf"
+        toolSlug={resolvedSlug}
         onUpdateDownloadFileName={setDownloadFileName}
         onStartOver={clearAll}
         onContinueEditing={() => setDownloadUrl(null)}
@@ -200,7 +208,7 @@ export function ImageToPdfTool() {
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">
       <Dropzone
-        accept="image/jpeg,image/png,image/webp"
+        accept={acceptStr}
         multiple={true}
         maxFiles={30}
         maxSizeMB={30}

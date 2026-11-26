@@ -21,7 +21,14 @@ interface RenderedPage {
   dataUrl: string;
 }
 
-export function PdfToImageTool() {
+export interface PdfToImageToolProps {
+  format?: "jpg" | "png";
+}
+
+export function PdfToImageTool({ format = "jpg" }: PdfToImageToolProps) {
+  const formatUpper = format.toUpperCase();
+  const mimeType = format === "png" ? "image/png" : "image/jpeg";
+  const fileExt = format === "png" ? "png" : "jpg";
   const [file, setFile] = useState<File | null>(null);
   const [renderedPages, setRenderedPages] = useState<RenderedPage[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -53,7 +60,7 @@ export function PdfToImageTool() {
       const pages: RenderedPage[] = [];
 
       for (let i = 1; i <= totalPages; i++) {
-        setStatusMessage(`Rendering page ${i} of ${totalPages} to high-res JPG...`);
+        setStatusMessage(`Rendering page ${i} of ${totalPages} to high-res ${formatUpper}...`);
         const page = await pdfDoc.getPage(i);
 
         // 2x scale for crisp image output
@@ -74,7 +81,9 @@ export function PdfToImageTool() {
             viewport,
           }).promise;
 
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+          const dataUrl = format === "png"
+            ? canvas.toDataURL(mimeType)
+            : canvas.toDataURL(mimeType, 0.92);
           pages.push({ pageNumber: i, dataUrl });
         }
 
@@ -97,7 +106,7 @@ export function PdfToImageTool() {
     const baseName = file.name.replace(/\.pdf$/i, "");
     const link = document.createElement("a");
     link.href = page.dataUrl;
-    link.download = `${baseName}_page_${page.pageNumber}.jpg`;
+    link.download = `${baseName}_page_${page.pageNumber}.${fileExt}`;
     link.click();
   };
 
@@ -131,7 +140,7 @@ export function PdfToImageTool() {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div className="flex items-center gap-2">
               <CardTitle className="text-base font-semibold">
-                PDF to JPG Converter
+                PDF to {formatUpper} Converter
               </CardTitle>
               <Badge variant="outline" className="text-xs">
                 Local Memory Only

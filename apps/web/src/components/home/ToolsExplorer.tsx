@@ -25,19 +25,37 @@ export function ToolsExplorer() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const uniqueTools = useMemo(() => {
+    const seen = new Set<string>();
+    return TOOLS.filter((tool) => {
+      if (seen.has(tool.slug)) return false;
+      seen.add(tool.slug);
+      return true;
+    });
+  }, []);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: uniqueTools.length };
+    for (const tool of uniqueTools) {
+      counts[tool.category] = (counts[tool.category] || 0) + 1;
+    }
+    return counts;
+  }, [uniqueTools]);
+
   const filteredTools = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return TOOLS.filter((tool) => {
+    return uniqueTools.filter((tool) => {
       const matchesCategory =
         activeCategory === "All" || tool.category === activeCategory;
       const matchesQuery =
         !q ||
         tool.name.toLowerCase().includes(q) ||
         tool.description.toLowerCase().includes(q) ||
-        tool.category.toLowerCase().includes(q);
+        tool.category.toLowerCase().includes(q) ||
+        tool.slug.toLowerCase().includes(q);
       return matchesCategory && matchesQuery;
     });
-  }, [activeCategory, query]);
+  }, [activeCategory, query, uniqueTools]);
 
   return (
     <section
@@ -53,7 +71,7 @@ export function ToolsExplorer() {
               <span>PDF Tools Explorer</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {TOOLS.length} precision tools for every document workflow
+              {uniqueTools.length} precision tools for every document workflow
             </h2>
           </div>
 
@@ -89,19 +107,30 @@ export function ToolsExplorer() {
           {TOOL_CATEGORIES.map((category) => {
             const isActive = activeCategory === category;
             const label = category === "All" ? "All Tools" : category;
+            const count = categoryCounts[category] ?? 0;
             return (
               <button
                 key={category}
                 type="button"
                 onClick={() => setActiveCategory(category)}
                 className={cn(
-                  "shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs transition-all",
+                  "shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs transition-all inline-flex items-center gap-1.5",
                   isActive
                     ? "bg-blue-600 text-white font-semibold shadow-glow-blue border border-blue-600 dark:border-blue-400/40"
                     : "bg-white dark:bg-surface-container-low/70 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-surface-container-high border border-slate-200 dark:border-white/10 font-medium shadow-xs"
                 )}
               >
-                {label}
+                <span>{label}</span>
+                <span
+                  className={cn(
+                    "font-mono text-[11px] px-1.5 py-0.5 rounded-md",
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400"
+                  )}
+                >
+                  {count}
+                </span>
               </button>
             );
           })}

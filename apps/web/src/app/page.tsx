@@ -13,7 +13,9 @@ import {
   MonitorSmartphone,
 } from "lucide-react";
 import { ToolsExplorer } from "@/components/home/ToolsExplorer";
+import { HomeConversionSections } from "@/components/home/HomeConversionSections";
 import { HomeFaqSection } from "@/components/faq/HomeFaqSection";
+import { TOOLS } from "@/config/tools";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
@@ -84,7 +86,7 @@ export default function HomePage() {
               href="#tools-explorer"
               className="inline-flex items-center gap-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors mt-1"
             >
-              <span>or choose one of our 12+ PDF tools</span>
+              <span>or choose one of our {TOOLS.length} PDF tools</span>
               <ChevronDown className="size-[18px]" />
             </Link>
           </div>
@@ -93,6 +95,9 @@ export default function HomePage() {
 
       {/* Precision Tools Explorer Section */}
       <ToolsExplorer />
+
+      {/* Dedicated Convert to PDF & Convert from PDF Sections */}
+      <HomeConversionSections />
 
       {/* Privacy & Security Architecture Section */}
       <section

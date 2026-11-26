@@ -47,13 +47,28 @@ export function Dropzone({
     }
 
     for (const file of filesArray) {
-      // Validate MIME / extension
-      const isPdf =
-        file.type === "application/pdf" ||
-        file.name.toLowerCase().endsWith(".pdf");
-      if (accept === "application/pdf" && !isPdf) {
-        setError(`"${file.name}" is not a recognized PDF document.`);
-        return;
+      // Validate MIME / extension against accept prop
+      const lowerName = file.name.toLowerCase();
+      if (accept === "application/pdf") {
+        const isPdf = file.type === "application/pdf" || lowerName.endsWith(".pdf");
+        if (!isPdf) {
+          setError(`"${file.name}" is not a recognized PDF document.`);
+          return;
+        }
+      } else if (accept && accept !== "*") {
+        const acceptedTokens = accept.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+        const matches = acceptedTokens.some((token) => {
+          if (token.startsWith(".")) return lowerName.endsWith(token);
+          if (token.endsWith("/*")) {
+            const prefix = token.slice(0, -1);
+            return file.type.toLowerCase().startsWith(prefix);
+          }
+          return file.type.toLowerCase() === token;
+        });
+        if (!matches) {
+          setError(`"${file.name}" does not match the accepted file format (${accept}).`);
+          return;
+        }
       }
 
       if (file.size > maxSizeBytes) {
@@ -102,8 +117,20 @@ export function Dropzone({
   const acceptedLabel =
     accept === "application/pdf"
       ? "PDF files"
+      : accept.includes("png") && !accept.includes("jpeg") && !accept.includes("jpg")
+      ? "PNG images"
+      : (accept.includes("jpeg") || accept.includes("jpg")) && !accept.includes("png")
+      ? "JPG / JPEG images"
       : accept.includes("image")
       ? "Image files"
+      : accept.includes(".docx")
+      ? "Word files (.doc, .docx)"
+      : accept.includes(".pptx")
+      ? "PowerPoint files (.ppt, .pptx)"
+      : accept.includes(".xlsx")
+      ? "Excel files (.xls, .xlsx)"
+      : accept.includes(".html")
+      ? "HTML files (.html, .htm)"
       : "Supported files";
 
   return (

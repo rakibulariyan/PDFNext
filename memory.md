@@ -405,6 +405,11 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 - [2026-11-26] Header Mega Menu & Navigation Order Redesign (`Navbar.tsx`):
   - Redesigned `All Tools` Mega Menu (`96vw`, `max-w-[1800px]`, 6 columns matching actual 12 tools, centered top pointer, 24px colored icons, `#2563EB` hover states, Light/Dark theme support, mobile expandable sections).
   - Reordered main navigation to: `Merge PDF`, `Split PDF`, `Compress PDF`, `Pricing`, `All Tools` (removed `Contact Us` from header; kept in Footer).
+- [2026-11-27] Expanded Conversion & Optimization Tools Suite (21 Tools Total):
+  - Convert to PDF (6): `png-to-pdf`, `jpg-to-pdf` (browser via `pdf-lib`), `word-to-pdf`, `powerpoint-to-pdf`, `excel-to-pdf`, `html-to-pdf` (server via `python-docx`/`python-pptx`/`openpyxl`/`reportlab`/`xhtml2pdf` with SSRF-safe link callback, plus LibreOffice `soffice` when available).
+  - Convert from PDF (5): `pdf-to-jpg`, `pdf-to-png` (browser via `pdfjs-dist`), `pdf-to-word`, `pdf-to-powerpoint`, `pdf-to-excel` (server via `pdfplumber`/`pypdfium2`/`python-docx`/`python-pptx`/`openpyxl`).
+  - Optimize PDF (3): `compress-pdf` (existing), `repair-pdf` (server multi-stage recovery: leading-byte strip, `qpdf`, `xref`/trailer synthesis + `pypdf(strict=False)`, `pypdfium2` visual fallback), `ocr-pdf` (browser via `pdfjs-dist` + `tesseract.js` + `pdf-lib` invisible searchable text layer).
+  - Synchronized across `tools.ts`, `tool-icons.tsx`, `seo.ts`, `Navbar.tsx` Mega Menu, Homepage `HomeConversionSections.tsx`, `ToolsExplorer.tsx` (dynamic category counts), `/tools` All Tools page, and `sitemap.ts`.
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

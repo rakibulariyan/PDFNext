@@ -13,6 +13,22 @@ from app.services.pdf_engines import (
     unlock_pdf,
     PdfEngineError,
 )
+from app.services.conversion_engines import (
+    word_to_pdf,
+    powerpoint_to_pdf,
+    excel_to_pdf,
+    html_to_pdf,
+    pdf_to_word,
+    pdf_to_powerpoint,
+    pdf_to_excel,
+    repair_pdf,
+)
+
+OUTPUT_FORMAT_MAP = {
+    "pdf-to-word": (".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    "pdf-to-powerpoint": (".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    "pdf-to-excel": (".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+}
 
 def process_job_task(
     job_id_str: str,
@@ -54,15 +70,17 @@ def process_job_task(
             db.commit()
             return False
 
+        tool_slug = job.tool.slug if job.tool else "compress-pdf"
+        out_ext, out_mime = OUTPUT_FORMAT_MAP.get(tool_slug, (".pdf", "application/pdf"))
+
         storage_dir = os.path.dirname(input_file.storage_path)
         output_uuid = uuid.uuid4().hex
-        output_path = os.path.join(storage_dir, f"{output_uuid}_processed.pdf")
+        output_path = os.path.join(storage_dir, f"{output_uuid}_processed{out_ext}")
 
         job.progress = 40
         db.commit()
 
         # Execute Engine based on tool slug
-        tool_slug = job.tool.slug if job.tool else "compress-pdf"
         output_size = 0
 
         try:
@@ -75,6 +93,25 @@ def process_job_task(
             elif tool_slug == "unlock-pdf":
                 password = options.get("password", "")
                 output_size = unlock_pdf(input_file.storage_path, output_path, password=password)
+            elif tool_slug == "word-to-pdf":
+                output_size = word_to_pdf(input_file.storage_path, output_path)
+            elif tool_slug == "powerpoint-to-pdf":
+                output_size = powerpoint_to_pdf(input_file.storage_path, output_path)
+            elif tool_slug == "excel-to-pdf":
+                output_size = excel_to_pdf(input_file.storage_path, output_path)
+            elif tool_slug == "html-to-pdf":
+                output_size = html_to_pdf(input_file.storage_path, output_path)
+            elif tool_slug == "pdf-to-word":
+                output_size = pdf_to_word(input_file.storage_path, output_path)
+            elif tool_slug == "pdf-to-powerpoint":
+                output_size = pdf_to_powerpoint(input_file.storage_path, output_path)
+            elif tool_slug == "pdf-to-excel":
+                output_size = pdf_to_excel(input_file.storage_path, output_path)
+            elif tool_slug == "repair-pdf":
+                repair_info = repair_pdf(input_file.storage_path, output_path)
+                output_size = repair_info["output_size"]
+                if repair_info["repair_status"] == "repaired_partial":
+                    job.error_code = "REPAIRED_PARTIAL"
             else:
                 shutil.copyfile(input_file.storage_path, output_path)
                 output_size = os.path.getsize(output_path)
@@ -86,13 +123,17 @@ def process_job_task(
             db.commit()
             return False
 
+        # Build clean output filename with target extension
+        base_orig = os.path.splitext(input_file.original_name or "output")[0]
+        output_orig_name = f"{base_orig}{out_ext}"
+
         # Create output JobFile record
         output_job_file = JobFile(
             job_id=job.id,
             role="output",
             storage_path=output_path,
-            original_name=f"{tool_slug}_{input_file.original_name or 'output.pdf'}",
-            mime_type="application/pdf",
+            original_name=output_orig_name,
+            mime_type=out_mime,
             size_bytes=output_size,
         )
         db.add(output_job_file)

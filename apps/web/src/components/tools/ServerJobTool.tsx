@@ -30,12 +30,45 @@ interface ServerJobToolProps {
   maxSizeMB: number;
 }
 
+const TOOL_ACCEPT_MAP: Record<string, string> = {
+  "word-to-pdf": ".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "powerpoint-to-pdf": ".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "excel-to-pdf": ".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "html-to-pdf": ".html,.htm,text/html",
+};
+
+function buildDefaultOutputName(toolSlug: string, inputName: string): string {
+  const base = inputName.replace(/\.[^.]+$/, "") || "document";
+  switch (toolSlug) {
+    case "compress-pdf":
+      return `${base}_compressed.pdf`;
+    case "repair-pdf":
+      return `${base}_repaired.pdf`;
+    case "protect-pdf":
+      return `${base}_protected.pdf`;
+    case "unlock-pdf":
+      return `${base}_unlocked.pdf`;
+    case "pdf-to-word":
+      return `${base}.docx`;
+    case "pdf-to-powerpoint":
+      return `${base}.pptx`;
+    case "pdf-to-excel":
+      return `${base}.xlsx`;
+    default:
+      return `${base}.pdf`;
+  }
+}
+
 export function ServerJobTool({
   toolSlug,
   toolName,
   maxSizeMB,
 }: ServerJobToolProps) {
   const [file, setFile] = useState<File | null>(null);
+  const [htmlInputMode, setHtmlInputMode] = useState<"file" | "markup">("file");
+  const [htmlMarkup, setHtmlMarkup] = useState(
+    "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\" />\n  <style>\n    body { font-family: Helvetica, Arial, sans-serif; padding: 24px; color: #0f172a; }\n    h1 { color: #2563eb; }\n  </style>\n</head>\n<body>\n  <h1>Sample Document</h1>\n  <p>Edit this HTML markup or upload an .html file to generate a PDF.</p>\n</body>\n</html>"
+  );
   const [password, setPassword] = useState("");
   const [compressionLevel, setCompressionLevel] = useState<"screen" | "ebook" | "prepress">("ebook");
 
@@ -72,7 +105,12 @@ export function ServerJobTool({
   };
 
   const startJob = async () => {
-    if (!file) return;
+    const isHtmlMarkup = toolSlug === "html-to-pdf" && htmlInputMode === "markup" && !file;
+    if (!file && !isHtmlMarkup) return;
+    if (isHtmlMarkup && !htmlMarkup.trim()) {
+      setErrorMessage("Please enter HTML markup or upload an .html file.");
+      return;
+    }
 
     if (toolSlug === "protect-pdf" && !password.trim()) {
       setErrorMessage("Please specify a secure password to encrypt this document.");
@@ -86,28 +124,43 @@ export function ServerJobTool({
 
     setIsProcessing(true);
     setProgress(15);
-    setStatusMessage("Connecting to guest session and streaming file to private storage...");
+    setStatusMessage(
+      isHtmlMarkup
+        ? "Submitting HTML markup to isolated server worker..."
+        : "Connecting to guest session and streaming file to private storage..."
+    );
     setErrorMessage(null);
 
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
     try {
-      // 1. Upload File
-      const formData = new FormData();
-      formData.append("file", file);
+      let storagePath: string | undefined;
+      let sizeBytes = 0;
+      let originalName = "document.html";
 
-      const uploadRes = await fetch(`${apiUrl}/uploads`, {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-      });
+      if (file) {
+        // 1. Upload File
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("tool_slug", toolSlug);
 
-      if (!uploadRes.ok) {
-        const errData = await uploadRes.json().catch(() => ({}));
-        throw new Error(errData?.detail?.error?.message || "Failed to upload file to processing storage.");
+        const uploadRes = await fetch(`${apiUrl}/uploads`, {
+          method: "POST",
+          body: formData,
+          credentials: "include",
+        });
+
+        if (!uploadRes.ok) {
+          const errData = await uploadRes.json().catch(() => ({}));
+          throw new Error(errData?.detail?.error?.message || "Failed to upload file to processing storage.");
+        }
+
+        const uploadData = await uploadRes.json();
+        storagePath = uploadData.storage_path;
+        sizeBytes = uploadData.size_bytes;
+        originalName = file.name;
       }
 
-      const uploadData = await uploadRes.json();
       setProgress(40);
       setStatusMessage("Enqueuing job to background worker...");
 
@@ -118,9 +171,12 @@ export function ServerJobTool({
         credentials: "include",
         body: JSON.stringify({
           tool_slug: toolSlug,
-          storage_path: uploadData.storage_path,
-          original_name: file.name,
-          size_bytes: uploadData.size_bytes,
+          storage_path: storagePath,
+          original_name: originalName,
+          size_bytes: sizeBytes,
+          password: password || undefined,
+          preset: toolSlug === "compress-pdf" ? compressionLevel : undefined,
+          html_content: isHtmlMarkup ? htmlMarkup : undefined,
         }),
       });
 
@@ -149,12 +205,23 @@ export function ServerJobTool({
               cleanupPolling();
               setIsProcessing(false);
               setProgress(100);
-              setStatusMessage("Processing complete!");
+              setJobStatus(data.error_code === "REPAIRED_PARTIAL" ? "completed_partial" : "completed");
+              setStatusMessage(
+                data.error_code === "REPAIRED_PARTIAL"
+                  ? "Partially repaired! Some damaged pages or streams were rebuilt or skipped."
+                  : "Processing complete!"
+              );
               setHasDownload(true);
             } else if (data.status === "failed") {
               cleanupPolling();
               setIsProcessing(false);
-              setErrorMessage(`Processing failed: ${data.error_code || "Unknown error"}.`);
+              if (data.error_code === "REPAIR_UNSUCCESSFUL") {
+                setErrorMessage("Repair unsuccessful: this PDF appears severely damaged and no readable pages could be recovered.");
+              } else if (data.error_code === "INVALID_PDF") {
+                setErrorMessage("Invalid or unsupported PDF file. Please verify the file is a PDF document.");
+              } else {
+                setErrorMessage(`Processing failed: ${data.error_code || "Unknown error"}.`);
+              }
             }
           }
         } catch {
@@ -200,23 +267,32 @@ export function ServerJobTool({
     ? `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/jobs/${jobId}/download`
     : null;
 
-  if (hasDownload && downloadUrl && file) {
-    const defaultOutputName = downloadFileName || (
-      toolSlug === "compress-pdf"
-        ? file.name.replace(/\.pdf$/i, "_compressed.pdf")
-        : toolSlug === "protect-pdf"
-        ? file.name.replace(/\.pdf$/i, "_protected.pdf")
-        : file.name.replace(/\.pdf$/i, "_unlocked.pdf")
-    );
+  if (hasDownload && downloadUrl && (file || (toolSlug === "html-to-pdf" && htmlInputMode === "markup"))) {
+    const inputName = file ? file.name : "html-document.html";
+    const defaultOutputName = downloadFileName || buildDefaultOutputName(toolSlug, inputName);
+
+    const resultTitle =
+      toolSlug === "repair-pdf"
+        ? jobStatus === "completed_partial"
+          ? "PDF Partially Repaired"
+          : "PDF Repair Successful"
+        : `${toolName} Completed`;
+
+    const resultDescription =
+      toolSlug === "repair-pdf"
+        ? jobStatus === "completed_partial"
+          ? "Partial recovery succeeded: damaged structures were rebuilt, though some pages or streams may have been skipped. Please preview the recovered PDF."
+          : "Your PDF structure, cross-reference tables, and readable pages were successfully repaired."
+        : "Your document has been processed by our secure bounded server worker.";
 
     return (
       <ProcessingResultScreen
-        title={`${toolName} Completed`}
-        statusDescription={`Your document has been processed by our secure bounded server worker.`}
+        title={resultTitle}
+        statusDescription={resultDescription}
         downloadUrl={downloadUrl}
         downloadFileName={defaultOutputName}
-        originalFileName={file.name}
-        fileSize={file.size}
+        originalFileName={inputName}
+        fileSize={file ? file.size : new Blob([htmlMarkup]).size}
         isServerProcessed={true}
         toolSlug={toolSlug}
         onUpdateDownloadFileName={setDownloadFileName}
@@ -238,16 +314,95 @@ export function ServerJobTool({
     );
   }
 
+  const acceptTypes = TOOL_ACCEPT_MAP[toolSlug] || "application/pdf";
+
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">
-      {!file ? (
+      {toolSlug === "html-to-pdf" && !file && (
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            type="button"
+            variant={htmlInputMode === "file" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setHtmlInputMode("file")}
+            className="text-xs rounded-lg"
+          >
+            Upload HTML File
+          </Button>
+          <Button
+            type="button"
+            variant={htmlInputMode === "markup" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setHtmlInputMode("markup")}
+            className="text-xs rounded-lg"
+          >
+            Paste HTML Markup
+          </Button>
+        </div>
+      )}
+
+      {!file && !(toolSlug === "html-to-pdf" && htmlInputMode === "markup") ? (
         <Dropzone
-          accept="application/pdf"
+          accept={acceptTypes}
           multiple={false}
           maxFiles={1}
           maxSizeMB={maxSizeMB}
           onFilesSelected={handleFileSelected}
         />
+      ) : !file && toolSlug === "html-to-pdf" && htmlInputMode === "markup" ? (
+        <Card className="border shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div className="flex items-center gap-2">
+              <CardTitle className="text-base font-semibold">HTML Markup Input</CardTitle>
+              <Badge variant="outline" className="text-xs text-primary border-primary/30">
+                Server Engine • 60m Auto-Clean
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <textarea
+              value={htmlMarkup}
+              onChange={(e) => setHtmlMarkup(e.target.value)}
+              rows={12}
+              disabled={isProcessing}
+              aria-label="HTML markup input"
+              className="w-full rounded-xl border border-input bg-background p-3.5 font-mono text-xs leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            {errorMessage && (
+              <div className="flex items-center gap-2 p-3 text-xs text-destructive bg-destructive/10 rounded-md border border-destructive/20">
+                <AlertCircle className="size-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+            {isProcessing && (
+              <div className="flex flex-col gap-2">
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span className="font-mono text-[11px]">{statusMessage}</span>
+                  <span className="font-medium tabular-nums">{progress}%</span>
+                </div>
+                <Progress value={progress} />
+              </div>
+            )}
+            <div className="flex items-center justify-between pt-2 border-t">
+              <span className="text-xs text-muted-foreground">
+                External network fetches are blocked for SSRF safety.
+              </span>
+              <Button onClick={startJob} disabled={isProcessing} className="h-9 text-xs font-medium">
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                    Converting...
+                  </>
+                ) : (
+                  <>
+                    <HardDriveDownload className="size-3.5 mr-1.5" />
+                    Convert HTML to PDF
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       ) : (
         <Card className="border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
@@ -277,10 +432,10 @@ export function ServerJobTool({
                 <FileText className="size-5 text-primary shrink-0" />
                 <div className="flex flex-col min-w-0">
                   <span className="truncate font-semibold text-foreground text-sm">
-                    {file.name}
+                    {file?.name}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {formatBytes(file.size)}
+                    {formatBytes(file?.size || 0)}
                   </span>
                 </div>
               </div>

@@ -233,16 +233,30 @@ def admin_cancel_job(
     return {"status": "success", "message": f"Job {job_id} cancelled and files deleted."}
 
 def ensure_default_tools(db: Session):
-    count = db.query(Tool).count()
-    if count == 0:
-        default_tools = [
-            Tool(slug="merge-pdf", name="Merge PDF", category="Organize", processing_mode="browser", enabled=True, max_file_mb=100, max_files=20, timeout_seconds=60),
-            Tool(slug="split-pdf", name="Split PDF", category="Organize", processing_mode="browser", enabled=True, max_file_mb=100, max_files=1, timeout_seconds=60),
-            Tool(slug="compress-pdf", name="Compress PDF", category="Optimize", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
-            Tool(slug="protect-pdf", name="Protect PDF", category="Security", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
-            Tool(slug="unlock-pdf", name="Unlock PDF", category="Security", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
-        ]
-        db.add_all(default_tools)
+    default_tools = [
+        Tool(slug="merge-pdf", name="Merge PDF", category="Organize", processing_mode="browser", enabled=True, max_file_mb=100, max_files=20, timeout_seconds=60),
+        Tool(slug="split-pdf", name="Split PDF", category="Organize", processing_mode="browser", enabled=True, max_file_mb=100, max_files=1, timeout_seconds=60),
+        Tool(slug="png-to-pdf", name="PNG to PDF", category="Convert", processing_mode="browser", enabled=True, max_file_mb=30, max_files=30, timeout_seconds=60),
+        Tool(slug="jpg-to-pdf", name="JPG to PDF", category="Convert", processing_mode="browser", enabled=True, max_file_mb=30, max_files=30, timeout_seconds=60),
+        Tool(slug="word-to-pdf", name="Word to PDF", category="Convert", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="powerpoint-to-pdf", name="PowerPoint to PDF", category="Convert", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="excel-to-pdf", name="Excel to PDF", category="Convert", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="html-to-pdf", name="HTML to PDF", category="Convert", processing_mode="server", enabled=True, max_file_mb=20, max_files=1, timeout_seconds=120),
+        Tool(slug="pdf-to-jpg", name="PDF to JPG", category="Convert", processing_mode="browser", enabled=True, max_file_mb=50, max_files=1, timeout_seconds=60),
+        Tool(slug="pdf-to-png", name="PDF to PNG", category="Convert", processing_mode="browser", enabled=True, max_file_mb=50, max_files=1, timeout_seconds=60),
+        Tool(slug="pdf-to-word", name="PDF to Word", category="Convert", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="pdf-to-powerpoint", name="PDF to PowerPoint", category="Convert", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="pdf-to-excel", name="PDF to Excel", category="Convert", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="compress-pdf", name="Compress PDF", category="Optimize", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="repair-pdf", name="Repair PDF", category="Optimize", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="ocr-pdf", name="OCR PDF", category="Optimize", processing_mode="browser", enabled=True, max_file_mb=50, max_files=1, timeout_seconds=120),
+        Tool(slug="protect-pdf", name="Protect PDF", category="Security", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+        Tool(slug="unlock-pdf", name="Unlock PDF", category="Security", processing_mode="server", enabled=True, max_file_mb=40, max_files=1, timeout_seconds=120),
+    ]
+    existing_slugs = {row[0] for row in db.query(Tool.slug).all()}
+    missing = [t for t in default_tools if t.slug not in existing_slugs]
+    if missing:
+        db.add_all(missing)
         db.commit()
 
 @router.get("/tools", response_model=List[ToolResponse])

@@ -123,10 +123,19 @@ export function ProcessingResultScreen({
   const [driveUploadSuccess, setDriveUploadSuccess] = useState<GoogleDriveUploadResult | null>(null);
   const [driveUploadError, setDriveUploadError] = useState<string | null>(null);
 
-  // Resolve buffer if needed
+  // Resolve buffer if needed (only for PDF outputs)
   useEffect(() => {
+    const targetName = (downloadFileName || originalFileName || "document.pdf").toLowerCase();
+    const isPdf = targetName.endsWith(".pdf");
+
     if (pdfBuffer) {
       setResolvedBuffer(pdfBuffer);
+      setIsLoadingBuffer(false);
+      return;
+    }
+
+    if (!isPdf) {
+      setResolvedBuffer(null);
       setIsLoadingBuffer(false);
       return;
     }
@@ -134,7 +143,7 @@ export function ProcessingResultScreen({
     if (downloadUrl) {
       let cancelled = false;
       setIsLoadingBuffer(true);
-      fetch(downloadUrl)
+      fetch(downloadUrl, { credentials: "include" })
         .then((res) => {
           if (!res.ok) throw new Error("Failed to load PDF preview");
           return res.arrayBuffer();
@@ -155,7 +164,7 @@ export function ProcessingResultScreen({
         cancelled = true;
       };
     }
-  }, [pdfBuffer, downloadUrl]);
+  }, [pdfBuffer, downloadUrl, downloadFileName, originalFileName]);
 
   // Keep draftName synchronized if downloadFileName prop changes externally
   useEffect(() => {
@@ -165,9 +174,15 @@ export function ProcessingResultScreen({
   }, [downloadFileName]);
 
   const handleSaveRename = () => {
+    const refName = downloadFileName || originalFileName || "document.pdf";
+    const expectedExtMatch = refName.match(/\.[a-z0-9]+$/i);
+    const expectedExt = expectedExtMatch ? expectedExtMatch[0] : ".pdf";
+
     let clean = draftName.trim();
-    if (!clean) clean = "document.pdf";
-    if (!clean.toLowerCase().endsWith(".pdf")) clean = `${clean}.pdf`;
+    if (!clean) clean = `document${expectedExt}`;
+    if (!clean.toLowerCase().endsWith(expectedExt.toLowerCase())) {
+      clean = `${clean}${expectedExt}`;
+    }
     setDraftName(clean);
     if (onUpdateDownloadFileName) {
       onUpdateDownloadFileName(clean);
