@@ -279,6 +279,18 @@ def _set_table_no_borders(table: Any) -> None:
     tbl_pr.append(borders)
 
 
+def _add_micro_spacer(container: Any, gap_pt: float) -> None:
+    """Adds a 1pt-height spacer paragraph with exact gap_pt spacing (avoids 11pt default line height)."""
+    if gap_pt < 1.5:
+        return
+    sp = container.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(max(0.0, gap_pt - 1.0))
+    sp.paragraph_format.line_spacing = Pt(1)
+    r = sp.add_run()
+    r.font.size = Pt(1)
+
+
 def _set_table_fixed_layout(table: Any, col_widths_pt: List[float]) -> None:
     """Forces fixed column widths in Microsoft Word and LibreOffice via python-docx."""
     table.autofit = False
@@ -305,9 +317,9 @@ def _determine_alignment(
     usable_width = max(page_width - left_margin - right_margin, 100.0)
 
     if line_width < usable_width * 0.78:
-        if abs(line_center - content_center) <= 18.0 and (x0 - left_margin) > 20.0:
+        if abs(line_center - page_width / 2.0) <= 12.0 and (x0 - left_margin) > 25.0:
             return WD_ALIGN_PARAGRAPH.CENTER
-        if abs((page_width - right_margin) - x1) <= 18.0 and (x0 - left_margin) > usable_width * 0.35:
+        if abs((page_width - right_margin) - x1) <= 12.0 and (x0 - left_margin) > usable_width * 0.45:
             return WD_ALIGN_PARAGRAPH.RIGHT
     return WD_ALIGN_PARAGRAPH.LEFT
 
@@ -345,7 +357,7 @@ def _write_paragraph_to_container(
         p.paragraph_format.left_indent = Pt(min(indent_pt, 180.0))
 
     p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(max(0.0, min(24.0, space_after_pt)))
+    p.paragraph_format.space_after = Pt(max(0.0, min(180.0, space_after_pt)))
 
     if len(para_lines) > 1:
         # Preserve approximate line spacing
@@ -607,6 +619,14 @@ def convert_pdf_to_docx_layout(
     """
     try:
         doc = DocxDocument()
+        # Reset Normal style defaults so Word does not inject 8pt space_after / 1.08 line_spacing
+        normal_style = doc.styles["Normal"]
+        normal_style.paragraph_format.space_before = Pt(0)
+        normal_style.paragraph_format.space_after = Pt(0)
+        normal_style.paragraph_format.line_spacing = 1.0
+        normal_style.font.name = "Arial"
+        normal_style.font.size = Pt(10.5)
+
         pdf_ium = pdfium.PdfDocument(input_path)
 
         try:
@@ -636,8 +656,8 @@ def convert_pdf_to_docx_layout(
                         min_top = min(float(c["top"]) for c in chars)
                         left_margin_pt = max(24.0, min(90.0, min_x))
                         right_margin_pt = max(24.0, min(90.0, page_w - max_x))
-                        top_margin_pt = max(18.0, min(54.0, min_top * 0.8))
-                        bottom_margin_pt = 28.0
+                        top_margin_pt = max(12.0, min(68.0, min_top - 4.0))
+                        bottom_margin_pt = 24.0
                     else:
                         left_margin_pt = 28.0
                         right_margin_pt = 28.0
@@ -901,10 +921,16 @@ def convert_pdf_to_docx_layout(
                     # Merge horizontally adjacent image + text into side-by-side rows
                     ordered_blocks = _merge_side_by_side_blocks(blocks)
 
-                    # 5. Write all blocks with proportional vertical spacing
+                    # Preserve exact top-of-page Y offset for the first block
+                    if ordered_blocks:
+                        initial_y_gap = max(0.0, ordered_blocks[0].top - top_margin_pt)
+                        if initial_y_gap >= 2.0:
+                            _add_micro_spacer(doc, initial_y_gap)
+
+                    # 5. Write all blocks with exact proportional vertical spacing
                     for b_idx, blk in enumerate(ordered_blocks):
                         next_top = ordered_blocks[b_idx + 1].top if b_idx + 1 < len(ordered_blocks) else None
-                        gap_after = max(2.0, min(18.0, (next_top - blk.bottom) * 0.75)) if next_top is not None else 4.0
+                        gap_after = max(0.0, min(180.0, next_top - blk.bottom)) if next_top is not None else 0.0
 
                         if blk.kind == "paragraph":
                             _write_paragraph_to_container(
@@ -959,9 +985,7 @@ def convert_pdf_to_docx_layout(
                                         space_after_pt=2.0,
                                         reuse_empty_first=(sub_idx == 0),
                                     )
-                            sp = doc.add_paragraph()
-                            sp.paragraph_format.space_before = Pt(0)
-                            sp.paragraph_format.space_after = Pt(max(1.0, gap_after * 0.5))
+                            _add_micro_spacer(doc, gap_after)
 
                         elif blk.kind == "row_pair":
                             left_b, right_b = blk.payload
@@ -969,18 +993,20 @@ def convert_pdf_to_docx_layout(
                             pair_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
                             _set_table_no_borders(pair_tbl)
 
-                            left_w = max(72.0, min(usable_width_pt - 72.0, (left_b.x1 - left_b.x0) + 24.0))
-                            right_w = max(72.0, usable_width_pt - left_w)
-                            pair_tbl.columns[0].width = Inches(left_w / 72.0)
-                            pair_tbl.columns[1].width = Inches(right_w / 72.0)
+                            left_w = max(40.0, min(usable_width_pt - 40.0, right_b.x0 - left_margin_pt))
+                            right_w = max(40.0, usable_width_pt - left_w)
+                            _set_table_fixed_layout(pair_tbl, [left_w, right_w])
                             c_left, c_right = pair_tbl.rows[0].cells
                             c_left.width = Inches(left_w / 72.0)
                             c_right.width = Inches(right_w / 72.0)
+                            _set_cell_margins(c_left, top=0, bottom=0, left=0, right=40)
+                            _set_cell_margins(c_right, top=0, bottom=0, left=0, right=0)
                             c_left.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
                             c_right.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
 
-                            _render_block_into_cell(c_left, left_b, left_w - 8.0, body_font_size)
-                            _render_block_into_cell(c_right, right_b, right_w - 8.0, body_font_size)
+                            _render_block_into_cell(c_left, left_b, left_w - 4.0, body_font_size)
+                            _render_block_into_cell(c_right, right_b, right_w - 4.0, body_font_size)
+                            _add_micro_spacer(doc, gap_after)
 
                         elif blk.kind == "image":
                             img_buf, w_pt, h_pt = blk.payload
@@ -1006,14 +1032,16 @@ def convert_pdf_to_docx_layout(
                             col_tbl = doc.add_table(rows=1, cols=2)
                             col_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
                             _set_table_no_borders(col_tbl)
-                            left_w = max(72.0, min(usable_width_pt - 72.0, mid_x - left_margin_pt))
+                            right_col_x0 = min(l.x0 for l in right_col) if right_col else mid_x
+                            left_w = max(72.0, min(usable_width_pt - 72.0, right_col_x0 - left_margin_pt))
                             right_w = max(72.0, usable_width_pt - left_w)
-                            col_tbl.columns[0].width = Inches(left_w / 72.0)
-                            col_tbl.columns[1].width = Inches(right_w / 72.0)
+                            _set_table_fixed_layout(col_tbl, [left_w, right_w])
 
                             left_cell, right_cell = col_tbl.rows[0].cells
                             left_cell.width = Inches(left_w / 72.0)
                             right_cell.width = Inches(right_w / 72.0)
+                            _set_cell_margins(left_cell, top=0, bottom=0, left=0, right=40)
+                            _set_cell_margins(right_cell, top=0, bottom=0, left=0, right=0)
                             left_cell.text = ""
                             right_cell.text = ""
 
@@ -1027,8 +1055,9 @@ def convert_pdf_to_docx_layout(
                                 for sub_blk in _group_lines_into_blocks(right_col, right_w):
                                     if sub_blk.kind == "paragraph":
                                         _write_paragraph_to_container(
-                                            right_cell, sub_blk.payload, page_w - right_margin_pt, mid_x, 0.0, body_font_size, reuse_empty_first=True
+                                            right_cell, sub_blk.payload, page_w - right_margin_pt, right_col_x0, 0.0, body_font_size, reuse_empty_first=True
                                         )
+                            _add_micro_spacer(doc, gap_after)
 
                         elif blk.kind == "table":
                             extracted_rows, tbl_obj = blk.payload
@@ -1125,9 +1154,7 @@ def convert_pdf_to_docx_layout(
                                         crun.bold = True
 
                             if next_top is not None:
-                                spacer_p = doc.add_paragraph()
-                                spacer_p.paragraph_format.space_before = Pt(0)
-                                spacer_p.paragraph_format.space_after = Pt(max(1.0, gap_after * 0.4))
+                                _add_micro_spacer(doc, gap_after)
         finally:
             pdf_ium.close()
 

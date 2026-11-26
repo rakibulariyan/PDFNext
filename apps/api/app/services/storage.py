@@ -21,8 +21,10 @@ EXTENSION_MIME_TYPES = {
     ".ppt": "application/vnd.ms-powerpoint",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".xls": "application/vnd.ms-excel",
+    ".csv": "text/csv",
     ".html": "text/html",
     ".htm": "text/html",
+    ".zip": "application/zip",
 }
 
 def ensure_storage_dirs() -> str:
@@ -44,22 +46,28 @@ def validate_file_magic_bytes(header: bytes, extension: str, allow_offset_pdf: b
     ext = extension.lower()
     if ext == ".pdf":
         return validate_pdf_magic_bytes(header, allow_offset=allow_offset_pdf)
-    if ext in (".docx", ".pptx", ".xlsx"):
+    if ext in (".docx", ".pptx", ".xlsx", ".zip"):
         return header.startswith(ZIP_MAGIC_PREFIXES)
     if ext in (".doc", ".ppt", ".xls"):
         return header.startswith(OLE2_MAGIC_BYTES) or (ext == ".doc" and header.lstrip().startswith(b"{\\rtf"))
-    if ext in (".html", ".htm"):
+    if ext in (".html", ".htm", ".csv"):
         if b"\x00" in header:
             return False
         try:
             header.decode("utf-8", errors="strict")
             return True
         except UnicodeDecodeError:
-            # Allow partial multi-byte UTF-8 sequence at chunk boundary
+            # Allow partial multi-byte UTF-8 sequence at chunk boundary or CP1252 CSV
             try:
                 header[:-4].decode("utf-8", errors="strict")
                 return True
             except UnicodeDecodeError:
+                if ext == ".csv":
+                    try:
+                        header.decode("cp1252", errors="strict")
+                        return True
+                    except UnicodeDecodeError:
+                        return False
                 return False
     return False
 

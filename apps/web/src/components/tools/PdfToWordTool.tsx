@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
+import { ProcessingResultScreen } from "./ProcessingResultScreen";
 import { cn, formatBytes } from "@/lib/utils";
 import {
   DEFAULT_PDF_TO_WORD_ENTITLEMENTS,
@@ -71,6 +72,8 @@ export function PdfToWordTool() {
   );
   const [isProcessingBatch, setIsProcessingBatch] = useState(false);
   const [isDownloadingZip, setIsDownloadingZip] = useState(false);
+  const [showResultScreen, setShowResultScreen] = useState(false);
+  const [singleResultFileName, setSingleResultFileName] = useState("");
   const [validationNotice, setValidationNotice] = useState<string | null>(null);
   const [isWorkspaceDragOver, setIsWorkspaceDragOver] = useState(false);
 
@@ -155,6 +158,8 @@ export function PdfToWordTool() {
 
   const clearAll = () => {
     setItems([]);
+    setShowResultScreen(false);
+    setSingleResultFileName("");
     setValidationNotice(null);
   };
 
@@ -280,6 +285,7 @@ export function PdfToWordTool() {
       Array.from({ length: Math.min(concurrency, queue.length) }, () => worker())
     );
     setIsProcessingBatch(false);
+    setShowResultScreen(true);
   };
 
   const handleDownloadAllZip = async () => {
@@ -316,7 +322,8 @@ export function PdfToWordTool() {
   };
 
   const totalBytes = items.reduce((sum, i) => sum + i.file.size, 0);
-  const completedCount = items.filter((i) => i.stage === "Completed").length;
+  const completedItems = items.filter((i) => i.stage === "Completed" && i.downloadUrl);
+  const completedCount = completedItems.length;
   const failedItems = items.filter((i) => i.stage === "Failed");
   const pendingCount = items.filter(
     (i) => i.stage === "Waiting" || i.stage === "Failed"
@@ -328,6 +335,178 @@ export function PdfToWordTool() {
 
   const ocrLocked =
     entitlements.ocrAccess === "PREMIUM" && !entitlements.userHasPremium;
+
+  // Global Result UI integration after conversion completes
+  if (showResultScreen && !isProcessingBatch && completedCount > 0) {
+    // Single-file result (or multi-file batch with only 1 successful output): direct .docx download, NO ZIP
+    if (items.length === 1 || completedCount === 1) {
+      const single = completedItems[0];
+      const activeName = singleResultFileName || single.outputName;
+
+      return (
+        <ProcessingResultScreen
+          title="PDF to Word Completed"
+          statusDescription={
+            items.length === 1
+              ? `Converted "${single.file.name}" into an editable Microsoft Word (.docx) document.`
+              : `1 of ${items.length} files converted to editable Microsoft Word (.docx).`
+          }
+          downloadUrl={single.downloadUrl as string}
+          downloadFileName={activeName}
+          downloadButtonLabel="Download DOCX"
+          originalFileName={single.file.name}
+          fileSize={single.file.size}
+          isServerProcessed={true}
+          toolSlug="pdf-to-word"
+          onUpdateDownloadFileName={setSingleResultFileName}
+          onStartOver={clearAll}
+          onContinueEditing={() => setShowResultScreen(false)}
+          customPreviewSlot={
+            items.length > 1 ? (
+              <Card className="border shadow-sm">
+                <CardHeader className="pb-3 border-b">
+                  <CardTitle className="text-sm font-semibold">
+                    Batch Conversion Results ({completedCount} succeeded, {failedItems.length} failed)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 divide-y">
+                  {items.map((item) => (
+                    <div key={item.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate">
+                          {item.stage === "Completed" ? item.outputName : item.file.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.stage}
+                          {item.error ? ` — ${item.error}` : ""}
+                        </p>
+                      </div>
+                      {item.stage === "Completed" && item.downloadUrl ? (
+                        <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" asChild>
+                          <a href={item.downloadUrl} download={item.outputName}>
+                            <Download className="size-3.5" />
+                            <span>Download DOCX</span>
+                          </a>
+                        </Button>
+                      ) : item.stage === "Failed" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => runBatch([item.id])}
+                          className="h-8 text-xs gap-1"
+                        >
+                          <RefreshCw className="size-3.5" />
+                          <span>Retry</span>
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            ) : undefined
+          }
+        />
+      );
+    }
+
+    // Multiple successful conversions: Download All as ZIP + individual DOCX downloads
+    return (
+      <ProcessingResultScreen
+        title={`${completedCount} PDFs Converted to Word`}
+        statusDescription={`Successfully converted ${completedCount} of ${items.length} PDF files into editable DOCX documents.`}
+        downloadUrl={completedItems[0].downloadUrl as string}
+        downloadFileName="pdfflow_converted_word_files.zip"
+        downloadButtonLabel={`Download All as ZIP (${completedCount})`}
+        onPrimaryDownload={handleDownloadAllZip}
+        isPrimaryDownloadLoading={isDownloadingZip}
+        fileSize={totalBytes}
+        isServerProcessed={true}
+        toolSlug="pdf-to-word"
+        onStartOver={clearAll}
+        onContinueEditing={() => setShowResultScreen(false)}
+        secondaryActions={
+          failedItems.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => runBatch(failedItems.map((f) => f.id))}
+              className="h-11 px-4 text-xs font-medium gap-1.5 rounded-xl"
+            >
+              <RefreshCw className="size-4" />
+              <span>Retry Failed ({failedItems.length})</span>
+            </Button>
+          ) : undefined
+        }
+        customPreviewSlot={
+          <Card className="border shadow-sm">
+            <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-semibold">
+                Converted Word Files ({completedCount} ready{failedItems.length > 0 ? `, ${failedItems.length} failed` : ""})
+              </CardTitle>
+              <Button
+                type="button"
+                size="sm"
+                disabled={isDownloadingZip}
+                onClick={handleDownloadAllZip}
+                className="h-8 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {isDownloadingZip ? <Loader2 className="size-3.5 animate-spin" /> : <Archive className="size-3.5" />}
+                <span>Download All as ZIP</span>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-4 divide-y">
+              {items.map((item) => (
+                <div key={item.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <FileText className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate">
+                        {item.stage === "Completed" ? item.outputName : item.file.name}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-xs",
+                          item.stage === "Completed"
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : item.stage === "Failed"
+                            ? "text-destructive"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {item.stage} • {formatBytes(item.file.size)}
+                        {item.error ? ` — ${item.error}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  {item.stage === "Completed" && item.downloadUrl ? (
+                    <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 shrink-0" asChild>
+                      <a href={item.downloadUrl} download={item.outputName}>
+                        <Download className="size-3.5" />
+                        <span>Download DOCX</span>
+                      </a>
+                    </Button>
+                  ) : item.stage === "Failed" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => runBatch([item.id])}
+                      className="h-8 text-xs gap-1 shrink-0"
+                    >
+                      <RefreshCw className="size-3.5" />
+                      <span>Retry</span>
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        }
+      />
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -574,7 +753,7 @@ export function PdfToWordTool() {
                       </Button>
                     )}
 
-                    {completedCount > 0 && (
+                    {completedCount > 1 && (
                       <Button
                         type="button"
                         size="sm"

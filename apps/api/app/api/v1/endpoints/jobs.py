@@ -58,7 +58,11 @@ class CreateJobRequest(BaseModel):
     password: Optional[str] = None
     preset: Optional[str] = "ebook"
     html_content: Optional[str] = None
+    webpage_url: Optional[str] = None
+    html_settings: Optional[Dict[str, Any]] = None
+    excel_settings: Optional[Dict[str, Any]] = None
     ocr: Optional[bool] = False
+    ppt_mode: Optional[str] = "editable"
 
 
 class BatchZipRequest(BaseModel):
@@ -183,6 +187,22 @@ def create_job(
             f.write(raw_html)
         size_bytes = len(raw_html)
         original_name = original_name or "document.html"
+    elif req.tool_slug == "html-to-pdf" and req.webpage_url and not storage_path:
+        from app.services.url_security import validate_public_http_url
+        from app.services.pdf_engines import PdfEngineError
+        try:
+            validated_url = validate_public_http_url(req.webpage_url)
+        except PdfEngineError as pe:
+            raise HTTPException(
+                status_code=400,
+                detail={"error": {"code": pe.code, "message": pe.message}},
+            )
+        storage_dir = ensure_storage_dirs()
+        storage_path = os.path.join(storage_dir, f"{uuid.uuid4().hex}.url")
+        with open(storage_path, "w", encoding="utf-8") as f:
+            f.write(validated_url)
+        size_bytes = len(validated_url.encode("utf-8"))
+        original_name = original_name or "webpage.html"
 
     # Check that storage_path exists and belongs to private storage
     if not storage_path or not os.path.exists(storage_path):
@@ -258,6 +278,9 @@ def create_job(
         "password": req.password,
         "preset": req.preset or "ebook",
         "ocr": bool(req.ocr),
+        "ppt_mode": req.ppt_mode or "editable",
+        "html_settings": req.html_settings,
+        "excel_settings": req.excel_settings,
     }
 
     # Enqueue to Redis via RQ (or run inline if redis is unavailable in test)

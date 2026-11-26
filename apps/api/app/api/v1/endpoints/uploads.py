@@ -10,8 +10,8 @@ router = APIRouter()
 TOOL_ALLOWED_EXTENSIONS = {
     "word-to-pdf": {".docx", ".doc"},
     "powerpoint-to-pdf": {".pptx", ".ppt"},
-    "excel-to-pdf": {".xlsx", ".xls"},
-    "html-to-pdf": {".html", ".htm"},
+    "excel-to-pdf": {".xlsx", ".xls", ".csv"},
+    "html-to-pdf": {".html", ".htm", ".zip"},
 }
 
 

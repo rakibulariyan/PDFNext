@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from typing import Any, Dict, List, Optional
 
@@ -99,16 +100,63 @@ def _escape_xml(text: str) -> str:
     )
 
 
+def _convert_word_with_ms_word_com(
+    input_path: str,
+    output_path: str,
+    timeout_seconds: int = 120,
+) -> Optional[int]:
+    """Uses native Microsoft Word COM automation on Windows when available (supports .doc and .docx)."""
+    if sys.platform != "win32":
+        return None
+    abs_in = os.path.abspath(input_path).replace("'", "''")
+    abs_out = os.path.abspath(output_path).replace("'", "''")
+    ps_script = (
+        "$word = $null; $doc = $null; "
+        "try { "
+        "$word = New-Object -ComObject Word.Application; "
+        "$word.Visible = $false; "
+        "$word.DisplayAlerts = 0; "
+        f"$doc = $word.Documents.Open('{abs_in}', $false, $true); "
+        f"$doc.ExportAsFixedFormat('{abs_out}', 17); "
+        "} finally { "
+        "if ($doc) { $doc.Close($false) }; "
+        "if ($word) { $word.Quit() } "
+        "}"
+    )
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            timeout=timeout_seconds,
+        )
+        if proc.returncode == 0 and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            return os.path.getsize(output_path)
+    except subprocess.TimeoutExpired:
+        raise ProcessingTimeoutError("Word to PDF conversion timed out.")
+    except Exception:
+        return None
+    return None
+
+
 def word_to_pdf(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
 ) -> int:
-    """Converts DOC/DOCX documents into PDF."""
+    """Converts DOC/DOCX documents into PDF using LibreOffice, native MS Word (Windows), or python-docx fallback."""
     ext = os.path.splitext(input_path)[1].lower()
     lo_size = _convert_with_libreoffice(input_path, output_path, timeout_seconds)
     if lo_size is not None:
         return lo_size
+
+    ms_size = _convert_word_with_ms_word_com(input_path, output_path, timeout_seconds)
+    if ms_size is not None:
+        try:
+            reader = pypdf.PdfReader(output_path)
+            if len(reader.pages) > 0:
+                return ms_size
+        except Exception:
+            pass
 
     if ext == ".doc":
         raise PdfEngineError(
@@ -229,16 +277,61 @@ def word_to_pdf(
     return os.path.getsize(output_path)
 
 
+def _convert_ppt_with_powerpoint_com(
+    input_path: str,
+    output_path: str,
+    timeout_seconds: int = 120,
+) -> Optional[int]:
+    """Uses native Microsoft PowerPoint COM automation on Windows when available (supports .ppt and .pptx)."""
+    if sys.platform != "win32":
+        return None
+    abs_in = os.path.abspath(input_path).replace("'", "''")
+    abs_out = os.path.abspath(output_path).replace("'", "''")
+    ps_script = (
+        "$ppt = $null; $pres = $null; "
+        "try { "
+        "$ppt = New-Object -ComObject PowerPoint.Application; "
+        f"$pres = $ppt.Presentations.Open('{abs_in}', $true, $false, $false); "
+        f"$pres.SaveAs('{abs_out}', 32); "
+        "} finally { "
+        "if ($pres) { $pres.Close() }; "
+        "if ($ppt) { $ppt.Quit() } "
+        "}"
+    )
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            timeout=timeout_seconds,
+        )
+        if proc.returncode == 0 and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            return os.path.getsize(output_path)
+    except subprocess.TimeoutExpired:
+        raise ProcessingTimeoutError("PowerPoint to PDF conversion timed out.")
+    except Exception:
+        return None
+    return None
+
+
 def powerpoint_to_pdf(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
 ) -> int:
-    """Converts PPT/PPTX presentations into PDF."""
+    """Converts PPT/PPTX presentations into PDF using LibreOffice, native PowerPoint COM, or python-pptx fallback."""
     ext = os.path.splitext(input_path)[1].lower()
     lo_size = _convert_with_libreoffice(input_path, output_path, timeout_seconds)
     if lo_size is not None:
         return lo_size
+
+    ppt_size = _convert_ppt_with_powerpoint_com(input_path, output_path, timeout_seconds)
+    if ppt_size is not None:
+        try:
+            reader = pypdf.PdfReader(output_path)
+            if len(reader.pages) > 0:
+                return ppt_size
+        except Exception:
+            pass
 
     if ext == ".ppt":
         raise PdfEngineError(
@@ -358,109 +451,125 @@ def excel_to_pdf(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
+    excel_settings: Optional[Dict[str, Any]] = None,
 ) -> int:
-    """Converts XLS/XLSX spreadsheets into PDF."""
-    ext = os.path.splitext(input_path)[1].lower()
-    lo_size = _convert_with_libreoffice(input_path, output_path, timeout_seconds)
-    if lo_size is not None:
-        return lo_size
+    """Converts XLS/XLSX/CSV spreadsheets into paginated PDF."""
+    from app.services.excel_engines import excel_to_pdf as _excel_to_pdf
 
-    if ext == ".xls":
-        raise PdfEngineError(
-            "UNSUPPORTED_LEGACY_FORMAT",
-            "Legacy .xls files require LibreOffice on the server. Please save as .xlsx and try again.",
-        )
+    return _excel_to_pdf(
+        input_path,
+        output_path,
+        timeout_seconds=timeout_seconds,
+        excel_settings=excel_settings,
+    )
+
+
+def _find_chromium_binary() -> Optional[str]:
+    """Detects Chrome/Chromium/Edge binary for headless HTML-to-PDF rendering."""
+    candidates = [
+        shutil.which("google-chrome"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        shutil.which("msedge"),
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ]
+    for cand in candidates:
+        if cand and os.path.exists(cand):
+            return cand
+    return None
+
+
+def _build_html_page_css(html_settings: Optional[Dict[str, Any]]) -> str:
+    cfg = html_settings or {}
+    size = str(cfg.get("pageSize", "a4")).lower()
+    orient = str(cfg.get("orientation", "portrait")).lower()
+    margin_mode = str(cfg.get("margin", "default")).lower()
+    print_bg = bool(cfg.get("printBackground", True))
+    scale = float(cfg.get("scale", 1.0) or 1.0)
+    scale = max(0.5, min(1.5, scale))
+
+    size_map = {
+        "a4": "A4",
+        "a3": "A3",
+        "letter": "letter",
+        "legal": "legal",
+    }
+    if size == "custom":
+        cw = int(cfg.get("customWidthMm", 210) or 210)
+        ch = int(cfg.get("customHeightMm", 297) or 297)
+        page_size_css = f"{max(50, min(1000, cw))}mm {max(50, min(1000, ch))}mm"
+    else:
+        page_size_css = size_map.get(size, "A4")
+        if orient in ("portrait", "landscape"):
+            page_size_css = f"{page_size_css} {orient}"
+
+    if margin_mode == "none":
+        margin_css = "0mm"
+    elif margin_mode == "narrow":
+        margin_css = "8mm"
+    elif margin_mode == "custom":
+        cm = int(cfg.get("customMarginMm", 15) or 15)
+        margin_css = f"{max(0, min(60, cm))}mm"
+    else:
+        margin_css = "15mm"
+
+    bg_css = "-webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;" if print_bg else ""
+    zoom_css = f"body {{ zoom: {scale:.2f}; }}" if abs(scale - 1.0) > 0.01 else ""
+
+    return f"<style>@page {{ size: {page_size_css}; margin: {margin_css}; }} * {{ {bg_css} }} {zoom_css}</style>"
+
+
+def _render_html_with_chromium(
+    html_file_path: str,
+    output_path: str,
+    html_settings: Optional[Dict[str, Any]] = None,
+    timeout_seconds: int = 60,
+) -> Optional[int]:
+    chrome_bin = _find_chromium_binary()
+    if not chrome_bin:
+        return None
+
+    cfg = html_settings or {}
+    show_hf = bool(cfg.get("headerFooter", False))
+    user_data_dir = tempfile.mkdtemp(prefix="pdfflow_chrome_")
 
     try:
-        wb = openpyxl.load_workbook(input_path, data_only=True)
-        styles = getSampleStyleSheet()
-        sheet_title_style = ParagraphStyle(
-            "SheetTitle",
-            parent=styles["Heading2"],
-            fontName="Helvetica-Bold",
-            fontSize=13,
-            leading=16,
-            spaceAfter=8,
+        file_uri = "file:///" + os.path.abspath(html_file_path).replace("\\", "/")
+        cmd = [
+            chrome_bin,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-extensions",
+            "--disable-background-networking",
+            "--virtual-time-budget=5000",
+            f"--user-data-dir={user_data_dir}",
+            f"--print-to-pdf={os.path.abspath(output_path)}",
+        ]
+        if not show_hf:
+            cmd.append("--no-pdf-header-footer")
+        cmd.append(file_uri)
+
+        subprocess.run(
+            cmd,
+            capture_output=True,
+            timeout=timeout_seconds,
         )
-        cell_style = ParagraphStyle(
-            "CellText",
-            parent=styles["Normal"],
-            fontName="Helvetica",
-            fontSize=8.5,
-            leading=11,
-        )
-
-        # Determine orientation from widest sheet
-        max_cols = 1
-        for ws in wb.worksheets:
-            if ws.max_column and ws.max_column > max_cols:
-                max_cols = ws.max_column
-
-        pagesize = landscape(A4) if max_cols > 5 else A4
-        avail_width = pagesize[0] - 1.0 * inch
-
-        story: List[object] = []
-        for idx, ws in enumerate(wb.worksheets):
-            rows_raw = list(ws.iter_rows(values_only=True))
-            # Trim completely empty trailing rows
-            while rows_raw and all(v is None or str(v).strip() == "" for v in rows_raw[-1]):
-                rows_raw.pop()
-
-            if idx > 0:
-                story.append(PageBreak())
-
-            story.append(Paragraph(_escape_xml(ws.title), sheet_title_style))
-
-            if not rows_raw:
-                story.append(Paragraph("(Empty worksheet)", cell_style))
-                continue
-
-            col_count = max(len(r) for r in rows_raw)
-            table_data: List[List[Paragraph]] = []
-            for row in rows_raw:
-                padded = list(row) + [None] * (col_count - len(row))
-                table_data.append(
-                    [
-                        Paragraph(_escape_xml("" if val is None else str(val)), cell_style)
-                        for val in padded
-                    ]
-                )
-
-            col_widths = [avail_width / max(col_count, 1)] * col_count
-            rl_table = Table(table_data, colWidths=col_widths, repeatRows=1)
-            rl_table.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#ECFDF5")),
-                        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
-                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                        ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                        ("TOPPADDING", (0, 0), (-1, -1), 3),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                    ]
-                )
-            )
-            story.append(rl_table)
-
-        pdf_doc = SimpleDocTemplate(
-            output_path,
-            pagesize=pagesize,
-            leftMargin=0.5 * inch,
-            rightMargin=0.5 * inch,
-            topMargin=0.5 * inch,
-            bottomMargin=0.5 * inch,
-        )
-        pdf_doc.build(story)
-    except PdfEngineError:
-        raise
-    except Exception as exc:
-        raise PdfEngineError("PROCESSING_FAILED", f"Failed to convert Excel spreadsheet: {exc}")
-
-    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
-        raise PdfEngineError("PROCESSING_FAILED", "Excel to PDF produced empty output.")
-
-    return os.path.getsize(output_path)
+        if os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            reader = pypdf.PdfReader(output_path)
+            if len(reader.pages) > 0:
+                return os.path.getsize(output_path)
+    except subprocess.TimeoutExpired:
+        raise ProcessingTimeoutError("HTML to PDF rendering timed out.")
+    except Exception:
+        return None
+    finally:
+        shutil.rmtree(user_data_dir, ignore_errors=True)
+    return None
 
 
 def _safe_link_callback(uri: str, rel: str) -> str:
@@ -477,23 +586,88 @@ def html_to_pdf(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
+    html_settings: Optional[Dict[str, Any]] = None,
+    base_url: Optional[str] = None,
 ) -> int:
-    """Converts HTML files or HTML markup into PDF without external network fetches."""
+    """
+    Converts HTML files, ZIP-bundled HTML+assets, or fetched webpage HTML into PDF.
+    Uses headless Chromium when available (for modern CSS/Flexbox/Grid/SVG/JS)
+    and falls back to SSRF-safe xhtml2pdf.
+    """
+    ext = os.path.splitext(input_path)[1].lower()
+    zip_extract_dir: Optional[str] = None
+    temp_html_path: Optional[str] = None
+
     try:
-        with open(input_path, "r", encoding="utf-8", errors="replace") as f:
+        target_html_path = input_path
+        if ext == ".zip":
+            import zipfile
+            zip_extract_dir = tempfile.mkdtemp(prefix="pdfflow_html_zip_")
+            with zipfile.ZipFile(input_path, "r") as zf:
+                for member in zf.infolist():
+                    member_path = os.path.abspath(os.path.join(zip_extract_dir, member.filename))
+                    if not member_path.startswith(os.path.abspath(zip_extract_dir) + os.sep):
+                        raise PdfEngineError("INVALID_ARCHIVE", "Unsafe file path detected in ZIP archive.")
+                zf.extractall(zip_extract_dir)
+
+            html_candidates: List[str] = []
+            for root_dir, _, files in os.walk(zip_extract_dir):
+                for fn in files:
+                    if fn.lower().endswith((".html", ".htm")):
+                        html_candidates.append(os.path.join(root_dir, fn))
+            if not html_candidates:
+                raise PdfEngineError("NO_HTML_FOUND", "No .html or .htm file found inside the ZIP archive.")
+            html_candidates.sort(key=lambda p: (0 if os.path.basename(p).lower() == "index.html" else 1, len(p)))
+            target_html_path = html_candidates[0]
+
+        with open(target_html_path, "r", encoding="utf-8", errors="replace") as f:
             html_content = f.read()
 
-        # Strip <script> tags defensively
+        # Block file:// references in HTML for local filesystem security
+        cleaned_html = re.sub(r"file://[^\s\"'<>]*", "", html_content, flags=re.IGNORECASE)
+        if "<html" not in cleaned_html.lower():
+            cleaned_html = f"<!DOCTYPE html><html><head><meta charset='utf-8'></head><body>{cleaned_html}</body></html>"
+
+        injected_css = _build_html_page_css(html_settings)
+        base_tag = f'<base href="{base_url}">' if base_url and "<base" not in cleaned_html.lower() else ""
+
+        if "</head>" in cleaned_html.lower():
+            cleaned_html = re.sub(
+                r"</head>",
+                f"{base_tag}{injected_css}</head>",
+                cleaned_html,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        else:
+            cleaned_html = f"{base_tag}{injected_css}{cleaned_html}"
+
+        # Write prepared HTML alongside assets (if ZIP) or in temp file
+        if zip_extract_dir:
+            temp_html_path = os.path.join(os.path.dirname(target_html_path), "_pdfflow_render.html")
+        else:
+            fd, temp_html_path = tempfile.mkstemp(suffix=".html")
+            os.close(fd)
+        with open(temp_html_path, "w", encoding="utf-8") as tf:
+            tf.write(cleaned_html)
+
+        # Tier 1: Headless Chromium (full CSS Grid, Flexbox, SVG, Web Fonts, JS)
+        chrome_size = _render_html_with_chromium(
+            temp_html_path,
+            output_path,
+            html_settings=html_settings,
+            timeout_seconds=min(timeout_seconds, 60),
+        )
+        if chrome_size is not None:
+            return chrome_size
+
+        # Tier 2: Pure-Python SSRF-safe xhtml2pdf fallback (strips <script>)
         sanitized_html = re.sub(
             r"<script\b[^>]*>.*?</script>",
             "",
-            html_content,
+            cleaned_html,
             flags=re.IGNORECASE | re.DOTALL,
         )
-
-        if "<html" not in sanitized_html.lower():
-            sanitized_html = f"<!DOCTYPE html><html><head><meta charset='utf-8'></head><body>{sanitized_html}</body></html>"
-
         with open(output_path, "wb") as out_f:
             status = pisa.CreatePDF(
                 src=sanitized_html,
@@ -501,18 +675,55 @@ def html_to_pdf(
                 encoding="utf-8",
                 link_callback=_safe_link_callback,
             )
-
         if status.err:
             raise PdfEngineError("PROCESSING_FAILED", "HTML to PDF rendering encountered errors.")
     except PdfEngineError:
         raise
     except Exception as exc:
         raise PdfEngineError("PROCESSING_FAILED", f"Failed to convert HTML to PDF: {exc}")
+    finally:
+        if temp_html_path and os.path.exists(temp_html_path):
+            try:
+                os.remove(temp_html_path)
+            except OSError:
+                pass
+        if zip_extract_dir and os.path.exists(zip_extract_dir):
+            shutil.rmtree(zip_extract_dir, ignore_errors=True)
 
     if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
         raise PdfEngineError("PROCESSING_FAILED", "HTML to PDF produced empty output.")
 
     return os.path.getsize(output_path)
+
+
+def url_to_pdf(
+    webpage_url: str,
+    output_path: str,
+    timeout_seconds: int = 120,
+    html_settings: Optional[Dict[str, Any]] = None,
+) -> int:
+    """Fetches a public webpage safely (SSRF-protected) and renders it to PDF."""
+    from app.services.url_security import fetch_public_webpage_html
+
+    final_url, html_text = fetch_public_webpage_html(webpage_url)
+    fd, tmp_html = tempfile.mkstemp(suffix=".html")
+    os.close(fd)
+    try:
+        with open(tmp_html, "w", encoding="utf-8") as f:
+            f.write(html_text)
+        return html_to_pdf(
+            tmp_html,
+            output_path,
+            timeout_seconds=timeout_seconds,
+            html_settings=html_settings,
+            base_url=final_url,
+        )
+    finally:
+        if os.path.exists(tmp_html):
+            try:
+                os.remove(tmp_html)
+            except OSError:
+                pass
 
 
 def pdf_to_word(
@@ -536,9 +747,24 @@ def pdf_to_powerpoint(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
+    mode: str = "editable",
 ) -> int:
-    """Renders PDF pages into a valid PPTX presentation with searchable speaker notes."""
+    """
+    Converts PDF pages into a valid PPTX presentation.
+    - mode='editable' (default): Hybrid reconstruction creating editable TextBoxes,
+      editable Tables, and separate Image shapes at their original PDF coordinates
+      (preserving visual layout on scanned/image-only pages).
+    - mode='visual': Renders each page as a high-res slide image with speaker notes.
+    """
     try:
+        from pptx.dml.color import RGBColor as PptxRGBColor
+        from pptx.util import Pt as PptxPt
+        from app.services.pdf_to_word_engine import (
+            _chars_to_lines,
+            _group_lines_into_blocks,
+            _inside_any_bbox,
+        )
+
         prs = Presentation()
         blank_layout = prs.slide_layouts[6]
 
@@ -546,41 +772,173 @@ def pdf_to_powerpoint(
         if len(pdf_doc) == 0:
             raise PdfEngineError("PROCESSING_FAILED", "PDF has no pages.")
 
-        # Match presentation aspect ratio to first page
         first_page = pdf_doc[0]
         w_pt, h_pt = first_page.get_size()
         if w_pt > 0 and h_pt > 0:
             prs.slide_width = Inches(w_pt / 72.0)
             prs.slide_height = Inches(h_pt / 72.0)
 
-        # Also extract text for speaker notes
-        page_texts: List[str] = []
-        try:
-            with pdfplumber.open(input_path) as plumber_pdf:
-                page_texts = [(p.extract_text() or "").strip() for p in plumber_pdf.pages]
-        except Exception:
-            page_texts = []
+        with pdfplumber.open(input_path) as plumber_pdf:
+            for idx in range(len(pdf_doc)):
+                ium_page = pdf_doc[idx]
+                slide = prs.slides.add_slide(blank_layout)
+                p_page = plumber_pdf.pages[idx] if idx < len(plumber_pdf.pages) else None
 
-        for idx in range(len(pdf_doc)):
-            page = pdf_doc[idx]
-            bitmap = page.render(scale=2.0)
-            pil_image = bitmap.to_pil()
-            img_buf = io.BytesIO()
-            pil_image.save(img_buf, format="PNG")
-            img_buf.seek(0)
+                chars = (p_page.chars or []) if p_page else []
+                images = (p_page.images or []) if p_page else []
+                found_tables = (p_page.find_tables() or []) if p_page else []
+                is_scanned = len(chars) < 10 and len(images) >= 1
 
-            slide = prs.slides.add_slide(blank_layout)
-            slide.shapes.add_picture(
-                img_buf,
-                left=0,
-                top=0,
-                width=prs.slide_width,
-                height=prs.slide_height,
-            )
+                if mode == "visual" or p_page is None or is_scanned:
+                    bitmap = ium_page.render(scale=2.0)
+                    pil_image = bitmap.to_pil()
+                    img_buf = io.BytesIO()
+                    pil_image.save(img_buf, format="PNG")
+                    img_buf.seek(0)
+                    slide.shapes.add_picture(
+                        img_buf,
+                        left=0,
+                        top=0,
+                        width=prs.slide_width,
+                        height=prs.slide_height,
+                    )
+                    if p_page is not None:
+                        txt = (p_page.extract_text() or "").strip()
+                        if txt:
+                            slide.notes_slide.notes_text_frame.text = txt
+                    continue
 
-            if idx < len(page_texts) and page_texts[idx]:
-                notes_slide = slide.notes_slide
-                notes_slide.notes_text_frame.text = page_texts[idx]
+                # Editable hybrid reconstruction
+                page_w = float(p_page.width or w_pt or 720.0)
+                page_h = float(p_page.height or h_pt or 540.0)
+                scale_x = (prs.slide_width / Inches(1)) / (page_w / 72.0)
+                scale_y = (prs.slide_height / Inches(1)) / (page_h / 72.0)
+
+                table_bboxes = [tuple(float(v) for v in tbl.bbox) for tbl in found_tables]
+
+                # 1. Editable Tables
+                for tbl in found_tables:
+                    extracted = tbl.extract() or []
+                    clean_rows = [
+                        [("" if c is None else str(c).strip()) for c in row]
+                        for row in extracted
+                        if row and any(c is not None and str(c).strip() != "" for c in row)
+                    ]
+                    if not clean_rows:
+                        continue
+                    bx0, btop, bx1, bbot = [float(v) for v in tbl.bbox]
+                    n_rows = len(clean_rows)
+                    n_cols = max(len(r) for r in clean_rows)
+                    t_shape = slide.shapes.add_table(
+                        n_rows,
+                        n_cols,
+                        Inches((bx0 * scale_x) / 72.0),
+                        Inches((btop * scale_y) / 72.0),
+                        Inches((max(40.0, bx1 - bx0) * scale_x) / 72.0),
+                        Inches((max(24.0, bbot - btop) * scale_y) / 72.0),
+                    ).table
+                    for r_i, row in enumerate(clean_rows):
+                        for c_i in range(n_cols):
+                            cell = t_shape.cell(r_i, c_i)
+                            cell.text = row[c_i] if c_i < len(row) else ""
+                            for para in cell.text_frame.paragraphs:
+                                for run in para.runs:
+                                    run.font.size = PptxPt(10)
+                                    if r_i == 0:
+                                        run.font.bold = True
+
+                # 2. Separate Editable Image Objects
+                if images:
+                    render_scale = 2.0
+                    pil_full = ium_page.render(scale=render_scale).to_pil()
+                    for img_meta in images:
+                        ix0 = max(0.0, float(img_meta.get("x0", 0)))
+                        itop = max(0.0, float(img_meta.get("top", 0)))
+                        ix1 = min(page_w, float(img_meta.get("x1", page_w)))
+                        ibottom = min(page_h, float(img_meta.get("bottom", page_h)))
+                        if (ix1 - ix0) < 8 or (ibottom - itop) < 8:
+                            continue
+                        if _inside_any_bbox(ix0, itop, ix1, ibottom, table_bboxes):
+                            continue
+                        crop_box = (
+                            int(ix0 * render_scale),
+                            int(itop * render_scale),
+                            int(ix1 * render_scale),
+                            int(ibottom * render_scale),
+                        )
+                        if crop_box[2] <= crop_box[0] or crop_box[3] <= crop_box[1]:
+                            continue
+                        cropped = pil_full.crop(crop_box)
+                        ibuf = io.BytesIO()
+                        cropped.save(ibuf, format="PNG")
+                        ibuf.seek(0)
+                        slide.shapes.add_picture(
+                            ibuf,
+                            Inches((ix0 * scale_x) / 72.0),
+                            Inches((itop * scale_y) / 72.0),
+                            width=Inches(((ix1 - ix0) * scale_x) / 72.0),
+                            height=Inches(((ibottom - itop) * scale_y) / 72.0),
+                        )
+
+                # 3. Editable TextBoxes positioned by PDF coordinates
+                non_table_chars = [
+                    c for c in chars
+                    if not _inside_any_bbox(
+                        float(c["x0"]),
+                        float(c["top"]),
+                        float(c.get("x1", c["x0"])),
+                        float(c.get("bottom", c["top"])),
+                        table_bboxes,
+                    )
+                ]
+                lines = _chars_to_lines(non_table_chars)
+                blocks = _group_lines_into_blocks(lines, page_w)
+
+                def _emit_textbox(para_lines: List[Any], bx0: float, btop: float, bx1: float, bbot: float) -> None:
+                    tb_w = max(72.0, (bx1 - bx0) + 18.0)
+                    tb_h = max(20.0, (bbot - btop) + 10.0)
+                    tb = slide.shapes.add_textbox(
+                        Inches((bx0 * scale_x) / 72.0),
+                        Inches((btop * scale_y) / 72.0),
+                        Inches((tb_w * scale_x) / 72.0),
+                        Inches((tb_h * scale_y) / 72.0),
+                    )
+                    tf = tb.text_frame
+                    tf.word_wrap = True
+                    p0 = tf.paragraphs[0]
+                    for l_idx, ln in enumerate(para_lines):
+                        p = p0 if l_idx == 0 else tf.add_paragraph()
+                        for r_data in ln.runs:
+                            run = p.add_run()
+                            run.text = r_data.text
+                            run.font.name = r_data.style.font_name
+                            run.font.size = PptxPt(r_data.style.font_size)
+                            run.font.bold = r_data.style.bold
+                            run.font.italic = r_data.style.italic
+                            if r_data.style.color:
+                                run.font.color.rgb = PptxRGBColor(*r_data.style.color)
+
+                for blk in blocks:
+                    if blk.kind == "paragraph":
+                        _emit_textbox(blk.payload, blk.x0, blk.top, blk.x1, blk.bottom)
+                    elif blk.kind == "columns":
+                        left_col, right_col, _ = blk.payload
+                        if left_col:
+                            _emit_textbox(
+                                left_col,
+                                min(l.x0 for l in left_col),
+                                min(l.top for l in left_col),
+                                max(l.x1 for l in left_col),
+                                max(l.bottom for l in left_col),
+                            )
+                        if right_col:
+                            _emit_textbox(
+                                right_col,
+                                min(l.x0 for l in right_col),
+                                min(l.top for l in right_col),
+                                max(l.x1 for l in right_col),
+                                max(l.bottom for l in right_col),
+                            )
 
         pdf_doc.close()
         prs.save(output_path)
@@ -599,61 +957,17 @@ def pdf_to_excel(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
+    excel_settings: Optional[Dict[str, Any]] = None,
 ) -> int:
     """Extracts tabular data from PDF pages into a valid XLSX workbook."""
-    try:
-        wb = openpyxl.Workbook()
-        # Remove default sheet after creating named sheets
-        default_ws = wb.active
-        sheets_added = 0
+    from app.services.excel_engines import pdf_to_excel as _pdf_to_excel
 
-        with pdfplumber.open(input_path) as pdf:
-            for page_idx, page in enumerate(pdf.pages, start=1):
-                tables = page.extract_tables() or []
-                if tables:
-                    for tbl_idx, tbl in enumerate(tables, start=1):
-                        clean_rows = [
-                            [("" if cell is None else str(cell).strip()) for cell in row]
-                            for row in tbl
-                            if row and any(cell is not None and str(cell).strip() != "" for cell in row)
-                        ]
-                        if not clean_rows:
-                            continue
-                        sheet_name = f"Page{page_idx}_Table{tbl_idx}"[:31]
-                        ws = wb.create_sheet(title=sheet_name)
-                        for row in clean_rows:
-                            ws.append(row)
-                        sheets_added += 1
-                else:
-                    # Fallback: split text lines into columns when no explicit table borders exist
-                    text = (page.extract_text() or "").strip()
-                    if text:
-                        sheet_name = f"Page{page_idx}"[:31]
-                        ws = wb.create_sheet(title=sheet_name)
-                        for line in text.splitlines():
-                            stripped = line.strip()
-                            if not stripped:
-                                continue
-                            cols = re.split(r"\s{2,}|\t", stripped)
-                            ws.append(cols)
-                        sheets_added += 1
-
-        if sheets_added > 0 and default_ws is not None:
-            wb.remove(default_ws)
-        elif default_ws is not None:
-            default_ws.title = "Extracted"
-            default_ws.append(["No tabular data found in PDF"])
-
-        wb.save(output_path)
-    except PdfEngineError:
-        raise
-    except Exception as exc:
-        raise PdfEngineError("PROCESSING_FAILED", f"Failed to convert PDF to Excel: {exc}")
-
-    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
-        raise PdfEngineError("PROCESSING_FAILED", "PDF to Excel produced empty output.")
-
-    return os.path.getsize(output_path)
+    return _pdf_to_excel(
+        input_path,
+        output_path,
+        timeout_seconds=timeout_seconds,
+        excel_settings=excel_settings,
+    )
 
 
 def _synthesize_xref_and_trailer(raw_bytes: bytes) -> Optional[bytes]:

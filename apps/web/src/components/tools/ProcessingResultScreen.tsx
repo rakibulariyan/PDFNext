@@ -75,6 +75,10 @@ export interface ProcessingResultScreenProps {
   statusDescription?: string;
   downloadUrl: string;
   downloadFileName: string;
+  downloadButtonLabel?: string;
+  onPrimaryDownload?: () => void;
+  isPrimaryDownloadLoading?: boolean;
+  customPreviewSlot?: React.ReactNode;
   originalFileName?: string;
   pdfBuffer?: ArrayBuffer | null;
   fileSize?: number;
@@ -92,6 +96,10 @@ export function ProcessingResultScreen({
   statusDescription,
   downloadUrl,
   downloadFileName,
+  downloadButtonLabel,
+  onPrimaryDownload,
+  isPrimaryDownloadLoading = false,
+  customPreviewSlot,
   originalFileName,
   pdfBuffer,
   fileSize,
@@ -160,7 +168,19 @@ export function ProcessingResultScreen({
           }
         });
 
-      return () => {
+      const computedDownloadLabel =
+    downloadButtonLabel ||
+    (draftName.toLowerCase().endsWith(".zip")
+      ? "Download All as ZIP"
+      : draftName.toLowerCase().endsWith(".docx")
+      ? "Download DOCX"
+      : draftName.toLowerCase().endsWith(".pptx")
+      ? "Download PPTX"
+      : draftName.toLowerCase().endsWith(".xlsx")
+      ? "Download XLSX"
+      : "Download PDF");
+
+  return () => {
         cancelled = true;
       };
     }
@@ -262,6 +282,18 @@ export function ProcessingResultScreen({
       ? "Processing complete. Your file is ready for download and will be securely cleaned up from temporary storage."
       : "Your file was processed entirely inside your local device memory with zero cloud uploads.");
 
+  const computedDownloadLabel =
+    downloadButtonLabel ||
+    (draftName.toLowerCase().endsWith(".zip")
+      ? "Download All as ZIP"
+      : draftName.toLowerCase().endsWith(".docx")
+      ? "Download DOCX"
+      : draftName.toLowerCase().endsWith(".pptx")
+      ? "Download PPTX"
+      : draftName.toLowerCase().endsWith(".xlsx")
+      ? "Download XLSX"
+      : "Download PDF");
+
   return (
     <div className="flex flex-col gap-6 w-full max-w-7xl mx-auto py-2 animate-in fade-in duration-200">
       {/* 1. Header Banner */}
@@ -350,25 +382,43 @@ export function ProcessingResultScreen({
             <div className="flex items-center gap-2.5 flex-wrap pt-1">
               {/* Large Green Download Button with Dropdown */}
               <div className="relative inline-flex rounded-xl shadow-xs">
-                <Button
-                  size="lg"
-                  className="h-11 px-6 rounded-l-xl rounded-r-none bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm gap-2 transition-all"
-                  asChild
-                >
-                  <a href={downloadUrl} download={draftName}>
-                    <Download className="size-4" /> Download PDF
-                  </a>
-                </Button>
-                <Button
-                  size="lg"
-                  onClick={() => setIsDownloadDropdownOpen(!isDownloadDropdownOpen)}
-                  className="h-11 px-2.5 rounded-l-none rounded-r-xl bg-emerald-700 hover:bg-emerald-800 text-white border-l border-emerald-600/50"
-                  title="More download options"
-                >
-                  <ChevronDown className="size-4" />
-                </Button>
+                {onPrimaryDownload ? (
+                  <Button
+                    size="lg"
+                    disabled={isPrimaryDownloadLoading}
+                    onClick={onPrimaryDownload}
+                    className="h-11 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm gap-2 transition-all"
+                  >
+                    {isPrimaryDownloadLoading ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Download className="size-4" />
+                    )}
+                    <span>{computedDownloadLabel}</span>
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      size="lg"
+                      className="h-11 px-6 rounded-l-xl rounded-r-none bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm gap-2 transition-all"
+                      asChild
+                    >
+                      <a href={downloadUrl} download={draftName}>
+                        <Download className="size-4" /> {computedDownloadLabel}
+                      </a>
+                    </Button>
+                    <Button
+                      size="lg"
+                      onClick={() => setIsDownloadDropdownOpen(!isDownloadDropdownOpen)}
+                      className="h-11 px-2.5 rounded-l-none rounded-r-xl bg-emerald-700 hover:bg-emerald-800 text-white border-l border-emerald-600/50"
+                      title="More download options"
+                    >
+                      <ChevronDown className="size-4" />
+                    </Button>
+                  </>
+                )}
 
-                {isDownloadDropdownOpen && (
+                {isDownloadDropdownOpen && !onPrimaryDownload && (
                   <div className="absolute left-0 top-full mt-1.5 w-48 bg-white dark:bg-surface-container-lowest border border-slate-200 dark:border-white/[0.08] rounded-xl shadow-xl p-1 z-50 animate-in fade-in zoom-in-95 duration-150">
                     <a
                       href={downloadUrl}
@@ -377,7 +427,7 @@ export function ProcessingResultScreen({
                       className="flex items-center gap-2 px-3 py-2 text-xs text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-surface-container-high rounded-lg transition-colors"
                     >
                       <Download className="size-3.5 text-emerald-600" />
-                      <span>Download PDF</span>
+                      <span>{computedDownloadLabel}</span>
                     </a>
                     <button
                       onClick={() => {
@@ -494,8 +544,10 @@ export function ProcessingResultScreen({
             )}
           </div>
 
-          {/* Embedded Advanced PDF Viewer */}
-          {resolvedBuffer ? (
+          {/* Embedded Advanced PDF Viewer or Custom Batch Preview */}
+          {customPreviewSlot ? (
+            customPreviewSlot
+          ) : resolvedBuffer ? (
             <AdvancedPdfViewer
               pdfBuffer={resolvedBuffer}
               fileName={draftName}

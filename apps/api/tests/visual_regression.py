@@ -48,6 +48,8 @@ class DocumentVisualReport:
     page_metrics: List[PageVisualMetrics]
     mean_ssim: float
     mean_pixel_diff_ratio: float
+    mean_x_displacement_pt: float
+    mean_y_displacement_pt: float
     diff_image_paths: List[str]
 
 
@@ -251,6 +253,35 @@ def evaluate_document_visual_fidelity(
     mean_ssim = sum(m.ssim for m in page_metrics) / max(len(page_metrics), 1)
     mean_diff = sum(m.pixel_diff_ratio for m in page_metrics) / max(len(page_metrics), 1)
 
+    # Measure word-level X/Y coordinate displacement between Original PDF and Rendered DOCX PDF
+    x_diffs: List[float] = []
+    y_diffs: List[float] = []
+    try:
+        with pdfplumber.open(str(orig_pdf_path)) as p_orig, pdfplumber.open(str(docx_pdf_path)) as p_docx:
+            for pg_i in range(min(len(p_orig.pages), len(p_docx.pages))):
+                ow = p_orig.pages[pg_i].extract_words() or []
+                dw = p_docx.pages[pg_i].extract_words() or []
+                dw_by_text: Dict[str, List[Dict[str, Any]]] = {}
+                for w in dw:
+                    dw_by_text.setdefault(w["text"].strip().lower(), []).append(w)
+                for w in ow:
+                    key = w["text"].strip().lower()
+                    cands = dw_by_text.get(key)
+                    if not cands:
+                        continue
+                    best_idx = min(
+                        range(len(cands)),
+                        key=lambda idx: abs(cands[idx]["top"] - w["top"]) + abs(cands[idx]["x0"] - w["x0"]),
+                    )
+                    best = cands.pop(best_idx)
+                    x_diffs.append(abs(float(best["x0"]) - float(w["x0"])))
+                    y_diffs.append(abs(float(best["top"]) - float(w["top"])))
+    except Exception:
+        pass
+
+    mean_x_disp = sum(x_diffs) / len(x_diffs) if x_diffs else 0.0
+    mean_y_disp = sum(y_diffs) / len(y_diffs) if y_diffs else 0.0
+
     return DocumentVisualReport(
         name=name,
         renderer_used=renderer,
@@ -264,5 +295,7 @@ def evaluate_document_visual_fidelity(
         page_metrics=page_metrics,
         mean_ssim=mean_ssim,
         mean_pixel_diff_ratio=mean_diff,
+        mean_x_displacement_pt=mean_x_disp,
+        mean_y_displacement_pt=mean_y_disp,
         diff_image_paths=diff_paths,
     )

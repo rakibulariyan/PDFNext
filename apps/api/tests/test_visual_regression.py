@@ -33,6 +33,8 @@ def test_visual_regression_10_document_corpus(tmp_path):
             "docx_pages": r.docx_pages,
             "mean_ssim": round(r.mean_ssim, 4),
             "pixel_diff_pct": round(r.mean_pixel_diff_ratio * 100, 2),
+            "x_disp_pt": round(r.mean_x_displacement_pt, 2),
+            "y_disp_pt": round(r.mean_y_displacement_pt, 2),
             "text_recall": round(r.text_recall, 4),
             "images": f"{r.docx_images}/{r.orig_images}",
             "tables": f"{r.docx_tables}/{r.orig_tables}",

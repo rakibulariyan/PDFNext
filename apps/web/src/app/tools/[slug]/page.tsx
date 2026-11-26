@@ -19,6 +19,10 @@ import { EditMetadataTool } from "@/components/tools/EditMetadataTool";
 import { EditPdfTool } from "@/components/tools/EditPdfTool";
 import { OcrPdfTool } from "@/components/tools/OcrPdfTool";
 import { PdfToWordTool } from "@/components/tools/PdfToWordTool";
+import { WordToPdfTool } from "@/components/tools/WordToPdfTool";
+import { BatchServerConversionTool } from "@/components/tools/BatchServerConversionTool";
+import { ExcelConversionTool } from "@/components/tools/ExcelConversionTool";
+import { HtmlToPdfTool } from "@/components/tools/HtmlToPdfTool";
 import { ServerJobTool } from "@/components/tools/ServerJobTool";
 
 interface ToolPageProps {
@@ -106,11 +110,51 @@ export default function ToolPage({ params }: ToolPageProps) {
       case "pdf-to-word":
         return <PdfToWordTool />;
       case "word-to-pdf":
+        return <WordToPdfTool />;
       case "powerpoint-to-pdf":
-      case "excel-to-pdf":
-      case "html-to-pdf":
+        return (
+          <BatchServerConversionTool
+            toolSlug="powerpoint-to-pdf"
+            toolName={tool.name}
+            accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            allowedExtensions={[".ppt", ".pptx"]}
+            outputExtension=".pdf"
+            maxFiles={tool.maxFiles}
+            maxSizeMB={tool.maxSizeMB}
+          />
+        );
       case "pdf-to-powerpoint":
+        return (
+          <BatchServerConversionTool
+            toolSlug="pdf-to-powerpoint"
+            toolName={tool.name}
+            accept="application/pdf"
+            allowedExtensions={[".pdf"]}
+            outputExtension=".pptx"
+            maxFiles={tool.maxFiles}
+            maxSizeMB={tool.maxSizeMB}
+          />
+        );
+      case "html-to-pdf":
+        return <HtmlToPdfTool />;
+      case "excel-to-pdf":
+        return (
+          <ExcelConversionTool
+            toolSlug="excel-to-pdf"
+            toolName={tool.name}
+            maxFiles={tool.maxFiles}
+            maxSizeMB={tool.maxSizeMB}
+          />
+        );
       case "pdf-to-excel":
+        return (
+          <ExcelConversionTool
+            toolSlug="pdf-to-excel"
+            toolName={tool.name}
+            maxFiles={tool.maxFiles}
+            maxSizeMB={tool.maxSizeMB}
+          />
+        );
       case "compress-pdf":
       case "repair-pdf":
       case "protect-pdf":

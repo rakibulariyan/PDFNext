@@ -18,6 +18,7 @@ from app.services.conversion_engines import (
     powerpoint_to_pdf,
     excel_to_pdf,
     html_to_pdf,
+    url_to_pdf,
     pdf_to_word,
     pdf_to_powerpoint,
     pdf_to_excel,
@@ -98,9 +99,19 @@ def process_job_task(
             elif tool_slug == "powerpoint-to-pdf":
                 output_size = powerpoint_to_pdf(input_file.storage_path, output_path)
             elif tool_slug == "excel-to-pdf":
-                output_size = excel_to_pdf(input_file.storage_path, output_path)
+                output_size = excel_to_pdf(
+                    input_file.storage_path,
+                    output_path,
+                    excel_settings=options.get("excel_settings"),
+                )
             elif tool_slug == "html-to-pdf":
-                output_size = html_to_pdf(input_file.storage_path, output_path)
+                html_settings = options.get("html_settings")
+                if input_file.storage_path.lower().endswith(".url"):
+                    with open(input_file.storage_path, "r", encoding="utf-8") as uf:
+                        target_url = uf.read().strip()
+                    output_size = url_to_pdf(target_url, output_path, html_settings=html_settings)
+                else:
+                    output_size = html_to_pdf(input_file.storage_path, output_path, html_settings=html_settings)
             elif tool_slug == "pdf-to-word":
                 use_ocr = bool(options.get("ocr", False))
                 job.progress = 55
@@ -109,9 +120,14 @@ def process_job_task(
                 job.progress = 85
                 db.commit()
             elif tool_slug == "pdf-to-powerpoint":
-                output_size = pdf_to_powerpoint(input_file.storage_path, output_path)
+                ppt_mode = options.get("ppt_mode", "editable")
+                output_size = pdf_to_powerpoint(input_file.storage_path, output_path, mode=ppt_mode)
             elif tool_slug == "pdf-to-excel":
-                output_size = pdf_to_excel(input_file.storage_path, output_path)
+                output_size = pdf_to_excel(
+                    input_file.storage_path,
+                    output_path,
+                    excel_settings=options.get("excel_settings"),
+                )
             elif tool_slug == "repair-pdf":
                 repair_info = repair_pdf(input_file.storage_path, output_path)
                 output_size = repair_info["output_size"]
