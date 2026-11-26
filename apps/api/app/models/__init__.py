@@ -9,6 +9,11 @@ from app.models.subscription import Subscription
 from app.models.payment import Payment
 from app.models.webhook_event import WebhookEvent
 from app.models.admin_audit_log import AdminAuditLog
+from app.models.contact_message import ContactMessage
+from app.models.contact_reply import ContactReply
+from app.models.email_template import EmailTemplate
+from app.models.email_setting import EmailSetting
+from app.models.notification_log import NotificationLog
 
 __all__ = [
     "GuestSession",
@@ -22,4 +27,9 @@ __all__ = [
     "Payment",
     "WebhookEvent",
     "AdminAuditLog",
+    "ContactMessage",
+    "ContactReply",
+    "EmailTemplate",
+    "EmailSetting",
+    "NotificationLog",
 ]

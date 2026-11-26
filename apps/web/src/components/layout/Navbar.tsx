@@ -21,12 +21,12 @@ const MEGA_MENU_GROUPS: Array<{
   category: ToolDefinition["category"];
   label: string;
 }> = [
-  { category: "Organize", label: "Organize" },
-  { category: "Convert", label: "Convert" },
-  { category: "Edit", label: "Edit & Redact" },
-  { category: "Optimize", label: "Optimize" },
-  { category: "Security", label: "Security" },
-];
+    { category: "Organize", label: "Organize" },
+    { category: "Convert", label: "Convert" },
+    { category: "Edit", label: "Edit & Redact" },
+    { category: "Optimize", label: "Optimize" },
+    { category: "Security", label: "Security" },
+  ];
 
 export function Navbar() {
   const pathname = usePathname();
@@ -195,7 +195,7 @@ export function Navbar() {
               )}
             >
               <span className="relative pb-1">
-                <span>Support</span>
+                <span>Contact Us</span>
                 <span
                   aria-hidden="true"
                   className={cn(

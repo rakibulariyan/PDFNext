@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_SECRET: str = Field(default="rzp_secret_placeholder")
     RAZORPAY_WEBHOOK_SECRET: str = Field(default="rzp_webhook_secret_placeholder")
 
+    # Site & Support Email (optional env defaults; can also be configured in Admin Panel)
+    SITE_NAME: str = Field(default="PDFFlow")
+    SITE_URL: str = Field(default="http://localhost:3000")
+    SMTP_HOST: str = Field(default="")
+    SMTP_PORT: int = Field(default=587)
+    SMTP_ENCRYPTION: str = Field(default="starttls")
+    SMTP_USERNAME: str = Field(default="")
+    SMTP_PASSWORD: str = Field(default="")
+    SMTP_FROM_NAME: str = Field(default="PDFFlow Support")
+    SMTP_FROM_EMAIL: str = Field(default="")
+    SUPPORT_ADMIN_EMAIL: str = Field(default="")
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

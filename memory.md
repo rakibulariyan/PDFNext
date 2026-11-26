@@ -384,6 +384,18 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Merge PDF Workspace (`MergePdfTool.tsx`, `DocumentPreviewCard.tsx`): Aligned with reference screen layout; paper-like clean thumbnails with hover-only drag handles (no top-left badge overlays), brand blue floating Add button (`#2563EB` with document count badge), alphabetical sort button (`ArrowDownAZ`), `#F4F5F8` canvas, centered header, instruction callout box, and bottom Merge PDF action button in website blue.
   - Global Footer Link Interactions & Restructuring (`Footer.tsx`): Reusable `FooterLink` component matching navigation 250ms center-outward 2px blue underline animation; restructured columns to Brand, Company (Home, About Us, Contact Us, FAQ), PDF Tools, Product, and Legal (incorporating Refund Policy); removed Privacy & Security column.
   - Verification: `tsc --noEmit` passed with 0 errors, `npm run test:web` (all 35 tests passed).
+- [2026-11-26] Dedicated FAQ Page & Homepage FAQ Section:
+  - Centralized FAQ Data (`apps/web/src/config/faqs.ts`): 20 accurate FAQs across 6 categories (`General Questions`, `PDF Tools & Features`, `File Upload & Processing`, `Privacy & Security`, `Pricing & Accounts`, `Troubleshooting`) with 6 featured items for the homepage.
+  - Reusable Components (`FaqAccordion.tsx`, `FaqDirectory.tsx`, `HomeFaqSection.tsx`): Accessible accordion with keyboard navigation, 200ms CSS grid-row transitions, Light/Dark theme support, live search, category filtering, empty state, and Contact Support CTA.
+  - Routes & Navigation: Added `/faq` (`apps/web/src/app/faq/page.tsx`), rendered `HomeFaqSection` on homepage above footer (`apps/web/src/app/page.tsx`), updated Company `FAQ` link in `Footer.tsx` to `/faq`, and added `/faq` to `sitemap.ts`.
+- [2026-11-26] Dedicated About Us Page (`/about`):
+  - Data & Components (`src/config/about.ts`, `FounderProfile.tsx`, `EcosystemShowcase.tsx`, `AboutContent.tsx`, `src/app/about/page.tsx`): Built founder-led About Us page featuring Rakibul Ariyan (with editorial portrait placeholder and verified GitHub/BarakWebsoft links), BarakWebsoft parent organization section, 4 Development Philosophy cards, verified Product Ecosystem (`PDFFlow`, `AidWellness`, `AxomTimes`), and closing CTAs.
+  - Navigation & SEO: Updated `Footer.tsx` `About Us` link to `/about`, added `/about` to `sitemap.ts`, and configured OpenGraph/Twitter metadata.
+- [2026-11-26] Contact Us & Support Management System:
+  - Database & Migration (`f3a8c1d4b920_add_support_and_email_tables.py`): Added `contact_messages`, `contact_replies`, `email_templates`, `email_settings`, and `notification_logs` with UUID PKs, indexes, and cascade rules.
+  - Services & APIs (`contact.py`, `admin_support.py`, `email_templates.py`, `email_service.py`, `contact_storage.py`): Public `POST /api/v1/contact` with magic-byte attachment validation (5 MB max), honeypot, and rate limiting; Admin Support APIs for ticket management, replies, CSV export, safe allowlist-based HTML-escaped templates, Fernet-encrypted SMTP settings, and delivery logs.
+  - Frontend (`/contact`, `/admin`): Upgraded `/contact` with full ticket form and `/admin` with Support Management sidebar (`ContactMessagesPanel`, `EmailTemplatesPanel`, `EmailSettingsPanel`, `NotificationLogsPanel`).
+  - Verification: `pytest` passed 48/48 tests.
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 

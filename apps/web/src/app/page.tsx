@@ -12,6 +12,7 @@ import {
   MonitorSmartphone,
 } from "lucide-react";
 import { ToolsExplorer } from "@/components/home/ToolsExplorer";
+import { HomeFaqSection } from "@/components/faq/HomeFaqSection";
 
 export default function HomePage() {
   return (
@@ -246,6 +247,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Homepage FAQ Section (immediately above global footer) */}
+      <HomeFaqSection />
     </div>
   );
 }

@@ -23,7 +23,15 @@ import {
   FileText,
   Clock,
   Ban,
+  MessageSquare,
+  Mail,
+  Settings,
+  Bell,
 } from "lucide-react";
+import { ContactMessagesPanel } from "@/components/admin/support/ContactMessagesPanel";
+import { EmailTemplatesPanel } from "@/components/admin/support/EmailTemplatesPanel";
+import { EmailSettingsPanel } from "@/components/admin/support/EmailSettingsPanel";
+import { NotificationLogsPanel } from "@/components/admin/support/NotificationLogsPanel";
 
 interface AdminStats {
   total_users: number;
@@ -80,8 +88,18 @@ export default function AdminDashboardPage() {
   const [totpSuccess, setTotpSuccess] = useState<string | null>(null);
   const [totpError, setTotpError] = useState<string | null>(null);
 
-  // Active sub-tab
-  const [activeTab, setActiveTab] = useState<"overview" | "tools" | "jobs" | "security" | "logs">("overview");
+  // Active section
+  const [activeTab, setActiveTab] = useState<
+    | "overview"
+    | "tools"
+    | "jobs"
+    | "security"
+    | "logs"
+    | "support-messages"
+    | "support-templates"
+    | "support-settings"
+    | "support-logs"
+  >("overview");
 
   const loadAdminData = async () => {
     try {
@@ -216,7 +234,7 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="container max-w-6xl py-10 space-y-8">
+    <div className="container max-w-7xl py-10 space-y-8">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
@@ -224,7 +242,7 @@ export default function AdminDashboardPage() {
             PDFFlow admin portal
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            System overview, operational quotas, job monitoring, and audit log
+            System overview, operational quotas, support management, and audit log
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -237,49 +255,77 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Navigation tabs */}
-      <div className="flex gap-1.5 border-b overflow-x-auto pb-2 text-xs font-medium">
-        <button
-          onClick={() => setActiveTab("overview")}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === "overview" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Overview
-        </button>
-        <button
-          onClick={() => setActiveTab("tools")}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === "tools" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Tools ({tools.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("jobs")}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === "jobs" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Recent jobs ({jobs.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("security")}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === "security" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          2FA security
-        </button>
-        <button
-          onClick={() => setActiveTab("logs")}
-          className={`px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === "logs" ? "bg-secondary text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Audit logs ({auditLogs.length})
-        </button>
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Sidebar Navigation */}
+        <aside className="lg:col-span-3 space-y-5 rounded-2xl border bg-card p-4">
+          <div className="space-y-1">
+            <p className="px-2.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+              Platform
+            </p>
+            {[
+              { id: "overview", label: "Overview", icon: Activity },
+              { id: "tools", label: `Tools (${tools.length})`, icon: Layers },
+              { id: "jobs", label: `Recent jobs (${jobs.length})`, icon: FileText },
+              { id: "security", label: "2FA security", icon: KeyRound },
+              { id: "logs", label: `Audit logs (${auditLogs.length})`, icon: Clock },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id as typeof activeTab)}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors ${
+                    isActive
+                      ? "bg-[#2563EB] text-white font-semibold"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium"
+                  }`}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1 pt-3 border-t">
+            <p className="px-2.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+              Support Management
+            </p>
+            {[
+              { id: "support-messages", label: "Contact Messages", icon: MessageSquare },
+              { id: "support-templates", label: "Email Templates", icon: Mail },
+              { id: "support-settings", label: "Email Settings", icon: Settings },
+              { id: "support-logs", label: "Notification Logs", icon: Bell },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id as typeof activeTab)}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors ${
+                    isActive
+                      ? "bg-[#2563EB] text-white font-semibold"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium"
+                  }`}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <div className="lg:col-span-9 space-y-6">
+          {activeTab === "support-messages" && <ContactMessagesPanel />}
+          {activeTab === "support-templates" && <EmailTemplatesPanel />}
+          {activeTab === "support-settings" && <EmailSettingsPanel />}
+          {activeTab === "support-logs" && <NotificationLogsPanel />}
 
       {/* Tab 1: Overview */}
       {activeTab === "overview" && stats && (
@@ -515,6 +561,8 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
       )}
+        </div>
+      </div>
     </div>
   );
 }
