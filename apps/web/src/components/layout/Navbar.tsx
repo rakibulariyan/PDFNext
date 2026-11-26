@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -60,8 +60,46 @@ export function Navbar() {
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedMobileGroup, setExpandedMobileGroup] = useState<string | null>("organize");
+  const [pointerLeftPx, setPointerLeftPx] = useState<number | null>(null);
   const megaMenuRef = useRef<HTMLDivElement>(null);
+  const allToolsTriggerRef = useRef<HTMLButtonElement>(null);
+  const megaMenuPanelRef = useRef<HTMLDivElement>(null);
   const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const updatePointerPosition = useCallback(() => {
+    const triggerEl = allToolsTriggerRef.current;
+    const panelEl = megaMenuPanelRef.current;
+    if (!triggerEl || !panelEl) return;
+
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const panelRect = panelEl.getBoundingClientRect();
+    if (panelRect.width === 0) return;
+
+    const triggerCenterX = triggerRect.left + triggerRect.width / 2;
+    const rawOffset = triggerCenterX - panelRect.left;
+    const clampedOffset = Math.max(24, Math.min(panelRect.width - 24, rawOffset));
+    setPointerLeftPx(clampedOffset);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!megaMenuOpen) return;
+    updatePointerPosition();
+
+    window.addEventListener("resize", updatePointerPosition);
+    const panelEl = megaMenuPanelRef.current;
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" && panelEl
+        ? new ResizeObserver(updatePointerPosition)
+        : null;
+    if (resizeObserver && panelEl) {
+      resizeObserver.observe(panelEl);
+    }
+
+    return () => {
+      window.removeEventListener("resize", updatePointerPosition);
+      resizeObserver?.disconnect();
+    };
+  }, [megaMenuOpen, updatePointerPosition]);
 
   const openMegaMenu = () => {
     if (hoverCloseTimerRef.current) {
@@ -190,6 +228,7 @@ export function Navbar() {
               className="relative flex items-center"
             >
               <button
+                ref={allToolsTriggerRef}
                 type="button"
                 onClick={() => setMegaMenuOpen((prev) => !prev)}
                 aria-expanded={megaMenuOpen}
@@ -316,12 +355,18 @@ export function Navbar() {
           onMouseLeave={scheduleCloseMegaMenu}
           className="hidden md:block absolute left-1/2 -translate-x-1/2 top-full pt-2.5 w-[96vw] max-w-[1800px] z-50"
         >
-          <div className="relative rounded-2xl bg-white dark:bg-[#0D111D] border border-slate-200/90 dark:border-white/[0.1] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.8)] p-8 lg:p-9">
-            {/* Centered Top Pointer / Notch */}
-            <div
-              aria-hidden="true"
-              className="absolute -top-[7px] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rotate-45 bg-white dark:bg-[#0D111D] border-l border-t border-slate-200/90 dark:border-white/[0.1]"
-            />
+          <div
+            ref={megaMenuPanelRef}
+            className="relative rounded-2xl bg-white dark:bg-[#0D111D] border border-slate-200/90 dark:border-white/[0.1] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.8)] p-8 lg:p-9"
+          >
+            {/* Dynamic Pointer / Notch aligned to All Tools trigger center */}
+            {pointerLeftPx !== null && (
+              <div
+                aria-hidden="true"
+                style={{ left: `${pointerLeftPx}px` }}
+                className="absolute -top-[7px] -translate-x-1/2 w-3.5 h-3.5 rotate-45 bg-white dark:bg-[#0D111D] border-l border-t border-slate-200/90 dark:border-white/[0.1]"
+              />
+            )}
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 xl:gap-8">
               {MEGA_MENU_COLUMNS.map((col) => {
