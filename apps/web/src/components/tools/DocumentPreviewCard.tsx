@@ -84,14 +84,9 @@ export function DocumentPreviewCard({
         disabled && "pointer-events-none opacity-60"
       )}
     >
-      {/* Index Badge */}
-      <div className="absolute top-2 left-2 z-10 flex size-5 sm:size-6 items-center justify-center rounded-md bg-slate-900/75 dark:bg-white/90 text-white dark:text-slate-900 text-[10px] sm:text-xs font-mono font-bold shadow-xs backdrop-blur-xs">
-        {index + 1}
-      </div>
-
-      {/* Drag Handle Indicator */}
+      {/* Hover Drag Indicator */}
       <div
-        className="absolute top-2 right-2 z-10 flex size-6 items-center justify-center rounded-md text-slate-400 dark:text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing"
+        className="absolute top-2 right-2 z-10 flex size-6 items-center justify-center rounded-md bg-white/90 dark:bg-slate-900/90 text-slate-500 dark:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shadow-xs cursor-grab active:cursor-grabbing"
         title="Drag to reorder"
       >
         <GripVertical className="size-4" />

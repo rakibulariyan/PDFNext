@@ -1,5 +1,33 @@
+import React from "react";
 import Link from "next/link";
 import { Layers, BadgeCheck, Mail, HelpCircle, Terminal } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface FooterLinkProps {
+  href: string;
+  children: React.ReactNode;
+  className?: string;
+}
+
+function FooterLink({ href, children, className }: FooterLinkProps) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "group relative inline-flex items-center text-xs font-normal text-[#161616] dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070A11] rounded-xs",
+        className
+      )}
+    >
+      <span className="relative pb-0.5">
+        <span>{children}</span>
+        <span
+          aria-hidden="true"
+          className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100 transition-transform [transition-duration:250ms] ease-out motion-reduce:transition-none pointer-events-none"
+        />
+      </span>
+    </Link>
+  );
+}
 
 export function Footer() {
   return (
@@ -30,38 +58,18 @@ export function Footer() {
             <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
               PDF Tools
             </h3>
-            <ul className="flex flex-col gap-2 text-xs text-slate-600 dark:text-on-surface-variant">
+            <ul className="flex flex-col gap-2">
               <li>
-                <Link
-                  href="/tools/merge-pdf"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Merge PDF
-                </Link>
+                <FooterLink href="/tools/merge-pdf">Merge PDF</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/tools/split-pdf"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Split PDF
-                </Link>
+                <FooterLink href="/tools/split-pdf">Split PDF</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/tools/compress-pdf"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Compress PDF
-                </Link>
+                <FooterLink href="/tools/compress-pdf">Compress PDF</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/tools/jpg-to-pdf"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Convert PDF
-                </Link>
+                <FooterLink href="/tools/jpg-to-pdf">Convert PDF</FooterLink>
               </li>
             </ul>
           </div>
@@ -70,38 +78,18 @@ export function Footer() {
             <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
               Product
             </h3>
-            <ul className="flex flex-col gap-2 text-xs text-slate-600 dark:text-on-surface-variant">
+            <ul className="flex flex-col gap-2">
               <li>
-                <Link
-                  href="/#tools-explorer"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  All Tools
-                </Link>
+                <FooterLink href="/#tools-explorer">All Tools</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/pricing"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Pricing Plans
-                </Link>
+                <FooterLink href="/pricing">Pricing Plans</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/tools/edit-pdf"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Edit &amp; Redact PDF
-                </Link>
+                <FooterLink href="/tools/edit-pdf">Edit &amp; Redact PDF</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/health"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  System Health
-                </Link>
+                <FooterLink href="/health">System Health</FooterLink>
               </li>
             </ul>
           </div>
@@ -110,30 +98,15 @@ export function Footer() {
             <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
               Privacy &amp; Security
             </h3>
-            <ul className="flex flex-col gap-2 text-xs text-slate-600 dark:text-on-surface-variant">
+            <ul className="flex flex-col gap-2">
               <li>
-                <Link
-                  href="/#privacy-architecture"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Local Architecture
-                </Link>
+                <FooterLink href="/#privacy-architecture">Local Architecture</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/tools/protect-pdf"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  AES-256 Encryption
-                </Link>
+                <FooterLink href="/tools/protect-pdf">AES-256 Encryption</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/refund"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Refund Policy
-                </Link>
+                <FooterLink href="/refund">Refund Policy</FooterLink>
               </li>
             </ul>
           </div>
@@ -142,51 +115,36 @@ export function Footer() {
             <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-300">
               Legal &amp; Support
             </h3>
-            <ul className="flex flex-col gap-2 text-xs text-slate-600 dark:text-on-surface-variant">
+            <ul className="flex flex-col gap-2">
               <li>
-                <Link
-                  href="/privacy"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Privacy Policy
-                </Link>
+                <FooterLink href="/privacy">Privacy Policy</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/terms"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Terms of Service
-                </Link>
+                <FooterLink href="/terms">Terms of Service</FooterLink>
               </li>
               <li>
-                <Link
-                  href="/contact"
-                  className="hover:text-blue-600 dark:hover:text-white transition-colors"
-                >
-                  Contact Support
-                </Link>
+                <FooterLink href="/contact">Contact Support</FooterLink>
               </li>
             </ul>
             <div className="flex items-center gap-3 pt-2 text-slate-500 dark:text-slate-400">
               <Link
                 aria-label="Support Email"
                 href="/contact"
-                className="hover:text-blue-600 dark:hover:text-white transition-colors"
+                className="hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-md"
               >
                 <Mail className="size-[18px]" />
               </Link>
               <Link
                 aria-label="Pricing & FAQ"
                 href="/pricing"
-                className="hover:text-blue-600 dark:hover:text-white transition-colors"
+                className="hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-md"
               >
                 <HelpCircle className="size-[18px]" />
               </Link>
               <Link
                 aria-label="System Health"
                 href="/health"
-                className="hover:text-blue-600 dark:hover:text-white transition-colors"
+                className="hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-md"
               >
                 <Terminal className="size-[18px]" />
               </Link>

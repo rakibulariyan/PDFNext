@@ -82,6 +82,7 @@ export function Navbar() {
   const isPricing = pathname === "/pricing";
   const isMerge = pathname === "/tools/merge-pdf";
   const isContact = pathname === "/contact";
+  const isTools = (pathname === "/tools" || pathname.startsWith("/tools/")) && !isMerge;
 
   return (
     <header
@@ -105,62 +106,106 @@ export function Navbar() {
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1.5 lg:gap-2.5" aria-label="Main navigation">
+          <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="Main navigation">
             <button
               type="button"
               onClick={() => setMegaMenuOpen((prev) => !prev)}
               aria-expanded={megaMenuOpen}
               aria-controls="tools-mega-menu"
               className={cn(
-                "inline-flex items-center gap-1.5 px-3.5 py-2 text-[15px] font-semibold rounded-xl transition-all",
-                megaMenuOpen || isHome
-                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 shadow-sm dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
+                "group relative inline-flex items-center gap-1.5 py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md cursor-pointer",
+                isTools
+                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
+                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
               )}
             >
-              <span>All Tools</span>
-              <ChevronDown
-                className={cn(
-                  "size-4 transition-transform duration-150",
-                  megaMenuOpen && "rotate-180"
-                )}
-              />
+              <span className="relative flex items-center gap-1.5 pb-1">
+                <span>All Tools</span>
+                <ChevronDown
+                  className={cn(
+                    "size-4 transition-transform duration-150 text-current",
+                    megaMenuOpen && "rotate-180"
+                  )}
+                />
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
+                    isTools
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                  )}
+                />
+              </span>
             </button>
 
             <Link
               href="/tools/merge-pdf"
               className={cn(
-                "px-3.5 py-2 text-[15px] font-medium rounded-xl transition-all",
+                "group relative inline-flex items-center py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md",
                 isMerge
-                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 font-semibold dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
+                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
+                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
               )}
             >
-              Merge PDF
+              <span className="relative pb-1">
+                <span>Merge PDF</span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
+                    isMerge
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                  )}
+                />
+              </span>
             </Link>
 
             <Link
               href="/pricing"
               className={cn(
-                "px-3.5 py-2 text-[15px] font-medium rounded-xl transition-all",
+                "group relative inline-flex items-center py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md",
                 isPricing
-                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 font-semibold dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
+                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
+                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
               )}
             >
-              Pricing
+              <span className="relative pb-1">
+                <span>Pricing</span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
+                    isPricing
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                  )}
+                />
+              </span>
             </Link>
 
             <Link
               href="/contact"
               className={cn(
-                "px-3.5 py-2 text-[15px] font-medium rounded-xl transition-all",
+                "group relative inline-flex items-center py-1 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D111D] rounded-md",
                 isContact
-                  ? "text-blue-700 bg-blue-50/80 border border-blue-200/60 font-semibold dark:text-white dark:bg-white/[0.08] dark:border-white/10"
-                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:text-white dark:hover:bg-white/[0.05]"
+                  ? "text-[#2563EB] dark:text-blue-400 font-semibold"
+                  : "text-[#161616] dark:text-slate-200 font-medium hover:text-[#2563EB] dark:hover:text-blue-400"
               )}
             >
-              Support
+              <span className="relative pb-1">
+                <span>Support</span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center transition-transform [transition-duration:250ms] ease-out pointer-events-none",
+                    isContact
+                      ? "scale-x-100"
+                      : "scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                  )}
+                />
+              </span>
             </Link>
           </nav>
         </div>

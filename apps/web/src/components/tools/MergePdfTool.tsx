@@ -10,7 +10,9 @@ import {
   AlertCircle,
   Plus,
   ArrowRight,
-  ArrowUpDown,
+  ArrowRightCircle,
+  ArrowDownAZ,
+  ArrowDownZA,
   Info,
   RefreshCw,
   Files,
@@ -310,7 +312,7 @@ export function MergePdfTool() {
         onDragOver={handleWorkspaceDragOver}
         onDragLeave={handleWorkspaceDragLeave}
         onDrop={handleWorkspaceDrop}
-        className="flex-1 w-full bg-slate-50/70 dark:bg-[#070A11]/60 border border-slate-200/90 dark:border-white/[0.08] rounded-2xl p-5 sm:p-7 min-h-[560px] relative flex flex-col justify-between shadow-xs transition-colors"
+        className="flex-1 w-full bg-[#F4F5F8] dark:bg-[#070A11]/60 border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 min-h-[580px] relative flex flex-col justify-between shadow-xs transition-colors"
       >
         {/* Workspace Drag-Over Highlight Overlay */}
         {isWorkspaceDragOver && (
@@ -325,44 +327,8 @@ export function MergePdfTool() {
         )}
 
         <div>
-          {/* Workspace Top Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-5 border-b border-slate-200/80 dark:border-white/10">
-            <div className="flex items-center gap-2.5">
-              <span className="text-sm font-bold text-slate-900 dark:text-white">
-                Documents to merge
-              </span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-200/60 dark:border-blue-500/20 tabular-nums">
-                {items.length} {items.length === 1 ? "file" : "files"}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={toggleAlphabeticalSort}
-                title={sortAsc ? "Sort A to Z" : "Sort Z to A"}
-                className="h-8 text-xs font-medium text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10"
-              >
-                <ArrowUpDown className="size-3.5 mr-1.5 text-slate-500" />
-                <span>{sortAsc ? "Sort A-Z" : "Sort Z-A"}</span>
-              </Button>
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearAll}
-                disabled={isProcessing}
-                className="h-8 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
-              >
-                <Trash2 className="size-3.5 mr-1" />
-                <span>Clear all</span>
-              </Button>
-            </div>
-          </div>
-
           {/* Document Previews Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 pr-14 sm:pr-16">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-5 pr-14 sm:pr-16">
             {items.map((item, index) => (
               <DocumentPreviewCard
                 key={item.id}
@@ -385,17 +351,17 @@ export function MergePdfTool() {
         </div>
 
         {/* Floating Quick Action Group (Add More Files + Sort Icon) on the Right of Cards */}
-        <div className="absolute right-4 sm:right-6 top-28 flex flex-col items-center gap-3 z-20">
+        <div className="absolute right-4 sm:right-6 top-8 flex flex-col items-center gap-3 z-20">
           <button
             type="button"
             onClick={() => addMoreInputRef.current?.click()}
             title="Add more files"
             aria-label="Add more files"
-            className="group relative flex size-12 sm:size-14 items-center justify-center rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-blue-600 dark:hover:bg-blue-500 text-white shadow-glow-blue hover:scale-105 active:scale-95 transition-all focus:outline-none focus:ring-4 focus:ring-blue-500/25"
+            className="group relative flex size-12 sm:size-14 items-center justify-center rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-blue-600 dark:hover:bg-blue-500 text-white shadow-lg shadow-blue-500/25 hover:scale-105 active:scale-95 transition-all focus:outline-none focus:ring-4 focus:ring-blue-500/25"
           >
             <Plus className="size-6 sm:size-7 stroke-[2.5]" />
             {/* File Count Badge Indicator */}
-            <span className="absolute -top-1 -right-1 flex size-5 sm:size-6 items-center justify-center rounded-full bg-slate-950 text-white text-[11px] font-bold border-2 border-white dark:border-slate-900 shadow-sm tabular-nums">
+            <span className="absolute -top-1.5 -left-1.5 flex size-5 sm:size-6 items-center justify-center rounded-full bg-slate-950 text-white text-[11px] font-bold ring-2 ring-white dark:ring-slate-900 shadow-sm tabular-nums">
               {items.length}
             </span>
           </button>
@@ -405,9 +371,13 @@ export function MergePdfTool() {
             onClick={toggleAlphabeticalSort}
             title={sortAsc ? "Sort files alphabetically (A-Z)" : "Sort files reverse (Z-A)"}
             aria-label="Sort files alphabetically"
-            className="flex size-10 items-center justify-center rounded-full bg-white dark:bg-[#0D111D] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5 shadow-md hover:scale-105 active:scale-95 transition-all"
+            className="flex size-10 sm:size-11 items-center justify-center rounded-full bg-white dark:bg-[#0D111D] border border-slate-200/90 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:white hover:bg-slate-50 dark:hover:bg-white/5 shadow-md hover:scale-105 active:scale-95 transition-all"
           >
-            <ArrowUpDown className="size-4" />
+            {sortAsc ? (
+              <ArrowDownAZ className="size-5 text-slate-700 dark:text-slate-300" />
+            ) : (
+              <ArrowDownZA className="size-5 text-slate-700 dark:text-slate-300" />
+            )}
           </button>
         </div>
 
@@ -417,34 +387,43 @@ export function MergePdfTool() {
             <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
             Zero-upload client execution • Documents stay strictly in browser memory
           </span>
-          <button
-            type="button"
-            onClick={() => addMoreInputRef.current?.click()}
-            className="font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
-          >
-            <Plus className="size-3.5" />
-            <span>Add more PDFs</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={clearAll}
+              disabled={isProcessing}
+              className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:underline flex items-center gap-1 transition-colors"
+            >
+              <Trash2 className="size-3.5" />
+              <span>Clear all</span>
+            </button>
+            <span className="text-slate-300 dark:text-white/20">•</span>
+            <button
+              type="button"
+              onClick={() => addMoreInputRef.current?.click()}
+              className="font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+            >
+              <Plus className="size-3.5" />
+              <span>Add more PDFs</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Right-Side Action Panel (Fixed / Sticky on Desktop) */}
-      <div className="w-full lg:w-[340px] xl:w-[360px] shrink-0 sticky top-24 self-start">
-        <div className="bg-white dark:bg-[#0D111D] border border-slate-200/90 dark:border-white/10 rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[480px]">
-          <div className="flex flex-col gap-5">
+      <div className="w-full lg:w-[350px] xl:w-[370px] shrink-0 sticky top-24 self-start">
+        <div className="bg-white dark:bg-[#0D111D] border border-slate-200/90 dark:border-white/10 rounded-2xl p-6 sm:p-7 shadow-sm flex flex-col justify-between min-h-[520px]">
+          <div className="flex flex-col gap-6">
             {/* Action Panel Heading */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-white/5">
-              <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <div className="text-center pt-1 pb-1">
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Merge PDF
               </h2>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200/60 dark:border-blue-500/20">
-                Client Mode
-              </span>
             </div>
 
             {/* Instruction Notice Box */}
-            <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-500/10 border border-blue-200/60 dark:border-blue-500/20 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
-              <Info className="size-4 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-[#E8F4FD] dark:bg-blue-500/10 border border-[#B8E2FB] dark:border-blue-500/30 text-xs sm:text-sm text-slate-700 dark:text-blue-100/90 leading-relaxed font-normal">
+              <Info className="size-5 shrink-0 text-[#2563EB] dark:text-blue-400 mt-0.5" />
               <span>To change the order of your PDFs, drag and drop the files as you want.</span>
             </div>
 
@@ -487,57 +466,30 @@ export function MergePdfTool() {
           </div>
 
           {/* Action Button Section at Bottom */}
-          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-white/5 flex flex-col gap-2.5">
-            {downloadUrl ? (
-              <div className="flex flex-col gap-2">
-                <Button
-                  size="lg"
-                  className="w-full h-14 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-base shadow-md flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99]"
-                  asChild
-                >
-                  <a href={downloadUrl} download={downloadFileName}>
-                    <Download className="size-5" />
-                    <span>Download Merged PDF</span>
-                  </a>
-                </Button>
+          <div className="mt-8 pt-4 flex flex-col gap-2.5">
+            <Button
+              size="lg"
+              onClick={handleMerge}
+              disabled={items.length < 2 || isProcessing}
+              className="w-full h-14 sm:h-16 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-bold text-base sm:text-lg shadow-lg shadow-blue-500/25 border border-blue-700/80 dark:border-blue-400/40 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:shadow-none"
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 className="size-5 animate-spin mr-2" />
+                  <span>Merging Documents...</span>
+                </>
+              ) : (
+                <>
+                  <span>Merge PDF</span>
+                  <ArrowRightCircle className="size-6 stroke-[2.2]" />
+                </>
+              )}
+            </Button>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={clearAll}
-                  className="w-full h-9 text-xs text-slate-600 dark:text-slate-300"
-                >
-                  <RefreshCw className="size-3.5 mr-1.5" />
-                  <span>Merge other documents</span>
-                </Button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <Button
-                  size="lg"
-                  onClick={handleMerge}
-                  disabled={items.length < 2 || isProcessing}
-                  className="w-full h-14 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-semibold text-base shadow-glow-blue border border-blue-700/80 dark:border-blue-400/40 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="size-5 animate-spin" />
-                      <span>Merging Documents...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Merge PDF</span>
-                      <ArrowRight className="size-5" />
-                    </>
-                  )}
-                </Button>
-
-                {items.length < 2 && (
-                  <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
-                    Add at least 1 more PDF to enable merge
-                  </p>
-                )}
-              </div>
+            {items.length < 2 && (
+              <p className="text-[12px] text-center text-slate-500 dark:text-slate-400 font-medium">
+                Add at least 1 more PDF to enable merge
+              </p>
             )}
           </div>
         </div>

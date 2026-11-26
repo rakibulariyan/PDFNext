@@ -379,6 +379,11 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Feature-complete action bar: Output file rename, large green Download button with print dropdown, Add to Google Drive, Share API, Print, embedded `AdvancedPdfViewer` with buffer resolution, document summary, related tool recommendations, Process Another File, and Delete Files Now.
   - Integrated across all PDF tools: `MergePdfTool`, `SplitPdfTool`, `ServerJobTool` (Compress, Protect, Unlock), `OrganizePagesTool`, `WatermarkPdfTool`, `PageNumbersTool`, `EditMetadataTool`, `ImageToPdfTool`.
   - Verification: `tsc --noEmit` passed with 0 errors, `npm run test:web` (8/8 PoC pillars, 10/10 engine tests, 17/17 Sejda editor tests passed).
+- [2026-11-26] Navigation Active State, Merge Workspace & Footer Link Interactions:
+  - Header Navigation (`Navbar.tsx`): Decoupled active state from `isHome` and `megaMenuOpen`. Strict route-based active state (`isTools`, `isMerge`, `isPricing`, `isContact`). 2px blue center-outward animated underline (250ms ease), default `#161616` and brand blue `#2563EB`.
+  - Merge PDF Workspace (`MergePdfTool.tsx`, `DocumentPreviewCard.tsx`): Aligned with reference screen layout; paper-like clean thumbnails with hover-only drag handles (no top-left badge overlays), brand blue floating Add button (`#2563EB` with document count badge), alphabetical sort button (`ArrowDownAZ`), `#F4F5F8` canvas, centered header, instruction callout box, and bottom Merge PDF action button in website blue.
+  - Global Footer Link Interactions (`Footer.tsx`): Reusable `FooterLink` component matching navigation 250ms center-outward 2px blue underline animation across all 4 footer columns with reduced-motion support, theme-aware tokens, and accessible focus rings.
+  - Verification: `tsc --noEmit` passed with 0 errors, `npm run test:web` (all 35 tests passed).
 
 ## Approved Product Feature — Advanced Existing PDF Text Editing
 
