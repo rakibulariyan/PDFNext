@@ -428,3 +428,14 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 2. Existing text replacement requires low-level content stream modification and CMap/font dictionary reconciliation.
 3. Exact formatting preservation cannot be guaranteed for every PDF (particularly with subsetted fonts missing target glyphs).
 4. Unsupported fonts, encodings, and document structures must be reported clearly to the user.
+
+- [2026-11-27] Premium Glassmorphism Admin Dashboard Redesign:
+  - Added read-only PostgreSQL-backed admin endpoints in `apps/api/app/api/v1/endpoints/admin.py`: `/analytics`, `/subscriptions`, `/payments`, and `/system-health`, plus `totp_enabled` on `UserResponse`.
+  - Isolated `/admin` and `/admin/login` from public `Navbar`/`Footer` via `PublicChrome.tsx` in `apps/web/src/app/layout.tsx`.
+  - Added Glassmorphism design tokens (`#F3F6FF` / `#0B1220`, translucent surfaces, `backdrop-filter: blur(20px)`, reduced-motion support) in `globals.css` and shadcn/ui primitives (`table`, `dialog`, `dropdown-menu`, `sheet`, `skeleton`, `switch`).
+  - Built dedicated `/admin/login` and full `AdminShell` + 22 modules powered by `@tanstack/react-table` and `recharts` using real backend APIs.
+  - Verified: `pytest tests/test_admin.py tests/test_security_audit.py` (14 passed), `npm run typecheck` (0 errors), `npm run build` (46/46 pages built).
+- [2026-11-27] PDF-to-Word Conversion Quality & 2-Page Lab Report Regression Fix:
+  - Root causes identified: (1) 3+ column bands in `_group_lines_into_blocks` recursively returned `kind="columns"` which `if sub_blk.kind == "paragraph":` silently dropped, losing test results and values; (2) full-page background images (`595x841`) and text-behind banners were emitted as foreground images, pushing content onto extra pages; (3) default `header_distance`/`footer_distance` (36pt), image-overlapping header/footer extraction, and expanded multi-line spacing caused 2-page PDFs to spill onto 3-4 pages; (4) `find_tables()` missed borderless multi-column lab tables.
+  - Fixes in `apps/api/app/services/pdf_to_word_engine.py`: N-column grid clustering and rendering (`_group_lines_into_word_blocks`, `_render_grid_to_container`), multi-block horizontal `row_group` merging, disjoint `claimed_char_ids` partitioning, full-page/banner background image filtering, image-aware header/footer separation, exact multi-line pitch (`WD_LINE_SPACING.EXACTLY`), and vertical gap scaling.
+  - Added `apps/api/app/services/pdf_to_word_validator.py` (`validate_pdf_to_docx`) and `apps/api/tests/test_pdf_to_word_regression.py` using `apps/web/tests/fixtures/thyrocare_report.pdf`.

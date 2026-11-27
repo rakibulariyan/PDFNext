@@ -20,7 +20,7 @@ import pdfplumber
 import pypdfium2 as pdfium
 from docx import Document as DocxDocument
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt, RGBColor
@@ -176,7 +176,7 @@ def _chars_to_lines(chars: List[Dict[str, Any]]) -> List[LineData]:
             prev_x1_seg = float(prev_ch.get("x1", prev_ch["x0"] + float(prev_ch.get("size", 10)) * 0.5))
             gap = float(ch["x0"]) - prev_x1_seg
             seg_size = float(prev_ch.get("size", 10.5))
-            if gap > max(24.0, seg_size * 2.2):
+            if gap > max(16.0, seg_size * 1.6):
                 segments.append([ch])
             else:
                 segments[-1].append(ch)
@@ -280,20 +280,41 @@ def _set_table_no_borders(table: Any) -> None:
 
 
 def _add_micro_spacer(container: Any, gap_pt: float) -> None:
-    """Adds a 1pt-height spacer paragraph with exact gap_pt spacing (avoids 11pt default line height)."""
-    if gap_pt < 1.5:
+    """Adds an exact-height spacer paragraph (only for gaps >= 2.5pt)."""
+    if gap_pt < 2.5:
         return
     sp = container.add_paragraph()
     sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(max(0.0, gap_pt - 1.0))
-    sp.paragraph_format.line_spacing = Pt(1)
+    sp.paragraph_format.space_after = Pt(0)
+    sp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    sp.paragraph_format.line_spacing = Pt(min(gap_pt, 120.0))
     r = sp.add_run()
     r.font.size = Pt(1)
 
 
 def _set_table_fixed_layout(table: Any, col_widths_pt: List[float]) -> None:
-    """Forces fixed column widths in Microsoft Word and LibreOffice via python-docx."""
+    """Forces fixed column widths in Microsoft Word and LibreOffice via OOXML tblLayout & tblGrid."""
     table.autofit = False
+    tbl_pr = table._tbl.tblPr
+    total_twips = sum(max(360, int(round(cw * 20))) for cw in col_widths_pt)
+    tbl_w = tbl_pr.find("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}tblW")
+    if tbl_w is not None:
+        tbl_pr.remove(tbl_w)
+    tbl_pr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{total_twips}" w:type="dxa"/>'))
+
+    tbl_layout = tbl_pr.find("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}tblLayout")
+    if tbl_layout is not None:
+        tbl_pr.remove(tbl_layout)
+    tbl_pr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
+
+    tbl_grid = table._tbl.tblGrid
+    if tbl_grid is not None:
+        for child in list(tbl_grid):
+            tbl_grid.remove(child)
+        for cw in col_widths_pt:
+            w_twips = max(360, int(round(cw * 20)))
+            tbl_grid.append(parse_xml(f'<w:gridCol {nsdecls("w")} w:w="{w_twips}"/>'))
+
     for c_idx, cw in enumerate(col_widths_pt):
         if c_idx < len(table.columns):
             table.columns[c_idx].width = Inches(max(18.0, cw) / 72.0)
@@ -360,13 +381,21 @@ def _write_paragraph_to_container(
     p.paragraph_format.space_after = Pt(max(0.0, min(180.0, space_after_pt)))
 
     if len(para_lines) > 1:
-        # Preserve approximate line spacing
-        avg_gap = sum(
-            max(0.0, para_lines[k + 1].top - para_lines[k].bottom)
+        # Preserve exact vertical pitch between lines so multi-line blocks do not expand and overflow pages
+        avg_pitch = sum(
+            max(para_lines[k].avg_size, para_lines[k + 1].top - para_lines[k].top)
             for k in range(len(para_lines) - 1)
         ) / (len(para_lines) - 1)
-        ratio = 1.0 + (avg_gap / max(first.avg_size, 8.0))
-        p.paragraph_format.line_spacing = max(1.0, min(2.0, round(ratio, 2)))
+        if avg_pitch <= first.avg_size * 1.65:
+            p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+            p.paragraph_format.line_spacing = Pt(max(first.avg_size * 1.05, round(avg_pitch, 1)))
+        else:
+            avg_gap = sum(
+                max(0.0, para_lines[k + 1].top - para_lines[k].bottom)
+                for k in range(len(para_lines) - 1)
+            ) / (len(para_lines) - 1)
+            ratio = 1.0 + (avg_gap / max(first.avg_size, 8.0))
+            p.paragraph_format.line_spacing = max(1.0, min(1.5, round(ratio, 2)))
 
     avg_sz = first.avg_size
     if avg_sz >= body_font_size * 1.45 and len(para_lines) <= 2:
@@ -491,48 +520,214 @@ def _group_lines_into_blocks(lines: List[LineData], page_width: float) -> List[P
     return blocks
 
 
+def _cluster_lines_into_y_rows(lines: List[LineData]) -> List[List[LineData]]:
+    """Groups LineData objects into visual Y-rows."""
+    if not lines:
+        return []
+    sorted_lines = sorted(lines, key=lambda l: (l.top, l.x0))
+    rows: List[List[LineData]] = []
+    for ln in sorted_lines:
+        if not rows:
+            rows.append([ln])
+            continue
+        ref = rows[-1][0]
+        if abs(ln.top - ref.top) <= max(4.5, ref.avg_size * 0.45):
+            rows[-1].append(ln)
+        else:
+            rows.append([ln])
+    for r in rows:
+        r.sort(key=lambda l: l.x0)
+    return rows
+
+
+def _cluster_columns_for_rows(y_rows: List[List[LineData]]) -> List[Tuple[float, float]]:
+    """Clusters segment X-intervals across rows into K non-overlapping column bounds."""
+    cols: List[Tuple[float, float]] = []
+    # Seed columns from the row with the most segments first for stability
+    ordered_rows = sorted(y_rows, key=lambda r: -len(r))
+    for row in ordered_rows:
+        for seg in row:
+            # Find best matching existing column that doesn't already have another seg from this row
+            best_idx: Optional[int] = None
+            best_score = -1e9
+            for c_idx, (cx0, cx1) in enumerate(cols):
+                overlap = min(seg.x1, cx1) - max(seg.x0, cx0)
+                x0_close = abs(seg.x0 - cx0) <= 14.0
+                if overlap > 0 or x0_close:
+                    score = overlap if overlap > 0 else (14.0 - abs(seg.x0 - cx0))
+                    if score > best_score:
+                        best_score = score
+                        best_idx = c_idx
+            if best_idx is not None:
+                cx0, cx1 = cols[best_idx]
+                cols[best_idx] = (min(cx0, seg.x0), max(cx1, seg.x1))
+            else:
+                cols.append((seg.x0, seg.x1))
+    cols.sort(key=lambda c: c[0])
+    # Merge any overlapping columns that don't co-occur on the same row
+    merged: List[Tuple[float, float]] = []
+    for cx0, cx1 in cols:
+        if not merged:
+            merged.append((cx0, cx1))
+            continue
+        px0, px1 = merged[-1]
+        if cx0 < px1 - 4.0:
+            # Check if any single row has two segments falling into both
+            co_occurs = any(
+                sum(1 for s in r if (s.x0 < px1 and s.x1 > px0) or (s.x0 < cx1 and s.x1 > cx0)) >= 2
+                and any(s.x0 < px1 and s.x1 > px0 for s in r)
+                and any(s.x0 < cx1 and s.x1 > cx0 for s in r)
+                for r in y_rows
+            )
+            if not co_occurs:
+                merged[-1] = (min(px0, cx0), max(px1, cx1))
+                continue
+        merged.append((cx0, cx1))
+    return merged
+
+
+def _group_lines_into_word_blocks(lines: List[LineData], page_width: float) -> List[PageBlock]:
+    """
+    Groups lines into single-column 'paragraph' blocks and N-column 'grid' blocks
+    (supporting 2, 3, 4+ columns with row-by-row alignment).
+    """
+    if not lines:
+        return []
+
+    y_rows = _cluster_lines_into_y_rows(lines)
+    blocks: List[PageBlock] = []
+    i = 0
+    n = len(y_rows)
+
+    while i < n:
+        row = y_rows[i]
+        if len(row) >= 2:
+            # Collect contiguous multi-column band
+            band_rows = [row]
+            j = i + 1
+            while j < n:
+                nxt_row = y_rows[j]
+                prev_bottom = max(l.bottom for l in band_rows[-1])
+                nxt_top = min(l.top for l in nxt_row)
+                v_gap = nxt_top - prev_bottom
+                if v_gap > max(22.0, band_rows[-1][0].avg_size * 2.5):
+                    break
+                # Stop if next row is a single wide line spanning across columns
+                if len(nxt_row) == 1 and (nxt_row[0].x1 - nxt_row[0].x0) > page_width * 0.55:
+                    break
+                band_rows.append(nxt_row)
+                j += 1
+
+            col_bounds = _cluster_columns_for_rows(band_rows)
+            num_cols = len(col_bounds)
+            if num_cols >= 2:
+                grid_rows: List[List[List[LineData]]] = []
+                for br in band_rows:
+                    cells: List[List[LineData]] = [[] for _ in range(num_cols)]
+                    for seg in br:
+                        best_c = min(
+                            range(num_cols),
+                            key=lambda c: (
+                                -max(0.0, min(seg.x1, col_bounds[c][1]) - max(seg.x0, col_bounds[c][0])),
+                                abs(seg.x0 - col_bounds[c][0]),
+                            ),
+                        )
+                        cells[best_c].append(seg)
+                    grid_rows.append(cells)
+
+                all_band_lines = [l for br in band_rows for l in br]
+                blocks.append(
+                    PageBlock(
+                        kind="grid",
+                        top=min(l.top for l in all_band_lines),
+                        bottom=max(l.bottom for l in all_band_lines),
+                        x0=min(l.x0 for l in all_band_lines),
+                        x1=max(l.x1 for l in all_band_lines),
+                        payload=(grid_rows, col_bounds),
+                    )
+                )
+                i = j
+                continue
+
+        # Single-column paragraph grouping
+        para_lines = [row[0]]
+        j = i + 1
+        while j < n:
+            nxt_row = y_rows[j]
+            if len(nxt_row) >= 2:
+                break
+            nxt = nxt_row[0]
+            prev = para_lines[-1]
+            v_gap = nxt.top - prev.bottom
+            is_list_start = bool(re.match(r"^(\u2022|\-|\*|\d+[\.\)])\s+", nxt.text.strip()))
+            font_changed = abs(nxt.avg_size - prev.avg_size) > 1.8
+            indent_changed = abs(nxt.x0 - prev.x0) > 18.0
+            if v_gap > max(6.0, prev.avg_size * 0.65) or is_list_start or font_changed or indent_changed:
+                break
+            para_lines.append(nxt)
+            j += 1
+
+        blocks.append(
+            PageBlock(
+                kind="paragraph",
+                top=para_lines[0].top,
+                bottom=para_lines[-1].bottom,
+                x0=min(l.x0 for l in para_lines),
+                x1=max(l.x1 for l in para_lines),
+                payload=para_lines,
+            )
+        )
+        i = j
+
+    return blocks
+
+
 def _merge_side_by_side_blocks(blocks: List[PageBlock]) -> List[PageBlock]:
     """
-    Merges horizontally adjacent image + text/paragraph blocks sharing a vertical band
-    into a single 'row_pair' block so logos & headers/captions sit side-by-side.
+    Merges horizontally adjacent blocks (images, paragraphs, boxes) sharing a vertical band
+    into a single 'row_group' block so logos & headers/captions sit side-by-side.
     """
     blocks.sort(key=lambda b: (b.top, b.x0))
     merged: List[PageBlock] = []
     used = set()
+    eligible_kinds = ("image", "paragraph", "box")
 
     for i, b1 in enumerate(blocks):
         if i in used:
             continue
-        if b1.kind in ("image", "paragraph"):
-            partner_idx: Optional[int] = None
+        if b1.kind in eligible_kinds:
+            group = [b1]
+            group_indices = [i]
+            g_top, g_bottom = b1.top, b1.bottom
             for j in range(i + 1, len(blocks)):
                 if j in used:
                     continue
                 b2 = blocks[j]
-                if b2.top > b1.bottom + 4.0:
+                if b2.top > g_bottom + 4.0:
                     break
-                if b2.kind not in ("image", "paragraph") or b2.kind == b1.kind:
+                if b2.kind not in eligible_kinds:
                     continue
-                # Vertical overlap and horizontal separation
-                v_overlap = min(b1.bottom, b2.bottom) - max(b1.top, b2.top)
-                h_sep = max(b2.x0 - b1.x1, b1.x0 - b2.x1)
-                if v_overlap > 8.0 and h_sep > 8.0:
-                    partner_idx = j
-                    break
+                v_overlap = min(g_bottom, b2.bottom) - max(g_top, b2.top)
+                # Ensure b2 does not horizontally overlap any block already in group
+                h_disjoint = all(b2.x0 >= gb.x1 + 4.0 or gb.x0 >= b2.x1 + 4.0 for gb in group)
+                if v_overlap > 6.0 and h_disjoint:
+                    group.append(b2)
+                    group_indices.append(j)
+                    g_top = min(g_top, b2.top)
+                    g_bottom = max(g_bottom, b2.bottom)
 
-            if partner_idx is not None:
-                b2 = blocks[partner_idx]
-                used.add(i)
-                used.add(partner_idx)
-                left_b, right_b = (b1, b2) if b1.x0 <= b2.x0 else (b2, b1)
+            if len(group) >= 2:
+                for idx in group_indices:
+                    used.add(idx)
+                group.sort(key=lambda b: b.x0)
                 merged.append(
                     PageBlock(
-                        kind="row_pair",
-                        top=min(b1.top, b2.top),
-                        bottom=max(b1.bottom, b2.bottom),
-                        x0=min(b1.x0, b2.x0),
-                        x1=max(b1.x1, b2.x1),
-                        payload=(left_b, right_b),
+                        kind="row_group",
+                        top=g_top,
+                        bottom=g_bottom,
+                        x0=min(b.x0 for b in group),
+                        x1=max(b.x1 for b in group),
+                        payload=group,
                     )
                 )
                 continue
@@ -571,6 +766,60 @@ def _try_ocr_image_bytes(img_bytes: bytes) -> Optional[str]:
     return None
 
 
+def _render_grid_to_container(
+    container: Any,
+    grid_rows: List[List[List[LineData]]],
+    col_bounds: List[Tuple[float, float]],
+    usable_width_pt: float,
+    body_font_size: float,
+) -> Any:
+    """Renders an N-column aligned grid into a borderless Word table with exact column widths."""
+    num_rows = len(grid_rows)
+    num_cols = len(col_bounds)
+    grid_tbl = container.add_table(rows=num_rows, cols=num_cols)
+    grid_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_no_borders(grid_tbl)
+
+    # Compute exact column widths from X-coordinates, ensuring total fits usable_width_pt
+    raw_widths: List[float] = []
+    for c_i in range(num_cols):
+        cx0 = col_bounds[c_i][0]
+        if c_i + 1 < num_cols:
+            w = max(24.0, col_bounds[c_i + 1][0] - cx0)
+        else:
+            w = max(24.0, col_bounds[c_i][1] - cx0)
+        raw_widths.append(w)
+
+    total_raw = sum(raw_widths)
+    if total_raw > 0:
+        scale = min(1.0, usable_width_pt / total_raw) if total_raw > usable_width_pt else (usable_width_pt / total_raw)
+        # Keep proportional widths within usable_width_pt
+        col_widths_pt = [max(20.0, w * (usable_width_pt / total_raw)) for w in raw_widths]
+    else:
+        col_widths_pt = [usable_width_pt / max(num_cols, 1)] * num_cols
+
+    _set_table_fixed_layout(grid_tbl, col_widths_pt)
+    for r_i, row_cells in enumerate(grid_rows):
+        for c_i in range(num_cols):
+            cell = grid_tbl.cell(r_i, c_i)
+            cell.width = Inches(col_widths_pt[c_i] / 72.0)
+            _set_cell_margins(cell, top=20, bottom=20, left=30, right=30)
+            cell.text = ""
+            seg_lines = row_cells[c_i] if c_i < len(row_cells) else []
+            if seg_lines:
+                _write_paragraph_to_container(
+                    cell,
+                    seg_lines,
+                    col_bounds[c_i][1],
+                    col_bounds[c_i][0],
+                    0.0,
+                    body_font_size,
+                    space_after_pt=0.5,
+                    reuse_empty_first=True,
+                )
+    return grid_tbl
+
+
 def _render_block_into_cell(
     cell: Any,
     blk: PageBlock,
@@ -586,7 +835,7 @@ def _render_block_into_cell(
             0.0,
             0.0,
             body_font_size,
-            space_after_pt=2.0,
+            space_after_pt=1.0,
             reuse_empty_first=True,
         )
     elif blk.kind == "image":
@@ -603,6 +852,27 @@ def _render_block_into_cell(
             width=Inches(display_w / 72.0),
             height=Inches(display_h / 72.0),
         )
+    elif blk.kind == "box":
+        box_lines, fill_hex, stroke_hex = blk.payload
+        if fill_hex:
+            _set_cell_shading(cell, fill_hex)
+        if stroke_hex:
+            _set_cell_borders(cell, color_hex=stroke_hex, sz="6")
+        for sub_idx, sub_blk in enumerate(_group_lines_into_word_blocks(box_lines, cell_width_pt)):
+            if sub_blk.kind == "paragraph":
+                _write_paragraph_to_container(
+                    cell,
+                    sub_blk.payload,
+                    blk.x1,
+                    blk.x0,
+                    0.0,
+                    body_font_size,
+                    space_after_pt=1.0,
+                    reuse_empty_first=(sub_idx == 0),
+                )
+            elif sub_blk.kind == "grid":
+                grid_rows, col_bounds = sub_blk.payload
+                _render_grid_to_container(cell, grid_rows, col_bounds, cell_width_pt, body_font_size)
 
 
 def convert_pdf_to_docx_layout(
@@ -654,10 +924,10 @@ def convert_pdf_to_docx_layout(
                         min_x = min(float(c["x0"]) for c in chars)
                         max_x = max(float(c.get("x1", c["x0"])) for c in chars)
                         min_top = min(float(c["top"]) for c in chars)
-                        left_margin_pt = max(24.0, min(90.0, min_x))
-                        right_margin_pt = max(24.0, min(90.0, page_w - max_x))
-                        top_margin_pt = max(12.0, min(68.0, min_top - 4.0))
-                        bottom_margin_pt = 24.0
+                        left_margin_pt = max(18.0, min(90.0, min_x - 2.0))
+                        right_margin_pt = max(18.0, min(90.0, page_w - max_x - 2.0))
+                        top_margin_pt = max(10.0, min(68.0, min_top - 2.0))
+                        bottom_margin_pt = 12.0
                     else:
                         left_margin_pt = 28.0
                         right_margin_pt = 28.0
@@ -668,8 +938,10 @@ def convert_pdf_to_docx_layout(
                     section.right_margin = Inches(right_margin_pt / 72.0)
                     section.top_margin = Inches(top_margin_pt / 72.0)
                     section.bottom_margin = Inches(bottom_margin_pt / 72.0)
+                    section.header_distance = Inches(10.0 / 72.0)
+                    section.footer_distance = Inches(10.0 / 72.0)
                     usable_width_pt = max(page_w - left_margin_pt - right_margin_pt, 144.0)
-                    usable_height_pt = max(page_h - top_margin_pt - bottom_margin_pt - 14.0, 144.0)
+                    usable_height_pt = max(page_h - top_margin_pt - bottom_margin_pt - 8.0, 144.0)
 
                     ium_page = pdf_ium[page_idx]
                     render_scale = 2.0
@@ -711,14 +983,11 @@ def convert_pdf_to_docx_layout(
                     sizes = sorted(float(c.get("size", 10.5)) for c in chars if c.get("text", "").strip())
                     body_font_size = sizes[len(sizes) // 2] if sizes else 10.5
 
-                    # 1. Detect tables & exact bboxes
+                    # 1. Detect tables & exact bboxes (only keep non-empty tables)
                     found_tables = page.find_tables() or []
-                    table_bboxes: List[Tuple[float, float, float, float]] = [
-                        tuple(float(v) for v in tbl.bbox)  # type: ignore[misc]
-                        for tbl in found_tables
-                    ]
-
+                    table_bboxes: List[Tuple[float, float, float, float]] = []
                     blocks: List[PageBlock] = []
+                    claimed_char_ids: set[int] = set()
 
                     # Build rich formatted table blocks
                     for tbl in found_tables:
@@ -726,6 +995,18 @@ def convert_pdf_to_docx_layout(
                         if not extracted or not any(any(c is not None and str(c).strip() for c in r) for r in extracted):
                             continue
                         bx0, btop, bx1, bbottom = [float(v) for v in tbl.bbox]
+                        tbbox = (bx0, btop, bx1, bbottom)
+                        table_bboxes.append(tbbox)
+                        for ch in chars:
+                            if _inside_bbox(
+                                float(ch["x0"]),
+                                float(ch["top"]),
+                                float(ch.get("x1", ch["x0"])),
+                                float(ch.get("bottom", ch["top"])),
+                                tbbox,
+                                tol=1.5,
+                            ):
+                                claimed_char_ids.add(id(ch))
                         blocks.append(
                             PageBlock(
                                 kind="table",
@@ -789,29 +1070,25 @@ def convert_pdf_to_docx_layout(
                         # Content box (shaded or bordered box containing text, not full-page background)
                         is_full_page = rw > page_w * 0.92 and rh > page_h * 0.85
                         if not is_full_page and rw > 60.0 and rh >= 14.0 and (rct.get("fill") or rct.get("stroke")):
+                            fill_rgb = _parse_color(rct.get("non_stroking_color")) if rct.get("fill") else None
+                            stroke_rgb = _parse_color(rct.get("stroking_color")) if rct.get("stroke") else None
+                            # Skip pure white non-stroked rects (e.g. whiteout or background fills)
+                            if fill_rgb == (255, 255, 255) and not stroke_rgb:
+                                continue
                             box_chars = [
                                 c for c in chars
-                                if _inside_bbox(
+                                if id(c) not in claimed_char_ids
+                                and _inside_bbox(
                                     float(c["x0"]),
                                     float(c["top"]),
                                     float(c.get("x1", c["x0"])),
                                     float(c.get("bottom", c["top"])),
                                     (rx0, rtop, rx1, rbot),
                                 )
-                                and not _inside_any_bbox(
-                                    float(c["x0"]),
-                                    float(c["top"]),
-                                    float(c.get("x1", c["x0"])),
-                                    float(c.get("bottom", c["top"])),
-                                    table_bboxes,
-                                )
                             ]
                             if box_chars:
-                                fill_rgb = _parse_color(rct.get("non_stroking_color")) if rct.get("fill") else None
-                                stroke_rgb = _parse_color(rct.get("stroking_color")) if rct.get("stroke") else None
-                                # Skip pure white non-stroked rects
-                                if fill_rgb == (255, 255, 255) and not stroke_rgb:
-                                    continue
+                                for c in box_chars:
+                                    claimed_char_ids.add(id(c))
                                 box_bboxes.append((rx0, rtop, rx1, rbot))
                                 blocks.append(
                                     PageBlock(
@@ -828,9 +1105,8 @@ def convert_pdf_to_docx_layout(
                                     )
                                 )
 
-                    excluded_bboxes = table_bboxes + box_bboxes
-
-                    # 3. Extract embedded images outside tables
+                    # 3. Extract embedded images outside tables (skip full-page backgrounds & text-behind banners)
+                    image_bboxes: List[Tuple[float, float, float, float]] = []
                     for img_meta in images:
                         ix0 = max(0.0, float(img_meta.get("x0", 0)))
                         itop = max(0.0, float(img_meta.get("top", 0)))
@@ -840,7 +1116,24 @@ def convert_pdf_to_docx_layout(
                         h_pt = ibottom - itop
                         if w_pt < 8 or h_pt < 8:
                             continue
+                        # Skip full-page background / watermark images on text-bearing pages
+                        if w_pt >= page_w * 0.85 and h_pt >= page_h * 0.85:
+                            continue
                         if _inside_any_bbox(ix0, itop, ix1, ibottom, table_bboxes):
+                            continue
+                        # Skip wide background banners that have significant overlaid text
+                        chars_in_img = sum(
+                            1 for c in chars
+                            if _inside_bbox(
+                                float(c["x0"]),
+                                float(c["top"]),
+                                float(c.get("x1", c["x0"])),
+                                float(c.get("bottom", c["top"])),
+                                (ix0, itop, ix1, ibottom),
+                                tol=0.0,
+                            )
+                        )
+                        if w_pt > page_w * 0.5 and chars_in_img > 5:
                             continue
 
                         crop_box = (
@@ -856,6 +1149,7 @@ def convert_pdf_to_docx_layout(
                         img_buf = io.BytesIO()
                         cropped.save(img_buf, format="PNG")
                         img_buf.seek(0)
+                        image_bboxes.append((ix0, itop, ix1, ibottom))
                         blocks.append(
                             PageBlock(
                                 kind="image",
@@ -867,27 +1161,21 @@ def convert_pdf_to_docx_layout(
                             )
                         )
 
-                    # 4. Filter chars outside tables & boxes
-                    non_excluded_chars = [
-                        c for c in chars
-                        if not _inside_any_bbox(
-                            float(c["x0"]),
-                            float(c["top"]),
-                            float(c.get("x1", c["x0"])),
-                            float(c.get("bottom", c["top"])),
-                            excluded_bboxes,
-                        )
-                    ]
+                    # 4. Filter chars outside tables & boxes (using exact claimed_char_ids so zero chars are lost)
+                    non_excluded_chars = [c for c in chars if id(c) not in claimed_char_ids]
 
                     header_lines: List[LineData] = []
                     footer_lines: List[LineData] = []
                     body_lines: List[LineData] = []
 
+                    has_header_image = any(itop <= page_h * 0.085 for _, itop, _, _ in image_bboxes)
+                    has_footer_image = any(ibottom >= page_h * 0.915 for _, _, _, ibottom in image_bboxes)
+
                     all_lines = _chars_to_lines(non_excluded_chars)
                     for ln in all_lines:
-                        if total_pages > 1 and ln.bottom <= page_h * 0.085:
+                        if total_pages > 1 and not has_header_image and ln.bottom <= page_h * 0.085:
                             header_lines.append(ln)
-                        elif total_pages > 1 and ln.top >= page_h * 0.915:
+                        elif total_pages > 1 and not has_footer_image and ln.top >= page_h * 0.915:
                             footer_lines.append(ln)
                         else:
                             body_lines.append(ln)
@@ -915,22 +1203,30 @@ def convert_pdf_to_docx_layout(
                             reuse_empty_first=True,
                         )
 
-                    text_blocks = _group_lines_into_blocks(body_lines, page_w)
+                    text_blocks = _group_lines_into_word_blocks(body_lines, usable_width_pt)
                     blocks.extend(text_blocks)
 
-                    # Merge horizontally adjacent image + text into side-by-side rows
+                    # Merge horizontally adjacent blocks into side-by-side rows
                     ordered_blocks = _merge_side_by_side_blocks(blocks)
 
-                    # Preserve exact top-of-page Y offset for the first block
-                    if ordered_blocks:
-                        initial_y_gap = max(0.0, ordered_blocks[0].top - top_margin_pt)
-                        if initial_y_gap >= 2.0:
-                            _add_micro_spacer(doc, initial_y_gap)
+                    # Scale vertical gaps if total content + gaps would overflow the PDF page height
+                    total_content_h = sum(max(8.0, b.bottom - b.top) for b in ordered_blocks)
+                    raw_gaps = []
+                    for b_idx, blk in enumerate(ordered_blocks):
+                        nxt_top = ordered_blocks[b_idx + 1].top if b_idx + 1 < len(ordered_blocks) else None
+                        raw_gaps.append(max(0.0, min(140.0, nxt_top - blk.bottom)) if nxt_top is not None else 0.0)
+                    initial_y_gap = max(0.0, ordered_blocks[0].top - top_margin_pt) if ordered_blocks else 0.0
+                    total_raw_gaps = initial_y_gap + sum(raw_gaps)
+                    avail_gap_budget = max(0.0, usable_height_pt - total_content_h)
+                    gap_scale = min(1.0, avail_gap_budget / total_raw_gaps) if total_raw_gaps > avail_gap_budget and total_raw_gaps > 0 else 1.0
+
+                    if ordered_blocks and initial_y_gap * gap_scale >= 3.0:
+                        _add_micro_spacer(doc, initial_y_gap * gap_scale)
 
                     # 5. Write all blocks with exact proportional vertical spacing
                     for b_idx, blk in enumerate(ordered_blocks):
                         next_top = ordered_blocks[b_idx + 1].top if b_idx + 1 < len(ordered_blocks) else None
-                        gap_after = max(0.0, min(180.0, next_top - blk.bottom)) if next_top is not None else 0.0
+                        gap_after = raw_gaps[b_idx] * gap_scale
 
                         if blk.kind == "paragraph":
                             _write_paragraph_to_container(
@@ -965,7 +1261,7 @@ def convert_pdf_to_docx_layout(
                             box_w = min(max(blk.x1 - blk.x0, 100.0), usable_width_pt)
                             cell = box_tbl.cell(0, 0)
                             cell.width = Inches(box_w / 72.0)
-                            _set_cell_margins(cell, top=80, bottom=80, left=120, right=120)
+                            _set_cell_margins(cell, top=50, bottom=50, left=100, right=100)
                             if fill_hex:
                                 _set_cell_shading(cell, fill_hex)
                             if stroke_hex:
@@ -973,7 +1269,7 @@ def convert_pdf_to_docx_layout(
                             else:
                                 _set_cell_no_borders(cell)
                             cell.text = ""
-                            for sub_idx, sub_blk in enumerate(_group_lines_into_blocks(box_lines, box_w)):
+                            for sub_idx, sub_blk in enumerate(_group_lines_into_word_blocks(box_lines, box_w)):
                                 if sub_blk.kind == "paragraph":
                                     _write_paragraph_to_container(
                                         cell,
@@ -982,30 +1278,43 @@ def convert_pdf_to_docx_layout(
                                         blk.x0,
                                         0.0,
                                         body_font_size,
-                                        space_after_pt=2.0,
+                                        space_after_pt=1.5,
                                         reuse_empty_first=(sub_idx == 0),
                                     )
+                                elif sub_blk.kind == "grid":
+                                    grid_rows, col_bounds = sub_blk.payload
+                                    _render_grid_to_container(cell, grid_rows, col_bounds, box_w - 12.0, body_font_size)
                             _add_micro_spacer(doc, gap_after)
 
-                        elif blk.kind == "row_pair":
-                            left_b, right_b = blk.payload
-                            pair_tbl = doc.add_table(rows=1, cols=2)
+                        elif blk.kind == "row_group":
+                            group_blocks: List[PageBlock] = blk.payload
+                            num_g = len(group_blocks)
+                            pair_tbl = doc.add_table(rows=1, cols=num_g)
                             pair_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
                             _set_table_no_borders(pair_tbl)
 
-                            left_w = max(40.0, min(usable_width_pt - 40.0, right_b.x0 - left_margin_pt))
-                            right_w = max(40.0, usable_width_pt - left_w)
-                            _set_table_fixed_layout(pair_tbl, [left_w, right_w])
-                            c_left, c_right = pair_tbl.rows[0].cells
-                            c_left.width = Inches(left_w / 72.0)
-                            c_right.width = Inches(right_w / 72.0)
-                            _set_cell_margins(c_left, top=0, bottom=0, left=0, right=40)
-                            _set_cell_margins(c_right, top=0, bottom=0, left=0, right=0)
-                            c_left.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                            c_right.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                            raw_widths = []
+                            for gi, gb in enumerate(group_blocks):
+                                if gi + 1 < num_g:
+                                    w = max(32.0, group_blocks[gi + 1].x0 - (left_margin_pt if gi == 0 else gb.x0))
+                                else:
+                                    w = max(32.0, (page_w - right_margin_pt) - gb.x0)
+                                raw_widths.append(w)
+                            tot_w = sum(raw_widths)
+                            col_widths_pt = [max(24.0, w * (usable_width_pt / tot_w)) for w in raw_widths] if tot_w > 0 else [usable_width_pt / num_g] * num_g
+                            _set_table_fixed_layout(pair_tbl, col_widths_pt)
 
-                            _render_block_into_cell(c_left, left_b, left_w - 4.0, body_font_size)
-                            _render_block_into_cell(c_right, right_b, right_w - 4.0, body_font_size)
+                            for gi, gb in enumerate(group_blocks):
+                                cell = pair_tbl.rows[0].cells[gi]
+                                cell.width = Inches(col_widths_pt[gi] / 72.0)
+                                _set_cell_margins(cell, top=0, bottom=0, left=0, right=20 if gi + 1 < num_g else 0)
+                                cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                                _render_block_into_cell(cell, gb, col_widths_pt[gi] - 4.0, body_font_size)
+                            _add_micro_spacer(doc, gap_after)
+
+                        elif blk.kind == "grid":
+                            grid_rows, col_bounds = blk.payload
+                            _render_grid_to_container(doc, grid_rows, col_bounds, usable_width_pt, body_font_size)
                             _add_micro_spacer(doc, gap_after)
 
                         elif blk.kind == "image":
@@ -1019,7 +1328,7 @@ def convert_pdf_to_docx_layout(
                             p_img.alignment = _determine_alignment(
                                 blk.x0, blk.x1, page_w, left_margin_pt, right_margin_pt
                             )
-                            p_img.paragraph_format.space_before = Pt(2)
+                            p_img.paragraph_format.space_before = Pt(0)
                             p_img.paragraph_format.space_after = Pt(gap_after)
                             p_img.add_run().add_picture(
                                 img_buf,
