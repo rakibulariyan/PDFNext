@@ -13,7 +13,11 @@ DEFAULT_TOOL_FEATURE_ACCESS: Dict[str, Dict[str, AccessLevel]] = {
     "pdf-to-word": {
         "no_ocr": "FREE",
         "ocr": "PREMIUM" if os.getenv("PDFFLOW_PDF_TO_WORD_OCR_ACCESS", "FREE").upper() == "PREMIUM" else "FREE",
-    }
+    },
+    "ocr-pdf": {
+        "standard": "FREE",
+        "advanced": "PREMIUM",
+    },
 }
 
 

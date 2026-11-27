@@ -69,15 +69,37 @@ Required configuration includes:
 4. Install aaPanel and Nginx.
 5. Install Node.js 20.x LTS and Python 3.12+ runtimes.
 6. Install PostgreSQL and Redis, bind strictly to `127.0.0.1`.
-7. Create database `pdfflow` and dedicated user with least privilege.
-8. Create private storage directories (`/var/lib/pdfflow/storage/tmp`) with `0700` permissions owned by `www:www`.
-9. Clone repository to `/var/www/pdfflow`.
-10. Copy production environment template `deploy/env.production.example` to `/etc/pdfflow/pdfflow.env` and configure live secrets (`chmod 600 /etc/pdfflow/pdfflow.env`).
-11. Run automated deployment script:
+7. Install required OS-level PDF, Office, Browser, and OCR binaries (Ubuntu 24.04 LTS):
+   ```bash
+   sudo apt-get update && sudo apt-get install -y \
+     qpdf \
+     tesseract-ocr tesseract-ocr-eng ocrmypdf unpaper \
+     libreoffice-writer libreoffice-calc libreoffice-impress \
+     chromium fonts-liberation fonts-dejavu-core
+   ```
+   Optional additional Tesseract language packs (only languages installed on the server are shown in the OCR PDF tool):
+   ```bash
+   sudo apt-get install -y \
+     tesseract-ocr-spa tesseract-ocr-fra tesseract-ocr-deu \
+     tesseract-ocr-ita tesseract-ocr-por tesseract-ocr-hin \
+     tesseract-ocr-ben tesseract-ocr-ara
+   ```
+   - `qpdf`: PDF repair, encryption/decryption, and compression optimization.
+   - `libreoffice-writer`, `libreoffice-calc`, `libreoffice-impress`: High-fidelity Word, Excel (`.xlsx`/`.xls`/`.csv`), and PowerPoint (`.pptx`/`.ppt`) to PDF conversion.
+   - `chromium` + `fonts-liberation`: Headless Chromium rendering for HTML-to-PDF (modern CSS Flexbox/Grid, SVG, JS, and public webpage URLs).
+   - `tesseract-ocr`, `ocrmypdf`, `unpaper`: Standard (Free) and Advanced (Pro) OCR PDF processing with deskewing, noise cleanup, and searchable text-layer embedding.
+8. Install application Python and Node.js dependencies:
+   - Backend (`apps/api`): create `.venv` and run `pip install -r requirements.txt` (includes FastAPI, SQLAlchemy 2.x, Alembic, RQ, `pypdf`, `pdfplumber`, `pypdfium2`, `python-docx`, `python-pptx`, `openpyxl`, `reportlab`, `xhtml2pdf`, `pillow`).
+   - Frontend (`apps/web`): run `npm ci && npm run build`.
+9. Create database `pdfflow` and dedicated user with least privilege.
+10. Create private storage directories (`/var/lib/pdfflow/storage/tmp`) with `0700` permissions owned by `www:www`.
+11. Clone repository to `/var/www/pdfflow`.
+12. Copy production environment template `deploy/env.production.example` to `/etc/pdfflow/pdfflow.env` and configure live secrets (`chmod 600 /etc/pdfflow/pdfflow.env`).
+13. Run automated deployment script:
    ```bash
    sudo /var/www/pdfflow/deploy/scripts/deploy.sh
    ```
-12. Verify all services and endpoints using the readiness checker:
+14. Verify all services and endpoints using the readiness checker:
    ```bash
    sudo /var/www/pdfflow/deploy/scripts/healthcheck.sh
    ```
@@ -98,9 +120,8 @@ Required configuration includes:
 - Do not back up ephemeral uploaded PDFs in `/var/lib/pdfflow/storage/tmp`; only database records, migration history, and configs are archived.
 
 ## 9. Resource controls
-- One worker initially.
-- No heavy OCR/Office/Chromium tasks.
-- Monitor RAM, swap, disk, CPU and queue depth.
-- Configure process/subprocess timeouts.
-- Reject new heavy jobs when resource thresholds are exceeded.
+- Run 1–2 bounded RQ workers initially on a 4 GB RAM VPS.
+- Configure explicit subprocess timeouts (120–180s) for `libreoffice`, `chromium`, and `ocrmypdf` / `tesseract` and terminate subprocess trees on timeout.
+- Monitor RAM, swap, disk, CPU, and Redis queue depth.
+- Reject oversized/excessive-page jobs at upload/job creation before worker dispatch.
 - Keep disk headroom for temporary files and database operations.

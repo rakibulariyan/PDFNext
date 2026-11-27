@@ -17,6 +17,7 @@ from app.models.tool import Tool
 from app.models.job import Job
 from app.models.job_file import JobFile
 from app.services.entitlements import get_tool_feature_access, get_user_entitlements
+from app.services.ocr_engine import get_available_ocr_languages
 from app.services.storage import delete_storage_file, ensure_storage_dirs, EXTENSION_MIME_TYPES
 from app.queue.redis import get_queue
 from app.worker import process_job_task
@@ -61,12 +62,19 @@ class CreateJobRequest(BaseModel):
     webpage_url: Optional[str] = None
     html_settings: Optional[Dict[str, Any]] = None
     excel_settings: Optional[Dict[str, Any]] = None
+    ocr_settings: Optional[Dict[str, Any]] = None
     ocr: Optional[bool] = False
     ppt_mode: Optional[str] = "editable"
 
 
 class BatchZipRequest(BaseModel):
     job_ids: List[uuid.UUID]
+
+
+@router.get("/ocr-languages")
+def list_ocr_languages():
+    """Returns OCR language models actually installed on the server."""
+    return get_available_ocr_languages()
 
 
 @router.get("/tool-options/{tool_slug}")
@@ -231,6 +239,44 @@ def create_job(
                     },
                 )
 
+    if req.tool_slug == "ocr-pdf":
+        ocr_cfg = req.ocr_settings or {}
+        ocr_tier = str(ocr_cfg.get("tier", "standard")).lower()
+        access = get_tool_feature_access("ocr-pdf")
+        if ocr_tier == "advanced" and access.get("advanced", "PREMIUM") == "PREMIUM":
+            has_pro = (
+                caller.is_user
+                and caller.user is not None
+                and get_user_entitlements(db, caller.user.id).get("tier") == "pro"
+            )
+            if not has_pro:
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "error": {
+                            "code": "PREMIUM_REQUIRED",
+                            "message": "Advanced OCR requires an active Pro subscription.",
+                        }
+                    },
+                )
+        lang_info = get_available_ocr_languages()
+        if lang_info["tesseract_available"]:
+            installed_codes = {item["code"] for item in lang_info["languages"]}
+            req_langs = ocr_cfg.get("languages") or ["eng"]
+            if isinstance(req_langs, str):
+                req_langs = [l.strip() for l in req_langs.split("+") if l.strip()]
+            missing = [code for code in req_langs if code not in installed_codes]
+            if missing:
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        "error": {
+                            "code": "LANGUAGE_UNAVAILABLE",
+                            "message": f"Requested OCR language model(s) not installed on server: {', '.join(missing)}.",
+                        }
+                    },
+                )
+
     # Validate password requirements for security tools
     if req.tool_slug == "protect-pdf" and not req.password:
         raise HTTPException(
@@ -281,6 +327,7 @@ def create_job(
         "ppt_mode": req.ppt_mode or "editable",
         "html_settings": req.html_settings,
         "excel_settings": req.excel_settings,
+        "ocr_settings": req.ocr_settings,
     }
 
     # Enqueue to Redis via RQ (or run inline if redis is unavailable in test)

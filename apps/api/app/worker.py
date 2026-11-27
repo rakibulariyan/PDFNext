@@ -24,6 +24,7 @@ from app.services.conversion_engines import (
     pdf_to_excel,
     repair_pdf,
 )
+from app.services.ocr_engine import ocr_pdf
 
 OUTPUT_FORMAT_MAP = {
     "pdf-to-word": (".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
@@ -128,6 +129,13 @@ def process_job_task(
                     output_path,
                     excel_settings=options.get("excel_settings"),
                 )
+            elif tool_slug == "ocr-pdf":
+                ocr_res = ocr_pdf(
+                    input_file.storage_path,
+                    output_path,
+                    ocr_settings=options.get("ocr_settings"),
+                )
+                output_size = ocr_res["output_size"]
             elif tool_slug == "repair-pdf":
                 repair_info = repair_pdf(input_file.storage_path, output_path)
                 output_size = repair_info["output_size"]
