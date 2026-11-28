@@ -1,13 +1,17 @@
+import os
+import shutil
 import uuid
 from typing import List, Optional
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, text
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.user import User
 from app.models.job import Job
 from app.models.tool import Tool
+from app.models.plan import Plan
 from app.models.subscription import Subscription
 from app.models.payment import Payment
 from app.models.admin_audit_log import AdminAuditLog
@@ -29,6 +33,12 @@ from app.schemas.admin import (
     TotpSetupResponse,
     TotpVerifyRequest,
     AdminAuditLogResponse,
+    DailyMetricPoint,
+    ToolUsagePoint,
+    AdminAnalyticsResponse,
+    AdminSubscriptionItem,
+    AdminPaymentItem,
+    AdminSystemHealthResponse,
 )
 
 router = APIRouter()
@@ -330,4 +340,190 @@ def get_audit_logs(
         .offset(skip)
         .limit(limit)
         .all()
+    )
+
+
+@router.get("/analytics", response_model=AdminAnalyticsResponse)
+def get_admin_analytics(
+    days: int = 14,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns real-time PostgreSQL aggregations for jobs, tools, and revenue over the last N days.
+    """
+    safe_days = max(7, min(days, 90))
+    now = datetime.now(timezone.utc)
+    start_dt = (now - timedelta(days=safe_days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    daily_map: dict[str, DailyMetricPoint] = {}
+    for i in range(safe_days):
+        d = (start_dt + timedelta(days=i)).strftime("%Y-%m-%d")
+        daily_map[d] = DailyMetricPoint(date=d)
+
+    recent_jobs = db.query(Job).filter(Job.created_at >= start_dt).all()
+    for job in recent_jobs:
+        if job.created_at:
+            key = job.created_at.strftime("%Y-%m-%d")
+            if key in daily_map:
+                daily_map[key].total_jobs += 1
+                if job.status == "completed":
+                    daily_map[key].completed_jobs += 1
+                elif job.status == "failed":
+                    daily_map[key].failed_jobs += 1
+
+    recent_payments = (
+        db.query(Payment)
+        .filter(Payment.created_at >= start_dt, Payment.status == "captured")
+        .all()
+    )
+    for p in recent_payments:
+        if p.created_at:
+            key = p.created_at.strftime("%Y-%m-%d")
+            if key in daily_map:
+                daily_map[key].revenue_minor += int(p.amount_minor or 0)
+
+    status_rows = db.query(Job.status, func.count(Job.id)).group_by(Job.status).all()
+    status_breakdown = {row[0]: int(row[1]) for row in status_rows}
+
+    tool_rows = (
+        db.query(Tool.slug, Tool.name, func.count(Job.id))
+        .join(Job, Job.tool_id == Tool.id)
+        .group_by(Tool.slug, Tool.name)
+        .order_by(func.count(Job.id).desc())
+        .limit(8)
+        .all()
+    )
+    top_tools = [
+        ToolUsagePoint(tool_slug=row[0], tool_name=row[1], count=int(row[2]))
+        for row in tool_rows
+    ]
+
+    return AdminAnalyticsResponse(
+        daily_metrics=list(daily_map.values()),
+        top_tools=top_tools,
+        status_breakdown=status_breakdown,
+    )
+
+
+@router.get("/subscriptions", response_model=List[AdminSubscriptionItem])
+def list_admin_subscriptions(
+    skip: int = 0,
+    limit: int = 50,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """
+    Lists subscriptions with user email and plan metadata from PostgreSQL.
+    """
+    rows = (
+        db.query(Subscription, User.email, Plan)
+        .join(User, Subscription.user_id == User.id)
+        .join(Plan, Subscription.plan_id == Plan.id)
+        .order_by(Subscription.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return [
+        AdminSubscriptionItem(
+            id=sub.id,
+            user_id=sub.user_id,
+            user_email=email,
+            plan_code=plan.code,
+            plan_name=plan.name,
+            amount_minor=plan.amount_minor,
+            currency=plan.currency,
+            provider=sub.provider,
+            provider_subscription_id=sub.provider_subscription_id,
+            status=sub.status,
+            cancel_at_period_end=sub.cancel_at_period_end,
+            current_period_end=sub.current_period_end,
+            created_at=sub.created_at,
+        )
+        for sub, email, plan in rows
+    ]
+
+
+@router.get("/payments", response_model=List[AdminPaymentItem])
+def list_admin_payments(
+    skip: int = 0,
+    limit: int = 50,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """
+    Lists payment transactions with user email from PostgreSQL.
+    """
+    rows = (
+        db.query(Payment, User.email)
+        .join(User, Payment.user_id == User.id)
+        .order_by(Payment.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return [
+        AdminPaymentItem(
+            id=p.id,
+            user_id=p.user_id,
+            user_email=email,
+            provider=p.provider,
+            provider_payment_id=p.provider_payment_id,
+            amount_minor=p.amount_minor,
+            currency=p.currency,
+            status=p.status,
+            invoice_number=p.invoice_number,
+            created_at=p.created_at,
+        )
+        for p, email in rows
+    ]
+
+
+@router.get("/system-health", response_model=AdminSystemHealthResponse)
+def get_admin_system_health(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """
+    Checks live database, Redis queue, and temporary storage health without exposing secrets or paths.
+    """
+    db_status = "healthy"
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_status = "unhealthy"
+
+    redis_status = "unavailable"
+    try:
+        from app.queue.redis import redis_conn
+        if redis_conn.ping():
+            redis_status = "healthy"
+    except Exception:
+        redis_status = "unavailable"
+
+    storage_status = "healthy"
+    storage_free_mb = None
+    storage_total_mb = None
+    try:
+        storage_dir = getattr(settings, "STORAGE_TMP_DIR", None) or os.path.join(os.getcwd(), "storage", "tmp")
+        os.makedirs(storage_dir, exist_ok=True)
+        usage = shutil.disk_usage(storage_dir)
+        storage_free_mb = int(usage.free // (1024 * 1024))
+        storage_total_mb = int(usage.total // (1024 * 1024))
+        if not os.access(storage_dir, os.W_OK):
+            storage_status = "read_only"
+    except Exception:
+        storage_status = "unhealthy"
+
+    return AdminSystemHealthResponse(
+        api_status="healthy",
+        database_status=db_status,
+        redis_status=redis_status,
+        storage_status=storage_status,
+        storage_free_mb=storage_free_mb,
+        storage_total_mb=storage_total_mb,
+        environment=settings.ENVIRONMENT,
+        version=settings.VERSION,
+        checked_at=datetime.now(timezone.utc),
     )

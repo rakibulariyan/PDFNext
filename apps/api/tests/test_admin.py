@@ -142,3 +142,46 @@ def test_admin_get_audit_logs(client: TestClient, db):
     res = client.get("/api/v1/admin/audit-logs")
     assert res.status_code == 200
     assert isinstance(res.json(), list)
+
+
+def test_admin_analytics_subscriptions_payments_and_health(client: TestClient, db):
+    # Unauthenticated check
+    client.cookies.clear()
+    assert client.get("/api/v1/admin/analytics").status_code == 401
+    assert client.get("/api/v1/admin/subscriptions").status_code == 401
+    assert client.get("/api/v1/admin/payments").status_code == 401
+    assert client.get("/api/v1/admin/system-health").status_code == 401
+
+    # Non-admin user check
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": "nonadmin_metrics@example.com", "password": "Password123!"},
+    )
+    assert client.get("/api/v1/admin/analytics").status_code == 403
+    assert client.get("/api/v1/admin/subscriptions").status_code == 403
+    assert client.get("/api/v1/admin/payments").status_code == 403
+    assert client.get("/api/v1/admin/system-health").status_code == 403
+
+    # Admin check
+    create_admin_user(client, db, email="metrics_admin@example.com")
+    res_analytics = client.get("/api/v1/admin/analytics")
+    assert res_analytics.status_code == 200
+    analytics_data = res_analytics.json()
+    assert "daily_metrics" in analytics_data
+    assert len(analytics_data["daily_metrics"]) == 14
+    assert "top_tools" in analytics_data
+    assert "status_breakdown" in analytics_data
+
+    res_subs = client.get("/api/v1/admin/subscriptions")
+    assert res_subs.status_code == 200
+    assert isinstance(res_subs.json(), list)
+
+    res_pay = client.get("/api/v1/admin/payments")
+    assert res_pay.status_code == 200
+    assert isinstance(res_pay.json(), list)
+
+    res_health = client.get("/api/v1/admin/system-health")
+    assert res_health.status_code == 200
+    health_data = res_health.json()
+    assert health_data["api_status"] == "healthy"
+    assert health_data["database_status"] == "healthy"

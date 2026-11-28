@@ -4,10 +4,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ThemeToaster } from "@/components/theme/ThemeToaster";
-import { AmbientBackdrop } from "@/components/layout/AmbientBackdrop";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { BackToTopButton } from "@/components/layout/BackToTopButton";
+import { PublicChrome } from "@/components/layout/PublicChrome";
 import { SITE_URL } from "@/config/seo";
 
 const inter = Inter({
@@ -83,11 +80,7 @@ export default function RootLayout({
       </head>
       <body className="flex min-h-screen flex-col font-sans relative">
         <ThemeProvider>
-          <AmbientBackdrop />
-          <Navbar />
-          <main className="flex-1 relative z-10">{children}</main>
-          <Footer />
-          <BackToTopButton />
+          <PublicChrome>{children}</PublicChrome>
           <ThemeToaster />
         </ThemeProvider>
         {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (

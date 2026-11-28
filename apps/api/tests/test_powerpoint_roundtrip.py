@@ -118,6 +118,67 @@ def test_pdf_to_powerpoint_editable_hybrid_and_visual_modes(tmp_path):
     assert "Editable Slide Reconstruction" in prs_vis.slides[0].notes_slide.notes_text_frame.text
 
 
+def test_powerpoint_shapes_roundtrip_visual_comparison_and_encryption(tmp_path):
+    import pypdfium2 as pdfium
+    import pytest
+    from PIL import ImageChops, ImageStat
+    from pptx.dml.color import RGBColor
+    from pptx.util import Pt
+    from app.services.pdf_engines import PasswordRequiredError
+
+    # 1. Rich PDF with vector rectangle + centered title + table
+    src_pdf = tmp_path / "vector_src.pdf"
+    w, h = landscape(A4)
+    c = rl_canvas.Canvas(str(src_pdf), pagesize=(w, h))
+    c.setFillColor(colors.HexColor("#EFF6FF"))
+    c.setStrokeColor(colors.HexColor("#1D4ED8"))
+    c.rect(40, h - 110, w - 80, 60, stroke=1, fill=1)
+    c.setFillColor(colors.HexColor("#0F172A"))
+    c.setFont("Helvetica-Bold", 18)
+    c.drawCentredString(w / 2.0, h - 85, "Annual Executive Summary")
+    c.save()
+
+    out_pptx = tmp_path / "reconstructed.pptx"
+    pdf_to_powerpoint(str(src_pdf), str(out_pptx), mode="editable")
+    prs = Presentation(str(out_pptx))
+    assert len(prs.slides) == 1
+    # Verify native vector rectangle shape was reconstructed alongside editable textbox
+    auto_shapes = [s for s in prs.slides[0].shapes if s.shape_type == 1]
+    assert len(auto_shapes) >= 1
+
+    # 2. Round-trip PPTX -> PDF visual rendering comparison at identical DPI
+    roundtrip_pdf = tmp_path / "roundtrip.pdf"
+    powerpoint_to_pdf(str(out_pptx), str(roundtrip_pdf))
+
+    doc_src = pdfium.PdfDocument(str(src_pdf))
+    doc_rt = pdfium.PdfDocument(str(roundtrip_pdf))
+    assert len(doc_src) == len(doc_rt) == 1
+    img_src = doc_src[0].render(scale=1.5).to_pil().convert("RGB")
+    img_rt = doc_rt[0].render(scale=1.5).to_pil().convert("RGB").resize(img_src.size)
+    doc_src.close()
+    doc_rt.close()
+
+    diff = ImageChops.difference(img_src, img_rt)
+    mean_diff = sum(ImageStat.Stat(diff).mean) / 3.0
+    # Visual layout & background similarity check (mean pixel diff well below 35/255)
+    assert mean_diff < 35.0
+
+    # 3. Encrypted PDF & encrypted PPTX rejection
+    enc_pdf = tmp_path / "locked.pdf"
+    pw = pypdf.PdfWriter()
+    pw.add_blank_page(width=200, height=200)
+    pw.encrypt("secret")
+    with open(enc_pdf, "wb") as fh:
+        pw.write(fh)
+    with pytest.raises(PasswordRequiredError):
+        pdf_to_powerpoint(str(enc_pdf), str(tmp_path / "locked.pptx"))
+
+    enc_pptx = tmp_path / "locked.pptx"
+    enc_pptx.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64)
+    with pytest.raises(PasswordRequiredError):
+        powerpoint_to_pdf(str(enc_pptx), str(tmp_path / "locked.pdf"))
+
+
 def test_powerpoint_and_pdf_batch_zip_api(client):
     pptx_bytes = _make_rich_pptx_bytes()
     job_ids = []

@@ -320,6 +320,13 @@ def powerpoint_to_pdf(
 ) -> int:
     """Converts PPT/PPTX presentations into PDF using LibreOffice, native PowerPoint COM, or python-pptx fallback."""
     ext = os.path.splitext(input_path)[1].lower()
+    if ext == ".pptx":
+        with open(input_path, "rb") as fh:
+            if fh.read(8).startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+                raise PasswordRequiredError(
+                    "This presentation is password-protected. Please remove the password and try again."
+                )
+
     lo_size = _convert_with_libreoffice(input_path, output_path, timeout_seconds)
     if lo_size is not None:
         return lo_size
@@ -340,6 +347,8 @@ def powerpoint_to_pdf(
         )
 
     try:
+        from pptx.enum.text import PP_ALIGN
+
         prs = Presentation(input_path)
         emu_per_pt = 12700.0
         page_w = (prs.slide_width / emu_per_pt) if prs.slide_width else 960.0
@@ -347,20 +356,12 @@ def powerpoint_to_pdf(
 
         c = rl_canvas.Canvas(output_path, pagesize=(page_w, page_h))
         styles = getSampleStyleSheet()
-        title_style = ParagraphStyle(
-            "SlideTitle",
-            parent=styles["Heading1"],
-            fontName="Helvetica-Bold",
-            fontSize=20,
-            leading=24,
-            textColor=colors.HexColor("#0F172A"),
-        )
         body_style = ParagraphStyle(
             "SlideBody",
             parent=styles["Normal"],
             fontName="Helvetica",
             fontSize=12,
-            leading=17,
+            leading=16,
             textColor=colors.HexColor("#1E293B"),
         )
 
@@ -370,16 +371,24 @@ def powerpoint_to_pdf(
             c.drawString(48, page_h - 72, "(Empty presentation)")
             c.showPage()
 
-        for slide in slides:
-            # Subtle white slide background
-            c.setFillColor(colors.white)
+        for s_idx, slide in enumerate(slides):
+            # Preserve slide background fill color when solid
+            bg_color = colors.white
+            try:
+                bg_fill = slide.background.fill
+                if bg_fill.type is not None and getattr(bg_fill.fore_color, "rgb", None):
+                    rgb = bg_fill.fore_color.rgb
+                    bg_color = colors.Color(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0)
+            except Exception:
+                pass
+            c.setFillColor(bg_color)
             c.rect(0, 0, page_w, page_h, stroke=0, fill=1)
 
             for shape in slide.shapes:
                 left = (shape.left or 0) / emu_per_pt
                 top = (shape.top or 0) / emu_per_pt
-                width = max((shape.width or 0) / emu_per_pt, 40)
-                height = max((shape.height or 0) / emu_per_pt, 20)
+                width = max((shape.width or 0) / emu_per_pt, 8)
+                height = max((shape.height or 0) / emu_per_pt, 4)
                 rl_y_top = page_h - top
 
                 # Embedded image
@@ -391,6 +400,25 @@ def powerpoint_to_pdf(
                     except Exception:
                         pass
                     continue
+
+                # AutoShape / Rectangle / Line background & border
+                if shape.shape_type in (1, 9) and not shape.has_table:
+                    try:
+                        has_fill = False
+                        has_stroke = False
+                        if hasattr(shape, "fill") and shape.fill.type is not None and getattr(shape.fill.fore_color, "rgb", None):
+                            frgb = shape.fill.fore_color.rgb
+                            c.setFillColor(colors.Color(frgb[0] / 255.0, frgb[1] / 255.0, frgb[2] / 255.0))
+                            has_fill = True
+                        if hasattr(shape, "line") and shape.line.color and getattr(shape.line.color, "rgb", None):
+                            lrgb = shape.line.color.rgb
+                            c.setStrokeColor(colors.Color(lrgb[0] / 255.0, lrgb[1] / 255.0, lrgb[2] / 255.0))
+                            c.setLineWidth(max(0.5, (shape.line.width or 12700) / emu_per_pt))
+                            has_stroke = True
+                        if has_fill or has_stroke:
+                            c.rect(left, page_h - top - height, width, height, stroke=1 if has_stroke else 0, fill=1 if has_fill else 0)
+                    except Exception:
+                        pass
 
                 # Table shape
                 if shape.has_table:
@@ -415,20 +443,52 @@ def powerpoint_to_pdf(
                         rl_tbl.drawOn(c, left, max(12, rl_y_top - th))
                     continue
 
-                # Text frame
+                # Text frame preserving run font size, bold/italic, color, and alignment
                 if shape.has_text_frame:
                     is_title = shape == slide.shapes.title
-                    p_style = title_style if is_title else body_style
                     cursor_y = rl_y_top
-                    for para in shape.text_frame.paragraphs:
+                    for p_idx, para in enumerate(shape.text_frame.paragraphs):
                         txt = para.text.strip()
                         if not txt:
                             cursor_y -= 8
                             continue
+
+                        first_run = para.runs[0] if para.runs else None
+                        font_pt = 22.0 if is_title else 12.0
+                        if first_run and first_run.font.size:
+                            font_pt = max(7.0, min(48.0, first_run.font.size.pt))
+                        is_bold = bool(is_title or (first_run and first_run.font.bold))
+                        is_italic = bool(first_run and first_run.font.italic)
+                        font_name = "Helvetica-BoldOblique" if (is_bold and is_italic) else (
+                            "Helvetica-Bold" if is_bold else ("Helvetica-Oblique" if is_italic else "Helvetica")
+                        )
+                        txt_color = colors.HexColor("#0F172A")
+                        try:
+                            if first_run and first_run.font.color and getattr(first_run.font.color, "rgb", None):
+                                crgb = first_run.font.color.rgb
+                                txt_color = colors.Color(crgb[0] / 255.0, crgb[1] / 255.0, crgb[2] / 255.0)
+                        except Exception:
+                            pass
+
+                        rl_align = 0
+                        if para.alignment == PP_ALIGN.CENTER:
+                            rl_align = 1
+                        elif para.alignment == PP_ALIGN.RIGHT:
+                            rl_align = 2
+
+                        p_style = ParagraphStyle(
+                            f"sp_{s_idx}_{p_idx}",
+                            parent=styles["Normal"],
+                            fontName=font_name,
+                            fontSize=font_pt,
+                            leading=font_pt * 1.28,
+                            textColor=txt_color,
+                            alignment=rl_align,
+                        )
                         prefix = "" if is_title else ("&bull; " if para.level > 0 else "")
                         p = Paragraph(f"{prefix}{_escape_xml(txt)}", p_style)
-                        _, ph = p.wrapOn(c, width, page_h)
-                        if cursor_y - ph < 12:
+                        _, ph = p.wrapOn(c, max(40.0, width), page_h)
+                        if cursor_y - ph < 8:
                             break
                         p.drawOn(c, left, cursor_y - ph)
                         cursor_y -= ph + 4
@@ -436,6 +496,9 @@ def powerpoint_to_pdf(
             c.showPage()
 
         c.save()
+        val_reader = pypdf.PdfReader(output_path)
+        if len(val_reader.pages) == 0:
+            raise PdfEngineError("PROCESSING_FAILED", "PowerPoint to PDF produced zero pages.")
     except PdfEngineError:
         raise
     except Exception as exc:
@@ -758,12 +821,19 @@ def pdf_to_powerpoint(
     """
     try:
         from pptx.dml.color import RGBColor as PptxRGBColor
+        from pptx.enum.shapes import MSO_SHAPE
+        from pptx.enum.text import PP_ALIGN
         from pptx.util import Pt as PptxPt
         from app.services.pdf_to_word_engine import (
             _chars_to_lines,
             _group_lines_into_blocks,
             _inside_any_bbox,
         )
+
+        # Reject encrypted PDFs cleanly
+        in_reader = pypdf.PdfReader(input_path)
+        if in_reader.is_encrypted:
+            raise PasswordRequiredError("This PDF is password-protected. Please unlock it first.")
 
         prs = Presentation()
         blank_layout = prs.slide_layouts[6]
@@ -815,6 +885,46 @@ def pdf_to_powerpoint(
                 scale_y = (prs.slide_height / Inches(1)) / (page_h / 72.0)
 
                 table_bboxes = [tuple(float(v) for v in tbl.bbox) for tbl in found_tables]
+
+                # 0. Native Vector Shapes (rectangles & lines outside tables)
+                for rect in (p_page.rects or []):
+                    rx0 = max(0.0, float(rect.get("x0", 0)))
+                    rtop = max(0.0, float(rect.get("top", 0)))
+                    rx1 = min(page_w, float(rect.get("x1", 0)))
+                    rbot = min(page_h, float(rect.get("bottom", 0)))
+                    rw, rh = rx1 - rx0, rbot - rtop
+                    if rw < 4 or rh < 2 or _inside_any_bbox(rx0, rtop, rx1, rbot, table_bboxes):
+                        continue
+                    # Skip full-page white background rects
+                    if rw > page_w * 0.96 and rh > page_h * 0.96:
+                        continue
+                    shp = slide.shapes.add_shape(
+                        MSO_SHAPE.RECTANGLE,
+                        Inches((rx0 * scale_x) / 72.0),
+                        Inches((rtop * scale_y) / 72.0),
+                        Inches((rw * scale_x) / 72.0),
+                        Inches((rh * scale_y) / 72.0),
+                    )
+                    nfill = rect.get("non_stroking_color")
+                    if isinstance(nfill, (tuple, list)) and len(nfill) >= 3:
+                        shp.fill.solid()
+                        shp.fill.fore_color.rgb = PptxRGBColor(
+                            int(min(1, max(0, nfill[0])) * 255),
+                            int(min(1, max(0, nfill[1])) * 255),
+                            int(min(1, max(0, nfill[2])) * 255),
+                        )
+                    else:
+                        shp.fill.background()
+                    scol = rect.get("stroking_color")
+                    if isinstance(scol, (tuple, list)) and len(scol) >= 3:
+                        shp.line.color.rgb = PptxRGBColor(
+                            int(min(1, max(0, scol[0])) * 255),
+                            int(min(1, max(0, scol[1])) * 255),
+                            int(min(1, max(0, scol[2])) * 255),
+                        )
+                        shp.line.width = PptxPt(max(0.5, float(rect.get("linewidth", 1) or 1)))
+                    else:
+                        shp.line.fill.background()
 
                 # 1. Editable Tables
                 for tbl in found_tables:
@@ -906,8 +1016,15 @@ def pdf_to_powerpoint(
                     tf = tb.text_frame
                     tf.word_wrap = True
                     p0 = tf.paragraphs[0]
+                    mid_x = (bx0 + bx1) / 2.0
+                    inferred_align = (
+                        PP_ALIGN.CENTER
+                        if abs(mid_x - (page_w / 2.0)) < 20.0 and (bx1 - bx0) < page_w * 0.8
+                        else PP_ALIGN.LEFT
+                    )
                     for l_idx, ln in enumerate(para_lines):
                         p = p0 if l_idx == 0 else tf.add_paragraph()
+                        p.alignment = inferred_align
                         for r_data in ln.runs:
                             run = p.add_run()
                             run.text = r_data.text
@@ -942,6 +1059,9 @@ def pdf_to_powerpoint(
 
         pdf_doc.close()
         prs.save(output_path)
+        val_prs = Presentation(output_path)
+        if len(val_prs.slides) == 0:
+            raise PdfEngineError("PROCESSING_FAILED", "Generated PPTX contains zero slides.")
     except PdfEngineError:
         raise
     except Exception as exc:

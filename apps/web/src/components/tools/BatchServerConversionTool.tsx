@@ -114,10 +114,17 @@ export function BatchServerConversionTool({
         }
         existingKeys.add(key);
         const baseName = file.name.replace(/\.[^.]+$/, "") || "presentation";
+        let candidate = `${baseName}_converted${outputExtension}`;
+        let suffixIdx = 2;
+        const usedNames = new Set(next.map((n) => n.outputName.toLowerCase()));
+        while (usedNames.has(candidate.toLowerCase())) {
+          candidate = `${baseName}_converted_${suffixIdx}${outputExtension}`;
+          suffixIdx += 1;
+        }
         next.push({
           id: `${file.name}-${Date.now()}-${Math.random()}`,
           file,
-          outputName: `${baseName}${outputExtension}`,
+          outputName: candidate,
           stage: "Waiting",
           progress: 0,
         });
@@ -321,7 +328,8 @@ export function BatchServerConversionTool({
                           {item.stage === "Completed" ? item.outputName : item.file.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {item.stage}{item.error ? ` — ${item.error}` : ""}
+                          Source: {item.file.name} ({formatBytes(item.file.size)}) · {item.stage}
+                          {item.error ? ` — ${item.error}` : ""}
                         </p>
                       </div>
                       {item.stage === "Completed" && item.downloadUrl ? (

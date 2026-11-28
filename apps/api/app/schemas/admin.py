@@ -51,3 +51,64 @@ class AdminAuditLogResponse(BaseModel):
     target_id: str
     changes: Optional[Dict[str, Any]] = None
     created_at: datetime
+
+
+class DailyMetricPoint(BaseModel):
+    date: str
+    total_jobs: int = 0
+    completed_jobs: int = 0
+    failed_jobs: int = 0
+    revenue_minor: int = 0
+
+
+class ToolUsagePoint(BaseModel):
+    tool_slug: str
+    tool_name: str
+    count: int
+
+
+class AdminAnalyticsResponse(BaseModel):
+    daily_metrics: List[DailyMetricPoint]
+    top_tools: List[ToolUsagePoint]
+    status_breakdown: Dict[str, int]
+
+
+class AdminSubscriptionItem(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    user_email: str
+    plan_code: str
+    plan_name: str
+    amount_minor: int
+    currency: str
+    provider: str
+    provider_subscription_id: str
+    status: str
+    cancel_at_period_end: bool
+    current_period_end: Optional[datetime] = None
+    created_at: datetime
+
+
+class AdminPaymentItem(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    user_email: str
+    provider: str
+    provider_payment_id: Optional[str] = None
+    amount_minor: int
+    currency: str
+    status: str
+    invoice_number: Optional[str] = None
+    created_at: datetime
+
+
+class AdminSystemHealthResponse(BaseModel):
+    api_status: str
+    database_status: str
+    redis_status: str
+    storage_status: str
+    storage_free_mb: Optional[int] = None
+    storage_total_mb: Optional[int] = None
+    environment: str
+    version: str
+    checked_at: datetime

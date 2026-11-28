@@ -1,6 +1,19 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async rewrites() {
+    const rawApiUrl =
+      process.env.API_PROXY_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      "http://127.0.0.1:8000/api/v1";
+    const apiBase = rawApiUrl.replace("localhost", "127.0.0.1").replace(/\/+$/, "");
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${apiBase}/:path*`,
+      },
+    ];
+  },
   webpack: (config) => {
     // Canvas is not needed in browser client bundles
     config.resolve.alias.canvas = false;

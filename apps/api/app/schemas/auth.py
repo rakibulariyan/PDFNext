@@ -20,6 +20,7 @@ class UserResponse(BaseModel):
     name: Optional[str] = None
     role: str
     status: str
+    totp_enabled: bool = False
     created_at: datetime
 
 class LinkGuestResponse(BaseModel):

@@ -87,6 +87,8 @@ export function ExcelConversionTool({
   const [scalePercent, setScalePercent] = useState(100);
   const [gridlines, setGridlines] = useState<"original" | "on" | "off">("original");
   const [repeatHeader, setRepeatHeader] = useState(true);
+  const [marginPreset, setMarginPreset] = useState<"normal" | "narrow" | "wide">("normal");
+  const [pageNumbers, setPageNumbers] = useState(false);
 
   // PDF -> Excel settings
   const [sheetMode, setSheetMode] = useState<"per_table" | "per_page" | "single">("per_table");
@@ -128,10 +130,17 @@ export function ExcelConversionTool({
         }
         existingKeys.add(key);
         const baseName = file.name.replace(/\.[^.]+$/, "") || "spreadsheet";
+        let candidate = `${baseName}_converted${outputExtension}`;
+        let suffixIdx = 2;
+        const usedNames = new Set(next.map((n) => n.outputName.toLowerCase()));
+        while (usedNames.has(candidate.toLowerCase())) {
+          candidate = `${baseName}_converted_${suffixIdx}${outputExtension}`;
+          suffixIdx += 1;
+        }
         next.push({
           id: `${file.name}-${Date.now()}-${Math.random()}`,
           file,
-          outputName: `${baseName}${outputExtension}`,
+          outputName: candidate,
           stage: "Waiting",
           progress: 0,
         });
@@ -172,6 +181,8 @@ export function ExcelConversionTool({
         scale_percent: scalePercent,
         gridlines,
         repeat_header: repeatHeader,
+        margin_preset: marginPreset,
+        page_numbers: pageNumbers,
       };
     }
     return {
@@ -384,7 +395,7 @@ export function ExcelConversionTool({
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {formatBytes(item.file.size)} · {item.error || item.stage}
+                      Source: {item.file.name} ({formatBytes(item.file.size)}) · {item.error || item.stage}
                     </p>
                   </div>
 
@@ -646,19 +657,36 @@ export function ExcelConversionTool({
                       )}
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Gridlines
-                      </label>
-                      <select
-                        value={gridlines}
-                        onChange={(e) => setGridlines(e.target.value as any)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                      >
-                        <option value="original">Original spreadsheet setting</option>
-                        <option value="on">Show gridlines</option>
-                        <option value="off">Hide gridlines</option>
-                      </select>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Gridlines
+                        </label>
+                        <select
+                          value={gridlines}
+                          onChange={(e) => setGridlines(e.target.value as any)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                        >
+                          <option value="original">Original</option>
+                          <option value="on">Show</option>
+                          <option value="off">Hide</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Margins
+                        </label>
+                        <select
+                          value={marginPreset}
+                          onChange={(e) => setMarginPreset(e.target.value as any)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                        >
+                          <option value="normal">Normal</option>
+                          <option value="narrow">Narrow</option>
+                          <option value="wide">Wide</option>
+                        </select>
+                      </div>
                     </div>
 
                     <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
@@ -669,6 +697,16 @@ export function ExcelConversionTool({
                         className="h-4 w-4 rounded border-slate-300 text-emerald-600"
                       />
                       Repeat header row on printed pages
+                    </label>
+
+                    <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={pageNumbers}
+                        onChange={(e) => setPageNumbers(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                      />
+                      Include page numbers in footer
                     </label>
                   </>
                 ) : (

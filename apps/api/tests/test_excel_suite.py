@@ -248,3 +248,38 @@ def test_excel_and_pdf_multi_file_batch_api_and_zip(client, tmp_path):
     with zipfile.ZipFile(io.BytesIO(zip_res2.content), "r") as zf:
         assert len(zf.namelist()) == 2
         assert all(n.lower().endswith(".xlsx") for n in zf.namelist())
+
+
+def test_excel_page_numbers_margins_and_multipage_table_stitching(tmp_path):
+    xlsx_path = tmp_path / "nums.xlsx"
+    _create_rich_xlsx(xlsx_path)
+    out_pdf = tmp_path / "nums.pdf"
+
+    excel_to_pdf(
+        str(xlsx_path),
+        str(out_pdf),
+        excel_settings={"margin_preset": "narrow", "page_numbers": True},
+    )
+    with pdfplumber.open(str(out_pdf)) as pdf:
+        text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+    assert "Page 1" in text
+
+    # Multi-page PDF with identical table header across 2 pages -> stitched into 1 sheet
+    from reportlab.platypus import PageBreak
+
+    mp_pdf = tmp_path / "multipage_table.pdf"
+    doc = SimpleDocTemplate(str(mp_pdf), pagesize=A4)
+    t_p1 = Table([["Account", "Amount"], ["Hosting", "$100.00"], ["Storage", "$50.00"]])
+    t_p1.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 1, colors.black)]))
+    t_p2 = Table([["Account", "Amount"], ["Bandwidth", "$75.00"]])
+    t_p2.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 1, colors.black)]))
+    doc.build([t_p1, PageBreak(), t_p2])
+
+    mp_xlsx = tmp_path / "multipage_table.xlsx"
+    pdf_to_excel(str(mp_pdf), str(mp_xlsx), excel_settings={"sheet_mode": "per_table"})
+    wb = openpyxl.load_workbook(str(mp_xlsx))
+    assert len(wb.sheetnames) == 1
+    ws = wb.active
+    assert ws.max_row == 4  # 1 header + 3 data rows stitched
+    assert ws["A4"].value == "Bandwidth"
+    assert float(ws["B4"].value) == 75.0

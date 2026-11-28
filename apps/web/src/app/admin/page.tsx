@@ -1,572 +1,390 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Ban, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AdminBackdrop } from "@/components/admin/AdminBackdrop";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { OverviewPanel } from "@/components/admin/panels/OverviewPanel";
+import { AnalyticsPanel } from "@/components/admin/panels/AnalyticsPanel";
+import { RolesPermissionsPanel, UsersPanel } from "@/components/admin/panels/UsersAndRolesPanels";
+import { JobsPanel, ToolsPanel } from "@/components/admin/panels/ToolsAndJobsPanels";
+import { PaymentsPanel, PlansPanel, RevenueReportsPanel } from "@/components/admin/panels/BillingPanels";
+import { AuditLogsPanel, Security2FAPanel } from "@/components/admin/panels/SecurityAndAuditPanels";
 import {
-  Loader2,
-  Users,
-  Shield,
-  Layers,
-  Activity,
-  DollarSign,
-  AlertCircle,
-  CheckCircle2,
-  Lock,
-  KeyRound,
-  FileText,
-  Clock,
-  Ban,
-  MessageSquare,
-  Mail,
-  Settings,
-  Bell,
-} from "lucide-react";
+  ReadOnlySettingsPanel,
+  SupportOverviewPanel,
+  SystemHealthPanel,
+} from "@/components/admin/panels/SystemAndSettingsPanels";
 import { ContactMessagesPanel } from "@/components/admin/support/ContactMessagesPanel";
 import { EmailTemplatesPanel } from "@/components/admin/support/EmailTemplatesPanel";
 import { EmailSettingsPanel } from "@/components/admin/support/EmailSettingsPanel";
 import { NotificationLogsPanel } from "@/components/admin/support/NotificationLogsPanel";
 import { LegalContentPanel } from "@/components/admin/legal/LegalContentPanel";
-
-interface AdminStats {
-  total_users: number;
-  active_subscriptions: number;
-  total_jobs: number;
-  completed_jobs: number;
-  failed_jobs: number;
-  total_revenue_minor: number;
-  currency: string;
-}
-
-interface ToolItem {
-  id: string;
-  slug: string;
-  name: string;
-  category: string;
-  processing_mode: string;
-  enabled: boolean;
-  max_file_mb: number;
-  timeout_seconds: number;
-}
-
-interface JobItem {
-  id: string;
-  tool_slug: string;
-  user_id?: string | null;
-  status: string;
-  progress: number;
-  input_bytes: number;
-  created_at: string;
-}
-
-interface AuditLogItem {
-  id: string;
-  action: string;
-  target_entity: string;
-  target_id: string;
-  changes?: Record<string, any> | null;
-  created_at: string;
-}
+import type {
+  AdminAnalyticsData,
+  AdminModuleId,
+  AdminPaymentItem,
+  AdminStats,
+  AdminSubscriptionItem,
+  AdminSystemHealth,
+  AdminUserProfile,
+  AuditLogItem,
+  ContactStatsSummary,
+  JobItem,
+  PlanItem,
+  ToolItem,
+} from "@/components/admin/admin-types";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminUser, setAdminUser] = useState<AdminUserProfile | null>(null);
+  const [activeModule, setActiveModule] = useState<AdminModuleId>("overview");
+  const [globalSearch, setGlobalSearch] = useState("");
+
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
+  const [users, setUsers] = useState<AdminUserProfile[]>([]);
   const [tools, setTools] = useState<ToolItem[]>([]);
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [plans, setPlans] = useState<PlanItem[]>([]);
+  const [subscriptions, setSubscriptions] = useState<AdminSubscriptionItem[]>([]);
+  const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
+  const [systemHealth, setSystemHealth] = useState<AdminSystemHealth | null>(null);
+  const [contactStats, setContactStats] = useState<ContactStatsSummary | null>(null);
 
-  // 2FA state
-  const [totpSetup, setTotpSetup] = useState<{ secret: string; provisioning_uri: string } | null>(null);
-  const [totpCode, setTotpCode] = useState("");
-  const [totpSuccess, setTotpSuccess] = useState<string | null>(null);
-  const [totpError, setTotpError] = useState<string | null>(null);
+  const loadAdminData = useCallback(
+    async (isManualRefresh = false) => {
+      if (isManualRefresh) setRefreshing(true);
+      try {
+        const meRes = await fetch("/api/v1/auth/me", { credentials: "include" });
+        if (!meRes.ok) {
+          router.replace("/admin/login");
+          return;
+        }
+        const meData: AdminUserProfile = await meRes.json();
+        if (meData.role !== "admin") {
+          setIsAdmin(false);
+          setLoading(false);
+          return;
+        }
+        setAdminUser(meData);
+        setIsAdmin(true);
 
-  // Active section
-  const [activeTab, setActiveTab] = useState<
-    | "overview"
-    | "tools"
-    | "jobs"
-    | "security"
-    | "logs"
-    | "support-messages"
-    | "support-templates"
-    | "support-settings"
-    | "support-logs"
-    | "legal-content"
-  >("overview");
+        const [
+          statsRes,
+          analyticsRes,
+          usersRes,
+          toolsRes,
+          jobsRes,
+          logsRes,
+          plansRes,
+          subsRes,
+          paymentsRes,
+          healthRes,
+          contactStatsRes,
+        ] = await Promise.all([
+          fetch("/api/v1/admin/dashboard", { credentials: "include" }),
+          fetch("/api/v1/admin/analytics", { credentials: "include" }),
+          fetch("/api/v1/admin/users?limit=100", { credentials: "include" }),
+          fetch("/api/v1/admin/tools", { credentials: "include" }),
+          fetch("/api/v1/admin/jobs?limit=100", { credentials: "include" }),
+          fetch("/api/v1/admin/audit-logs?limit=100", { credentials: "include" }),
+          fetch("/api/v1/plans", { credentials: "include" }),
+          fetch("/api/v1/admin/subscriptions?limit=100", { credentials: "include" }),
+          fetch("/api/v1/admin/payments?limit=100", { credentials: "include" }),
+          fetch("/api/v1/admin/system-health", { credentials: "include" }),
+          fetch("/api/v1/admin/support/messages/stats", { credentials: "include" }),
+        ]);
 
-  const loadAdminData = async () => {
-    try {
-      const meRes = await fetch("/api/v1/auth/me", { credentials: "include" });
-      if (!meRes.ok) {
-        router.push("/login?redirect=/admin");
-        return;
-      }
-      const meData = await meRes.json();
-      if (meData.role !== "admin") {
+        if (statsRes.ok) setStats(await statsRes.json());
+        if (analyticsRes.ok) setAnalytics(await analyticsRes.json());
+        if (usersRes.ok) setUsers(await usersRes.json());
+        if (toolsRes.ok) setTools(await toolsRes.json());
+        if (jobsRes.ok) setJobs(await jobsRes.json());
+        if (logsRes.ok) setAuditLogs(await logsRes.json());
+        if (plansRes.ok) setPlans(await plansRes.json());
+        if (subsRes.ok) setSubscriptions(await subsRes.json());
+        if (paymentsRes.ok) setPayments(await paymentsRes.json());
+        if (healthRes.ok) setSystemHealth(await healthRes.json());
+        if (contactStatsRes.ok) setContactStats(await contactStatsRes.json());
+      } catch {
         setIsAdmin(false);
+      } finally {
         setLoading(false);
-        return;
+        setRefreshing(false);
       }
-      setIsAdmin(true);
-
-      const [statsRes, toolsRes, jobsRes, logsRes] = await Promise.all([
-        fetch("/api/v1/admin/dashboard", { credentials: "include" }),
-        fetch("/api/v1/admin/tools", { credentials: "include" }),
-        fetch("/api/v1/admin/jobs", { credentials: "include" }),
-        fetch("/api/v1/admin/audit-logs", { credentials: "include" }),
-      ]);
-
-      if (statsRes.ok) setStats(await statsRes.json());
-      if (toolsRes.ok) setTools(await toolsRes.json());
-      if (jobsRes.ok) setJobs(await jobsRes.json());
-      if (logsRes.ok) setAuditLogs(await logsRes.json());
-    } catch {
-      setIsAdmin(false);
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [router]
+  );
 
   useEffect(() => {
     loadAdminData();
-  }, [router]);
+  }, [loadAdminData]);
 
-  const handleToggleTool = async (tool: ToolItem) => {
-    try {
-      const res = await fetch(`/api/v1/admin/tools/${tool.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ enabled: !tool.enabled }),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        setTools((prev) => prev.map((t) => (t.id === tool.id ? updated : t)));
-      }
-    } catch {
-      // Ignored
+  const handleUpdateUser = async (
+    userId: string,
+    payload: { role?: string; status?: string }
+  ) => {
+    const res = await fetch(`/api/v1/admin/users/${userId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const updated: AdminUserProfile = await res.json();
+      setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+      const logsRes = await fetch("/api/v1/admin/audit-logs?limit=100", { credentials: "include" });
+      if (logsRes.ok) setAuditLogs(await logsRes.json());
+    }
+  };
+
+  const handleUpdateTool = async (
+    toolId: string,
+    payload: { enabled?: boolean; max_file_mb?: number; timeout_seconds?: number }
+  ) => {
+    const res = await fetch(`/api/v1/admin/tools/${toolId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const updated: ToolItem = await res.json();
+      setTools((prev) => prev.map((t) => (t.id === toolId ? updated : t)));
+      const logsRes = await fetch("/api/v1/admin/audit-logs?limit=100", { credentials: "include" });
+      if (logsRes.ok) setAuditLogs(await logsRes.json());
     }
   };
 
   const handleCancelJob = async (jobId: string) => {
-    try {
-      const res = await fetch(`/api/v1/admin/jobs/${jobId}/cancel`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (res.ok) {
-        setJobs((prev) =>
-          prev.map((j) => (j.id === jobId ? { ...j, status: "cancelled" } : j))
-        );
-      }
-    } catch {
-      // Ignored
+    const res = await fetch(`/api/v1/admin/jobs/${jobId}/cancel`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (res.ok) {
+      setJobs((prev) =>
+        prev.map((j) => (j.id === jobId ? { ...j, status: "cancelled" } : j))
+      );
+      const logsRes = await fetch("/api/v1/admin/audit-logs?limit=100", { credentials: "include" });
+      if (logsRes.ok) setAuditLogs(await logsRes.json());
     }
   };
 
-  const handleSetup2FA = async () => {
-    setTotpError(null);
-    setTotpSuccess(null);
-    try {
-      const res = await fetch("/api/v1/admin/2fa/setup", {
-        method: "POST",
-        credentials: "include",
-      });
-      if (res.ok) {
-        setTotpSetup(await res.json());
-      }
-    } catch (err: any) {
-      setTotpError(err.message || "Failed to initialize 2FA setup.");
-    }
-  };
-
-  const handleVerify2FA = async () => {
-    setTotpError(null);
-    try {
-      const res = await fetch("/api/v1/admin/2fa/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ code: totpCode }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail?.error?.message || "Invalid 2FA verification code.");
-      }
-      setTotpSuccess("Two-Factor Authentication is now actively protecting your admin account.");
-      setTotpSetup(null);
-      setTotpCode("");
-    } catch (err: any) {
-      setTotpError(err.message || "Verification failed.");
-    }
+  const handleLogout = async () => {
+    await fetch("/api/v1/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => null);
+    router.replace("/admin/login");
+    router.refresh();
   };
 
   if (loading) {
     return (
-      <div className="container flex min-h-[calc(100vh-14rem)] items-center justify-center py-12">
-        <Loader2 className="size-8 animate-spin text-primary" />
+      <div className="relative min-h-screen flex items-center justify-center p-6">
+        <AdminBackdrop />
+        <div className="relative z-10 w-full max-w-4xl glass-surface rounded-[20px] p-8 flex flex-col gap-6">
+          <div className="flex items-center gap-3">
+            <Loader2 className="size-5 animate-spin text-[#2563EB]" />
+            <span className="text-sm font-medium text-[#111827] dark:text-[#F8FAFC]">
+              Verifying administrator session...
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Skeleton className="h-28 rounded-2xl" />
+            <Skeleton className="h-28 rounded-2xl" />
+            <Skeleton className="h-28 rounded-2xl" />
+            <Skeleton className="h-28 rounded-2xl" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!isAdmin) {
     return (
-      <div className="container max-w-md py-16 text-center space-y-4">
-        <div className="flex justify-center">
-          <Ban className="size-12 text-destructive" />
+      <div className="relative min-h-screen flex items-center justify-center p-6">
+        <AdminBackdrop />
+        <div className="relative z-10 glass-surface-strong rounded-[20px] p-8 max-w-md w-full text-center flex flex-col items-center gap-4">
+          <div className="size-12 rounded-2xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center">
+            <Ban className="size-6" />
+          </div>
+          <h1 className="text-xl font-bold text-[#111827] dark:text-[#F8FAFC]">
+            Access Denied
+          </h1>
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+            Administrative privileges are required to view this console.
+          </p>
+          <div className="flex items-center gap-2 pt-2">
+            <Button asChild variant="outline" className="rounded-xl text-xs">
+              <Link href="/">Return Home</Link>
+            </Button>
+            <Button asChild className="rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs">
+              <Link href="/admin/login">Admin Sign In</Link>
+            </Button>
+          </div>
         </div>
-        <h1 className="text-2xl font-bold">Access Denied</h1>
-        <p className="text-muted-foreground text-sm">
-          You do not have administrative privileges to access this area.
-        </p>
-        <Button asChild>
-          <Link href="/">Return to Homepage</Link>
-        </Button>
       </div>
     );
   }
 
+  const failedJobsCount = jobs.filter((j) => j.status === "failed").length;
+  const openTicketsCount =
+    (contactStats?.new ?? 0) +
+    (contactStats?.open ?? 0) +
+    (contactStats?.in_progress ?? 0);
+
   return (
-    <div className="container max-w-7xl py-10 space-y-8">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-5">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
-            <Shield className="size-5 text-primary" />
-            PDFFlow admin portal
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            System overview, operational quotas, support management, and audit log
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-primary/10 text-primary">
-            Admin
-          </span>
-          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={loadAdminData}>
-            Refresh data
-          </Button>
-        </div>
-      </div>
+    <AdminShell
+      activeModule={activeModule}
+      onSelectModule={setActiveModule}
+      adminUser={adminUser}
+      globalSearch={globalSearch}
+      onGlobalSearchChange={setGlobalSearch}
+      onRefresh={() => loadAdminData(true)}
+      refreshing={refreshing}
+      onLogout={handleLogout}
+      counts={{
+        users: users.length,
+        tools: tools.length,
+        jobs: jobs.length,
+        failedJobs: failedJobsCount,
+        openTickets: openTicketsCount,
+        auditLogs: auditLogs.length,
+      }}
+    >
+      {activeModule === "overview" && (
+        <OverviewPanel
+          stats={stats}
+          analytics={analytics}
+          jobs={jobs}
+          systemHealth={systemHealth}
+          onNavigate={setActiveModule}
+        />
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Sidebar Navigation */}
-        <aside className="lg:col-span-3 space-y-5 rounded-2xl border bg-card p-4">
-          <div className="space-y-1">
-            <p className="px-2.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
-              Platform
-            </p>
-            {[
-              { id: "overview", label: "Overview", icon: Activity },
-              { id: "tools", label: `Tools (${tools.length})`, icon: Layers },
-              { id: "jobs", label: `Recent jobs (${jobs.length})`, icon: FileText },
-              { id: "security", label: "2FA security", icon: KeyRound },
-              { id: "logs", label: `Audit logs (${auditLogs.length})`, icon: Clock },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id as typeof activeTab)}
-                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors ${
-                    isActive
-                      ? "bg-[#2563EB] text-white font-semibold"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium"
-                  }`}
-                >
-                  <Icon className="size-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+      {activeModule === "analytics" && <AnalyticsPanel analytics={analytics} />}
 
-          <div className="space-y-1 pt-3 border-t">
-            <p className="px-2.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
-              Support Management
-            </p>
-            {[
-              { id: "support-messages", label: "Contact Messages", icon: MessageSquare },
-              { id: "support-templates", label: "Email Templates", icon: Mail },
-              { id: "support-settings", label: "Email Settings", icon: Settings },
-              { id: "support-logs", label: "Notification Logs", icon: Bell },
-              { id: "legal-content", label: "Legal Content", icon: FileText },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id as typeof activeTab)}
-                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors ${
-                    isActive
-                      ? "bg-[#2563EB] text-white font-semibold"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium"
-                  }`}
-                >
-                  <Icon className="size-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
+      {activeModule === "users" && (
+        <UsersPanel
+          users={users}
+          currentAdminId={adminUser?.id}
+          externalFilter={globalSearch}
+          onUpdateUser={handleUpdateUser}
+        />
+      )}
 
-        {/* Main Content */}
-        <div className="lg:col-span-9 space-y-6">
-          {activeTab === "support-messages" && <ContactMessagesPanel />}
-          {activeTab === "support-templates" && <EmailTemplatesPanel />}
-          {activeTab === "support-settings" && <EmailSettingsPanel />}
-          {activeTab === "support-logs" && <NotificationLogsPanel />}
-          {activeTab === "legal-content" && <LegalContentPanel />}
+      {activeModule === "roles" && <RolesPermissionsPanel users={users} />}
 
-      {/* Tab 1: Overview */}
-      {activeTab === "overview" && stats && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border border-border/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Total registered users</CardTitle>
-              <Users className="size-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.total_users}</div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Accounts created</p>
-            </CardContent>
-          </Card>
+      {activeModule === "tools" && (
+        <ToolsPanel
+          tools={tools}
+          externalFilter={globalSearch}
+          onUpdateTool={handleUpdateTool}
+        />
+      )}
 
-          <Card className="border border-border/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Active subscriptions</CardTitle>
-              <Activity className="size-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.active_subscriptions}</div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Pro monthly members</p>
-            </CardContent>
-          </Card>
+      {activeModule === "jobs" && (
+        <JobsPanel
+          jobs={jobs}
+          externalFilter={globalSearch}
+          onCancelJob={handleCancelJob}
+        />
+      )}
 
-          <Card className="border border-border/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Total jobs processed</CardTitle>
-              <Layers className="size-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.total_jobs}</div>
-              <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-                {stats.completed_jobs} completed • {stats.failed_jobs} failed
-              </p>
-            </CardContent>
-          </Card>
+      {activeModule === "failed-jobs" && (
+        <JobsPanel
+          jobs={jobs}
+          onlyFailed
+          externalFilter={globalSearch}
+          onCancelJob={handleCancelJob}
+        />
+      )}
 
-          <Card className="border border-border/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Total revenue</CardTitle>
-              <DollarSign className="size-4 text-success" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold tabular-nums text-foreground">₹{stats.total_revenue_minor / 100}</div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Captured payments</p>
-            </CardContent>
-          </Card>
+      {activeModule === "plans" && (
+        <PlansPanel plans={plans} subscriptions={subscriptions} />
+      )}
+
+      {activeModule === "payments" && (
+        <PaymentsPanel payments={payments} externalFilter={globalSearch} />
+      )}
+
+      {activeModule === "revenue" && (
+        <RevenueReportsPanel stats={stats} analytics={analytics} payments={payments} />
+      )}
+
+      {activeModule === "support-overview" && (
+        <SupportOverviewPanel
+          contactStats={contactStats}
+          onNavigate={setActiveModule}
+        />
+      )}
+
+      {activeModule === "support-messages" && (
+        <div className="glass-surface rounded-[20px] p-4 sm:p-5">
+          <ContactMessagesPanel />
         </div>
       )}
 
-      {/* Tab 2: Tools Management */}
-      {activeTab === "tools" && (
-        <Card className="border border-border/80 shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold text-foreground">Tool configurations & operational status</CardTitle>
-            <CardDescription className="text-xs">Enable, disable, or adjust execution limits per tool</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="divide-y text-xs">
-              {tools.map((t) => (
-                <div key={t.id} className="py-3.5 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground">{t.name}</span>
-                      <span className="px-1.5 py-0.5 text-[10px] rounded bg-secondary text-foreground capitalize">{t.category}</span>
-                      <span className="px-1.5 py-0.5 text-[10px] rounded bg-secondary text-muted-foreground">{t.processing_mode}</span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">
-                      Max file: {t.max_file_mb} MB • Timeout: {t.timeout_seconds}s
-                    </p>
-                  </div>
-                  <Button
-                    variant={t.enabled ? "outline" : "secondary"}
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => handleToggleTool(t)}
-                  >
-                    {t.enabled ? "Disable tool" : "Enable tool"}
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Tab 3: Recent Jobs */}
-      {activeTab === "jobs" && (
-        <Card className="border border-border/80 shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold text-foreground">Recent processing jobs</CardTitle>
-            <CardDescription className="text-xs">Inspect job execution states across guest and registered users</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {jobs.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-6">No jobs processed yet.</p>
-            ) : (
-              <div className="divide-y text-xs">
-                {jobs.map((j) => (
-                  <div key={j.id} className="py-3 flex items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-foreground">{j.tool_slug}</span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${
-                            j.status === "completed"
-                              ? "bg-success/15 text-success"
-                              : j.status === "failed" || j.status === "cancelled"
-                              ? "bg-destructive/15 text-destructive"
-                              : "bg-secondary text-foreground"
-                          }`}
-                        >
-                          {j.status}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-                        {new Date(j.created_at).toLocaleString()} • Size: {(j.input_bytes / 1024).toFixed(1)} KB
-                      </p>
-                    </div>
-                    {j.status !== "cancelled" && j.status !== "completed" && (
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        className="h-8 text-xs"
-                        onClick={() => handleCancelJob(j.id)}
-                      >
-                        Cancel job
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Tab 4: 2FA Security */}
-      {activeTab === "security" && (
-        <Card className="max-w-xl border border-border/80 shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
-              <KeyRound className="size-4 text-primary" /> Two-factor authentication (TOTP)
-            </CardTitle>
-            <CardDescription className="text-xs">Secure administrative access using standard authenticator apps</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-xs">
-            {totpSuccess && (
-              <Alert variant="default" className="border-success/30 bg-success/5 text-success">
-                <CheckCircle2 className="size-3.5" />
-                <AlertDescription className="text-xs">{totpSuccess}</AlertDescription>
-              </Alert>
-            )}
-
-            {totpError && (
-              <Alert variant="destructive">
-                <AlertCircle className="size-3.5" />
-                <AlertDescription className="text-xs">{totpError}</AlertDescription>
-              </Alert>
-            )}
-
-            {!totpSetup ? (
-              <div className="space-y-3">
-                <p className="text-muted-foreground leading-relaxed">
-                  Protect admin operations by requiring a 6-digit one-time password generated by Google Authenticator, Authy, or 1Password.
-                </p>
-                <Button size="sm" className="h-8 text-xs" onClick={handleSetup2FA}>Configure 2FA</Button>
-              </div>
-            ) : (
-              <div className="space-y-4 border border-border/70 p-4 rounded-xl bg-secondary/20">
-                <p className="text-xs font-semibold text-foreground">Step 1: Enter Secret into Authenticator App</p>
-                <div className="p-2.5 rounded bg-muted font-mono text-[11px] select-all break-all">
-                  {totpSetup.secret}
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Or use URI: <span className="font-mono">{totpSetup.provisioning_uri}</span>
-                </p>
-
-                <div className="space-y-2 pt-2">
-                  <Label htmlFor="totpCode" className="text-xs">Step 2: Enter 6-digit code</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="totpCode"
-                      placeholder="123456"
-                      maxLength={6}
-                      className="h-8 text-xs font-mono"
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value)}
-                    />
-                    <Button size="sm" className="h-8 text-xs" onClick={handleVerify2FA}>Verify & enable</Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Tab 5: Audit Logs */}
-      {activeTab === "logs" && (
-        <Card className="border border-border/80 shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
-              <FileText className="size-4 text-muted-foreground" /> Immutable audit log
-            </CardTitle>
-            <CardDescription className="text-xs">All administrative mutations and access changes are recorded</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {auditLogs.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-6">No audit logs recorded yet.</p>
-            ) : (
-              <div className="divide-y text-xs">
-                {auditLogs.map((log) => (
-                  <div key={log.id} className="py-2.5 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-foreground">{log.action}</span>
-                      <span className="text-muted-foreground tabular-nums text-[11px]">{new Date(log.created_at).toLocaleString()}</span>
-                    </div>
-                    <p className="text-muted-foreground text-[11px]">
-                      Target: <span className="font-medium text-foreground">{log.target_entity}</span> ({log.target_id})
-                    </p>
-                    {log.changes && (
-                      <pre className="p-1.5 rounded bg-muted text-[10px] overflow-x-auto font-mono">
-                        {JSON.stringify(log.changes, null, 2)}
-                      </pre>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      {activeModule === "support-templates" && (
+        <div className="glass-surface rounded-[20px] p-4 sm:p-5">
+          <EmailTemplatesPanel />
         </div>
-      </div>
-    </div>
+      )}
+
+      {activeModule === "support-settings" && (
+        <div className="glass-surface rounded-[20px] p-4 sm:p-5">
+          <EmailSettingsPanel />
+        </div>
+      )}
+
+      {activeModule === "support-logs" && (
+        <div className="glass-surface rounded-[20px] p-4 sm:p-5">
+          <NotificationLogsPanel />
+        </div>
+      )}
+
+      {activeModule === "legal-content" && (
+        <div className="glass-surface rounded-[20px] p-4 sm:p-5">
+          <LegalContentPanel />
+        </div>
+      )}
+
+      {activeModule === "security" && (
+        <Security2FAPanel
+          totpEnabled={adminUser?.totp_enabled}
+          onVerified={() => loadAdminData(true)}
+        />
+      )}
+
+      {activeModule === "logs" && (
+        <AuditLogsPanel logs={auditLogs} externalFilter={globalSearch} />
+      )}
+
+      {activeModule === "settings-general" && (
+        <ReadOnlySettingsPanel mode="general" health={systemHealth} />
+      )}
+
+      {activeModule === "settings-api" && (
+        <ReadOnlySettingsPanel mode="api" health={systemHealth} />
+      )}
+
+      {activeModule === "settings-storage" && (
+        <ReadOnlySettingsPanel mode="storage" health={systemHealth} />
+      )}
+
+      {activeModule === "system-health" && (
+        <SystemHealthPanel health={systemHealth} />
+      )}
+    </AdminShell>
   );
 }

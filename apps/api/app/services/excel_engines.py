@@ -101,22 +101,27 @@ def _run_libreoffice_pdf(input_path: str, output_path: str, timeout_seconds: int
     if not soffice:
         return None
     out_dir = os.path.dirname(output_path)
-    cmd = [
-        soffice,
-        "--headless",
-        "--norestore",
-        "--convert-to",
-        "pdf",
-        "--outdir",
-        out_dir,
-        input_path,
-    ]
-    try:
-        subprocess.run(cmd, capture_output=True, check=True, timeout=timeout_seconds)
-    except subprocess.TimeoutExpired:
-        raise ProcessingTimeoutError("Spreadsheet conversion timed out.")
-    except subprocess.CalledProcessError:
-        raise PdfEngineError("PROCESSING_FAILED", "Spreadsheet conversion failed.")
+    with tempfile.TemporaryDirectory(prefix="pdfflow_lo_prof_") as prof_dir:
+        prof_uri = "file:///" + prof_dir.replace("\\", "/").lstrip("/")
+        cmd = [
+            soffice,
+            "--headless",
+            "--invisible",
+            "--nodefault",
+            "--norestore",
+            f"-env:UserInstallation={prof_uri}",
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            out_dir,
+            input_path,
+        ]
+        try:
+            subprocess.run(cmd, capture_output=True, check=True, timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            raise ProcessingTimeoutError("Spreadsheet conversion timed out.")
+        except subprocess.CalledProcessError:
+            raise PdfEngineError("PROCESSING_FAILED", "Spreadsheet conversion failed.")
 
     base_name = os.path.splitext(os.path.basename(input_path))[0]
     generated = os.path.join(out_dir, f"{base_name}.pdf")
@@ -167,6 +172,8 @@ def _apply_xlsx_print_settings(wb: openpyxl.Workbook, settings: Dict[str, Any]) 
     fit_mode = str(settings.get("fit_mode", "original")).lower()
     gridlines = str(settings.get("gridlines", "original")).lower()
     repeat_header = settings.get("repeat_header", True)
+    margin_preset = str(settings.get("margin_preset", "normal")).lower()
+    page_numbers = bool(settings.get("page_numbers", False))
     try:
         scale_percent = max(10, min(400, int(settings.get("scale_percent", 100))))
     except (TypeError, ValueError):
@@ -177,6 +184,14 @@ def _apply_xlsx_print_settings(wb: openpyxl.Workbook, settings: Dict[str, Any]) 
             ws.page_setup.orientation = orientation
         if page_size in PAPER_SIZE_CODE_MAP:
             ws.page_setup.paperSize = PAPER_SIZE_CODE_MAP[page_size]
+        if margin_preset == "narrow":
+            ws.page_margins.left = ws.page_margins.right = 0.25
+            ws.page_margins.top = ws.page_margins.bottom = 0.35
+        elif margin_preset == "wide":
+            ws.page_margins.left = ws.page_margins.right = 0.75
+            ws.page_margins.top = ws.page_margins.bottom = 0.75
+        if page_numbers:
+            ws.oddFooter.center.text = "Page &P of &N"
         if fit_mode == "fit_columns":
             ws.sheet_properties.pageSetUpPr.fitToPage = True
             ws.page_setup.fitToWidth = 1
@@ -383,7 +398,9 @@ def _render_xlsx_with_reportlab(input_path: str, output_path: str, settings: Dic
         else:
             pagesize = base_page
 
-    margin = 0.45 * inch
+    margin_preset = str(settings.get("margin_preset", "normal")).lower()
+    margin = (0.25 if margin_preset == "narrow" else (0.75 if margin_preset == "wide" else 0.45)) * inch
+    page_numbers = bool(settings.get("page_numbers", False))
     avail_width = pagesize[0] - 2 * margin
     styles = getSampleStyleSheet()
     sheet_title_style = ParagraphStyle(
@@ -560,10 +577,27 @@ def _render_xlsx_with_reportlab(input_path: str, output_path: str, settings: Dic
         topMargin=margin,
         bottomMargin=margin,
     )
-    pdf_doc.build(story)
+
+    def _draw_page_num(canvas_obj, doc_obj):
+        if page_numbers:
+            canvas_obj.saveState()
+            canvas_obj.setFont("Helvetica", 8)
+            canvas_obj.setFillColor(colors.HexColor("#64748B"))
+            canvas_obj.drawCentredString(pagesize[0] / 2.0, 0.22 * inch, f"Page {doc_obj.page}")
+            canvas_obj.restoreState()
+
+    pdf_doc.build(story, onFirstPage=_draw_page_num, onLaterPages=_draw_page_num)
 
     if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
         raise PdfEngineError("PROCESSING_FAILED", "Excel to PDF produced empty output.")
+    try:
+        out_reader = pypdf.PdfReader(output_path)
+        if len(out_reader.pages) == 0:
+            raise PdfEngineError("PROCESSING_FAILED", "Excel to PDF produced zero pages.")
+    except PdfEngineError:
+        raise
+    except Exception as exc:
+        raise PdfEngineError("PROCESSING_FAILED", f"Generated PDF failed validation: {exc}")
     return os.path.getsize(output_path)
 
 
@@ -880,16 +914,33 @@ def pdf_to_excel(
         default_ws = wb.active
 
         if extracted_tables:
+            # Stitch consecutive single-table-per-page continuations sharing identical headers
+            stitched_tables: List[Tuple[int, int, List[List[str]]]] = []
+            for page_idx, t_idx, rows in extracted_tables:
+                if (
+                    sheet_mode == "per_table"
+                    and stitched_tables
+                    and t_idx == 1
+                    and len(rows) >= 2
+                    and stitched_tables[-1][0] == page_idx - 1
+                    and len(stitched_tables[-1][2]) >= 2
+                    and len(stitched_tables[-1][2][0]) == len(rows[0])
+                    and [c.strip().lower() for c in stitched_tables[-1][2][0]] == [c.strip().lower() for c in rows[0]]
+                ):
+                    stitched_tables[-1][2].extend(rows[1:])
+                else:
+                    stitched_tables.append((page_idx, t_idx, list(rows)))
+
             if sheet_mode == "single":
                 ws = wb.create_sheet(title="Extracted_Data")
                 cursor = 1
-                for page_idx, t_idx, rows in extracted_tables:
+                for page_idx, t_idx, rows in stitched_tables:
                     if cursor > 1:
                         cursor += 1
                     cursor = _write_table_to_sheet(ws, rows, start_row=cursor)
             elif sheet_mode == "per_page":
                 by_page: Dict[int, List[List[List[str]]]] = {}
-                for page_idx, _, rows in extracted_tables:
+                for page_idx, _, rows in stitched_tables:
                     by_page.setdefault(page_idx, []).append(rows)
                 for page_idx, tbl_list in by_page.items():
                     ws = wb.create_sheet(title=f"Page_{page_idx}"[:31])
@@ -899,7 +950,7 @@ def pdf_to_excel(
                             cursor += 1
                         cursor = _write_table_to_sheet(ws, rows, start_row=cursor)
             else:
-                for page_idx, t_idx, rows in extracted_tables:
+                for page_idx, t_idx, rows in stitched_tables:
                     title = f"Page{page_idx}_Table{t_idx}"[:31]
                     ws = wb.create_sheet(title=title)
                     _write_table_to_sheet(ws, rows, start_row=1)
@@ -921,6 +972,11 @@ def pdf_to_excel(
                 notes_ws.append(["Note", note])
 
         wb.save(output_path)
+        # Post-conversion XLSX validation
+        val_wb = openpyxl.load_workbook(output_path)
+        if not val_wb.sheetnames:
+            raise PdfEngineError("PROCESSING_FAILED", "Generated XLSX contains no worksheets.")
+        val_wb.close()
     except PdfEngineError:
         raise
     except Exception as exc:
