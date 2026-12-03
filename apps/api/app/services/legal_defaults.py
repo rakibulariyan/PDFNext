@@ -8,7 +8,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
         "slug": "privacy-policy",
         "title": "Privacy Policy",
         "description": (
-            "How PDFFlow collects, processes, and protects your information across browser-based and server-assisted PDF tools."
+            "How PDFNext collects, processes, and protects your information across browser-based and server-assisted PDF tools."
         ),
         "last_updated_label": "November 26, 2026",
         "sections": [
@@ -16,8 +16,8 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "introduction-and-scope",
                 "title": "1. Introduction and Scope",
                 "paragraphs": [
-                    "PDFFlow is an online PDF productivity suite developed by BarakWebsoft ('[CONFIRM: Legal Entity Name]', 'we', 'us', or 'our'). This Privacy Policy explains how we handle information when you visit PDFFlow, use our browser-based or server-assisted PDF tools, submit a support inquiry, or subscribe to a paid plan.",
-                    "By using PDFFlow, you acknowledge the practices described in this policy. This document is structured for review by a qualified legal professional prior to final publication.",
+                    "PDFNext is an online PDF productivity suite developed by BarakWebsoft ('[CONFIRM: Legal Entity Name]', 'we', 'us', or 'our'). This Privacy Policy explains how we handle information when you visit PDFNext, use our browser-based or server-assisted PDF tools, submit a support inquiry, or subscribe to a paid plan.",
+                    "By using PDFNext, you acknowledge the practices described in this policy. This document is structured for review by a qualified legal professional prior to final publication.",
                 ],
                 "bullets": [],
             },
@@ -25,7 +25,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "information-we-collect",
                 "title": "2. Information We Collect",
                 "paragraphs": [
-                    "We collect only the information necessary to operate PDFFlow, enforce security limits, and support user accounts:",
+                    "We collect only the information necessary to operate PDFNext, enforce security limits, and support user accounts:",
                 ],
                 "bullets": [
                     "Account Information: If you choose to register, we collect your name (optional), email address, and an Argon2id cryptographic hash of your password.",
@@ -47,8 +47,8 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "cookies-and-analytics",
                 "title": "4. Cookies and Analytics",
                 "paragraphs": [
-                    "PDFFlow uses strictly necessary HttpOnly, SameSite=Lax cookies (such as pdfflow_guest and pdfflow_session) to maintain guest job ownership, authentication sessions, and security states. We also store your Light/Dark theme preference in browser localStorage.",
-                    "PDFFlow does not use third-party advertising cookies and does not send document contents or sensitive filenames to analytics services.",
+                    "PDFNext uses strictly necessary HttpOnly, SameSite=Lax cookies (such as pdfflow_guest and pdfflow_session) to maintain guest job ownership, authentication sessions, and security states. We also store your Light/Dark theme preference in browser localStorage.",
+                    "PDFNext does not use third-party advertising cookies and does not send document contents or sensitive filenames to analytics services.",
                 ],
                 "bullets": [],
             },
@@ -56,7 +56,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "browser-vs-server-processing",
                 "title": "5. PDF File Upload and Browser vs. Server Processing",
                 "paragraphs": [
-                    "PDFFlow operates two distinct processing architectures, and each tool is labeled in the interface:",
+                    "PDFNext operates two distinct processing architectures, and each tool is labeled in the interface:",
                 ],
                 "bullets": [
                     "Browser-Based Tools (Local Processing): Merge PDF, Split PDF, Organize Pages, Watermark PDF, JPG / PNG to PDF, PDF to JPG, Page Numbers, Edit Metadata, and Edit & Redact PDF run locally inside your web browser using pdf-lib and PDF.js. Files used in these tools are processed in your device memory and are not uploaded to our servers.",
@@ -121,7 +121,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "childrens-privacy",
                 "title": "12. Children's Privacy",
                 "paragraphs": [
-                    "PDFFlow is not directed to children under the age of 13 (or the applicable age of digital consent in your jurisdiction). We do not knowingly collect personal information from children.",
+                    "PDFNext is not directed to children under the age of 13 (or the applicable age of digital consent in your jurisdiction). We do not knowingly collect personal information from children.",
                 ],
                 "bullets": [],
             },
@@ -147,7 +147,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
         "slug": "terms-of-service",
         "title": "Terms of Service",
         "description": (
-            "The rules, responsibilities, and service terms governing your use of PDFFlow's PDF tools and optional subscriptions."
+            "The rules, responsibilities, and service terms governing your use of PDFNext's PDF tools and optional subscriptions."
         ),
         "last_updated_label": "November 26, 2026",
         "sections": [
@@ -155,15 +155,15 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "acceptance-of-terms",
                 "title": "1. Acceptance of Terms",
                 "paragraphs": [
-                    "By accessing or using PDFFlow, operated by BarakWebsoft ('[CONFIRM: Legal Entity Name]'), you agree to be bound by these Terms of Service. If you do not agree, please do not use PDFFlow.",
+                    "By accessing or using PDFNext, operated by BarakWebsoft ('[CONFIRM: Legal Entity Name]'), you agree to be bound by these Terms of Service. If you do not agree, please do not use PDFNext.",
                 ],
                 "bullets": [],
             },
             {
                 "id": "description-of-services",
-                "title": "2. Description of PDFFlow Services",
+                "title": "2. Description of PDFNext Services",
                 "paragraphs": [
-                    "PDFFlow provides online PDF utilities including browser-based tools (Merge, Split, Organize Pages, Watermark, JPG/PNG to PDF, PDF to JPG, Page Numbers, Edit Metadata, Edit & Redact PDF) and server-assisted tools (Compress PDF, Protect PDF, Unlock PDF), along with optional registered accounts and Pro Monthly subscriptions.",
+                    "PDFNext provides online PDF utilities including browser-based tools (Merge, Split, Organize Pages, Watermark, JPG/PNG to PDF, PDF to JPG, Page Numbers, Edit Metadata, Edit & Redact PDF) and server-assisted tools (Compress PDF, Protect PDF, Unlock PDF), along with optional registered accounts and Pro Monthly subscriptions.",
                 ],
                 "bullets": [],
             },
@@ -179,7 +179,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "permitted-and-prohibited-use",
                 "title": "4. Permitted and Prohibited Use",
                 "paragraphs": [
-                    "You may use PDFFlow for lawful personal, educational, or business document workflows. You agree not to:",
+                    "You may use PDFNext for lawful personal, educational, or business document workflows. You agree not to:",
                 ],
                 "bullets": [
                     "Upload or process documents containing malware, exploit payloads, or unlawful material.",
@@ -192,7 +192,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "content-ownership",
                 "title": "5. User Responsibilities and Content Ownership",
                 "paragraphs": [
-                    "You retain full ownership and intellectual property rights to any documents you process using PDFFlow. You are solely responsible for ensuring you have the legal right to process, modify, or share those documents.",
+                    "You retain full ownership and intellectual property rights to any documents you process using PDFNext. You are solely responsible for ensuring you have the legal right to process, modify, or share those documents.",
                 ],
                 "bullets": [],
             },
@@ -200,7 +200,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "intellectual-property",
                 "title": "6. Intellectual Property Rights",
                 "paragraphs": [
-                    "All PDFFlow branding, interface designs, source code, and documentation are the intellectual property of BarakWebsoft / [CONFIRM: Legal Entity Name], excluding open-source libraries used under their respective licenses.",
+                    "All PDFNext branding, interface designs, source code, and documentation are the intellectual property of BarakWebsoft / [CONFIRM: Legal Entity Name], excluding open-source libraries used under their respective licenses.",
                 ],
                 "bullets": [],
             },
@@ -216,7 +216,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "service-availability",
                 "title": "8. Service Availability and Maintenance",
                 "paragraphs": [
-                    "We strive to keep PDFFlow reliable, but we do not guarantee uninterrupted uptime. We may perform scheduled maintenance, apply security updates, or temporarily limit server tools when needed.",
+                    "We strive to keep PDFNext reliable, but we do not guarantee uninterrupted uptime. We may perform scheduled maintenance, apply security updates, or temporarily limit server tools when needed.",
                 ],
                 "bullets": [],
             },
@@ -240,7 +240,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "payments-and-subscriptions",
                 "title": "11. Payments and Subscriptions",
                 "paragraphs": [
-                    "PDFFlow offers a Free tier (₹0) and a Pro Monthly subscription (₹499/month) billed via Razorpay. Subscriptions renew monthly until cancelled from your Account page. Paid entitlements are activated only after server-verified payment confirmation.",
+                    "PDFNext offers a Free tier (â‚¹0) and a Pro Monthly subscription (â‚¹499/month) billed via Razorpay. Subscriptions renew monthly until cancelled from your Account page. Paid entitlements are activated only after server-verified payment confirmation.",
                 ],
                 "bullets": [],
             },
@@ -248,7 +248,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "disclaimer-of-warranties",
                 "title": "12. Disclaimer of Warranties",
                 "paragraphs": [
-                    "PDFFlow is provided on an 'AS IS' and 'AS AVAILABLE' basis without warranties of any kind, express or implied, including fitness for a particular purpose or error-free document conversion.",
+                    "PDFNext is provided on an 'AS IS' and 'AS AVAILABLE' basis without warranties of any kind, express or implied, including fitness for a particular purpose or error-free document conversion.",
                 ],
                 "bullets": [],
             },
@@ -256,7 +256,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "limitation-of-liability",
                 "title": "13. Limitation of Liability",
                 "paragraphs": [
-                    "To the maximum extent permitted by law, PDFFlow and BarakWebsoft shall not be liable for any indirect, incidental, special, or consequential damages, or loss of data arising from your use of the service ([CONFIRM: Liability Cap Language with Legal Counsel]).",
+                    "To the maximum extent permitted by law, PDFNext and BarakWebsoft shall not be liable for any indirect, incidental, special, or consequential damages, or loss of data arising from your use of the service ([CONFIRM: Liability Cap Language with Legal Counsel]).",
                 ],
                 "bullets": [],
             },
@@ -298,7 +298,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
         "slug": "refund-policy",
         "title": "Refund Policy",
         "description": (
-            "Clear guidelines on PDFFlow Pro Monthly subscription cancellations, billing issues, and refund requests via Razorpay."
+            "Clear guidelines on PDFNext Pro Monthly subscription cancellations, billing issues, and refund requests via Razorpay."
         ),
         "last_updated_label": "November 26, 2026",
         "sections": [
@@ -306,7 +306,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "introduction",
                 "title": "1. Introduction",
                 "paragraphs": [
-                    "This Refund Policy explains how cancellations and refund requests are handled for paid subscriptions on PDFFlow, operated by BarakWebsoft ('[CONFIRM: Legal Entity Name]'). All paid plans are currently billed in INR via Razorpay.",
+                    "This Refund Policy explains how cancellations and refund requests are handled for paid subscriptions on PDFNext, operated by BarakWebsoft ('[CONFIRM: Legal Entity Name]'). All paid plans are currently billed in INR via Razorpay.",
                 ],
                 "bullets": [],
             },
@@ -314,7 +314,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "products-and-services",
                 "title": "2. Products and Services Covered",
                 "paragraphs": [
-                    "PDFFlow's basic browser tools and limited server tools are available free of charge (₹0) without registration. Paid billing currently applies only to the PDFFlow Pro Monthly subscription (₹499/month). One-time purchases and annual plans are not currently offered.",
+                    "PDFNext's basic browser tools and limited server tools are available free of charge (â‚¹0) without registration. Paid billing currently applies only to the PDFNext Pro Monthly subscription (â‚¹499/month). One-time purchases and annual plans are not currently offered.",
                 ],
                 "bullets": [],
             },
@@ -351,10 +351,10 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "refund-request-procedure",
                 "title": "6. How to Request a Refund",
                 "paragraphs": [
-                    "PDFFlow does not currently offer automated self-serve refunds. To request a refund, please submit a ticket on our Contact Us page (/contact) under the 'Billing & Pricing' inquiry type and include:",
+                    "PDFNext does not currently offer automated self-serve refunds. To request a refund, please submit a ticket on our Contact Us page (/contact) under the 'Billing & Pricing' inquiry type and include:",
                 ],
                 "bullets": [
-                    "The email address registered to your PDFFlow account.",
+                    "The email address registered to your PDFNext account.",
                     "Your Razorpay Payment ID or Subscription ID (visible in your Account payment history).",
                     "The transaction date, amount, and a brief explanation of the issue.",
                 ],

@@ -238,7 +238,7 @@ def export_contact_messages_csv(
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=pdfflow_support_messages.csv"},
+        headers={"Content-Disposition": "attachment; filename=PDFNext_support_messages.csv"},
     )
 
 
@@ -411,7 +411,7 @@ def reply_to_contact_message(
         message_id=msg.id,
         sender_type="admin",
         sender_user_id=admin.id,
-        sender_name=admin.name or "PDFFlow Support",
+        sender_name=admin.name or "PDFNext Support",
         body=req.body.strip(),
         email_sent=False,
     )
@@ -433,7 +433,7 @@ def reply_to_contact_message(
             "message": msg.message,
             "related_tool": msg.related_tool or "Not specified",
             "submission_date": msg.created_at.strftime("%Y-%m-%d %H:%M UTC"),
-            "admin_name": admin.name or "PDFFlow Support",
+            "admin_name": admin.name or "PDFNext Support",
             "reply_message": reply.body,
             "ticket_status": msg.status,
             "support_email": str(smtp_cfg.get("sender_email") or ""),
@@ -636,8 +636,8 @@ def preview_email_template(
         "message": "Hello, I noticed my 35 MB PDF took a few seconds to compress.\nIs that expected?",
         "related_tool": "Compress PDF",
         "submission_date": "2026-11-26 17:00 UTC",
-        "admin_name": admin.name or "PDFFlow Support",
-        "reply_message": "Hi Alex, yes — server compression runs asynchronously in our worker queue.",
+        "admin_name": admin.name or "PDFNext Support",
+        "reply_message": "Hi Alex, yes â€” server compression runs asynchronously in our worker queue.",
         "ticket_status": "In Progress",
         "support_email": "support@example.com",
         "site_name": settings.SITE_NAME,
@@ -669,10 +669,10 @@ def send_test_template_email(
         "ticket_number": "PDF-TEST-000001",
         "subject": "Test Template Delivery",
         "inquiry_type": "General Inquiry",
-        "message": "This is a test email generated from the PDFFlow Admin Template Editor.",
+        "message": "This is a test email generated from the PDFNext Admin Template Editor.",
         "related_tool": "Merge PDF",
         "submission_date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "admin_name": admin.name or "PDFFlow Admin",
+        "admin_name": admin.name or "PDFNext Admin",
         "reply_message": "Sample support reply message.",
         "ticket_status": "Open",
         "support_email": "",
@@ -763,9 +763,9 @@ def test_email_settings(
     sent, delivery_status, error_message = dispatch_smtp_email(
         db=db,
         recipient_email=str(req.recipient_email),
-        subject="PDFFlow SMTP Configuration Test",
-        html_body="<p>Your PDFFlow SMTP configuration is working correctly.</p>",
-        text_body="Your PDFFlow SMTP configuration is working correctly.",
+        subject="PDFNext SMTP Configuration Test",
+        html_body="<p>Your PDFNext SMTP configuration is working correctly.</p>",
+        text_body="Your PDFNext SMTP configuration is working correctly.",
         template_identifier="smtp_test",
     )
     return {"sent": sent, "status": delivery_status, "error": error_message}

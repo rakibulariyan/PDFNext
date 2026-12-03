@@ -4,9 +4,9 @@ import { LegalPageLayout } from "@/components/legal/LegalPageLayout";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — PDFFlow",
+  title: "Privacy Policy â€” PDFNext",
   description:
-    "Read how PDFFlow handles data, local browser processing, server-assisted PDF compression/encryption, and 60-minute temporary file deletion.",
+    "Read how PDFNext handles data, local browser processing, server-assisted PDF compression/encryption, and 60-minute temporary file deletion.",
   alternates: {
     canonical: getCanonicalUrl("/privacy-policy"),
   },

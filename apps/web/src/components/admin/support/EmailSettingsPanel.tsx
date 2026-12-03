@@ -19,7 +19,7 @@ export function EmailSettingsPanel() {
   const [smtpUsername, setSmtpUsername] = useState("");
   const [smtpPassword, setSmtpPassword] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
-  const [senderName, setSenderName] = useState("PDFFlow Support");
+  const [senderName, setSenderName] = useState("PDFNext Support");
   const [senderEmail, setSenderEmail] = useState("");
   const [adminNotificationEmail, setAdminNotificationEmail] = useState("");
   const [isConfigured, setIsConfigured] = useState(false);
@@ -36,7 +36,7 @@ export function EmailSettingsPanel() {
         setEncryptionMode(data.encryption_mode || "starttls");
         setSmtpUsername(data.smtp_username || "");
         setHasPassword(Boolean(data.has_password));
-        setSenderName(data.sender_name || "PDFFlow Support");
+        setSenderName(data.sender_name || "PDFNext Support");
         setSenderEmail(data.sender_email || "");
         setAdminNotificationEmail(data.admin_notification_email || "");
         setIsConfigured(Boolean(data.is_configured));
@@ -59,7 +59,7 @@ export function EmailSettingsPanel() {
           encryption_mode: encryptionMode,
           smtp_username: smtpUsername.trim(),
           smtp_password: smtpPassword ? smtpPassword : null,
-          sender_name: senderName.trim() || "PDFFlow Support",
+          sender_name: senderName.trim() || "PDFNext Support",
           sender_email: senderEmail.trim(),
           admin_notification_email: adminNotificationEmail.trim(),
         }),

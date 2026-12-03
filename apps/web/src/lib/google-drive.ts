@@ -5,7 +5,7 @@
  * and direct Google Drive v3 REST API multipart upload.
  *
  * Least-privileged scope: https://www.googleapis.com/auth/drive.file
- * (Access only to files created or opened by PDFFlow)
+ * (Access only to files created or opened by PDFNext)
  */
 
 declare global {
@@ -157,7 +157,7 @@ export async function uploadPdfToGoogleDrive(params: {
   const { accessToken, fileName, pdfBytes } = params;
 
   const cleanFileName = fileName.endsWith(".pdf") ? fileName : `${fileName}.pdf`;
-  const boundary = "-------PDFFlowBoundary" + Math.random().toString(36).substring(2);
+  const boundary = "-------PDFNextBoundary" + Math.random().toString(36).substring(2);
 
   // Metadata part (application/json)
   const metadata = {

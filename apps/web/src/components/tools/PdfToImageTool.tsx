@@ -241,7 +241,7 @@ export function PdfToImageTool({ format = "jpg" }: PdfToImageToolProps) {
     const url = URL.createObjectURL(zipBlob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pdfflow_pdf_to_${format}_images.zip`;
+    a.download = `PDFNext_pdf_to_${format}_images.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
@@ -260,14 +260,14 @@ export function PdfToImageTool({ format = "jpg" }: PdfToImageToolProps) {
         }
         statusDescription={
           isSingleOutput
-            ? `Rendered page ${single.pageNumber} (${single.width}×${single.height}px) at ${settings.dpi} DPI locally in your browser.`
+            ? `Rendered page ${single.pageNumber} (${single.width}Ã—${single.height}px) at ${settings.dpi} DPI locally in your browser.`
             : `Rendered ${allOutputs.length} pages across ${completedPdfs.length} PDF${completedPdfs.length === 1 ? "" : "s"} at ${settings.dpi} DPI.`
         }
         downloadUrl={single.dataUrl}
         downloadFileName={
           isSingleOutput
             ? single.fileName
-            : `pdfflow_pdf_to_${format}_images.zip`
+            : `PDFNext_pdf_to_${format}_images.zip`
         }
         downloadButtonLabel={
           isSingleOutput
@@ -310,9 +310,9 @@ export function PdfToImageTool({ format = "jpg" }: PdfToImageToolProps) {
                     <p className="text-xs text-muted-foreground">
                       {pdfItem.stage}
                       {pdfItem.outputs.length > 0
-                        ? ` • ${pdfItem.outputs.length} ${formatUpper} ${pdfItem.outputs.length === 1 ? "image" : "images"}`
+                        ? ` â€¢ ${pdfItem.outputs.length} ${formatUpper} ${pdfItem.outputs.length === 1 ? "image" : "images"}`
                         : ""}
-                      {pdfItem.error ? ` — ${pdfItem.error}` : ""}
+                      {pdfItem.error ? ` â€” ${pdfItem.error}` : ""}
                     </p>
                   </div>
                   {pdfItem.stage === "Failed" && (
@@ -347,7 +347,7 @@ export function PdfToImageTool({ format = "jpg" }: PdfToImageToolProps) {
                             {out.fileName}
                           </span>
                           <span className="text-[10px] text-muted-foreground mb-2">
-                            {out.width}×{out.height}px • {formatBytes(out.bytes.length)}
+                            {out.width}Ã—{out.height}px â€¢ {formatBytes(out.bytes.length)}
                           </span>
                           <Button size="sm" variant="outline" className="h-7 text-xs w-full" asChild>
                             <a href={out.dataUrl} download={out.fileName}>
@@ -505,8 +505,8 @@ export function PdfToImageTool({ format = "jpg" }: PdfToImageToolProps) {
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {formatBytes(item.file.size)}
-                            {item.pageCount ? ` • ${item.pageCount} ${item.pageCount === 1 ? "page" : "pages"}` : ""}
-                            {` • ${item.stage}`}
+                            {item.pageCount ? ` â€¢ ${item.pageCount} ${item.pageCount === 1 ? "page" : "pages"}` : ""}
+                            {` â€¢ ${item.stage}`}
                           </span>
                         </div>
                       </div>
@@ -747,7 +747,7 @@ export function PdfToImageTool({ format = "jpg" }: PdfToImageToolProps) {
 
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <ShieldCheck className="size-3.5 text-emerald-600 shrink-0" />
-                  100% local browser rendering • Zero server upload.
+                  100% local browser rendering â€¢ Zero server upload.
                 </span>
               </div>
             </CardContent>

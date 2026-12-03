@@ -67,7 +67,7 @@ export default function PricingPage() {
         const rzp = new (window as any).Razorpay({
           key: data.key_id,
           subscription_id: data.provider_subscription_id,
-          name: "PDFFlow Pro",
+          name: "PDFNext Pro",
           description: "Monthly Pro Subscription",
           handler: function () {
             router.push("/account?subscribed=true");
@@ -116,7 +116,7 @@ export default function PricingPage() {
               <CardTitle className="text-lg font-semibold text-foreground">Free</CardTitle>
               <CardDescription className="text-xs">Standard tools for everyday document workflows</CardDescription>
               <div className="pt-4 flex items-baseline">
-                <span className="text-3xl font-semibold tabular-nums text-foreground">₹0</span>
+                <span className="text-3xl font-semibold tabular-nums text-foreground">â‚¹0</span>
                 <span className="text-xs text-muted-foreground ml-1.5">forever</span>
               </div>
             </CardHeader>
@@ -167,7 +167,7 @@ export default function PricingPage() {
               </CardTitle>
               <CardDescription className="text-xs">Expanded limits for heavy document workflows</CardDescription>
               <div className="pt-4 flex items-baseline">
-                <span className="text-3xl font-semibold tabular-nums text-foreground">₹499</span>
+                <span className="text-3xl font-semibold tabular-nums text-foreground">â‚¹499</span>
                 <span className="text-xs text-muted-foreground ml-1.5">/ month</span>
               </div>
             </CardHeader>

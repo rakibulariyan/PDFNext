@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AdminBackdrop } from "@/components/admin/AdminBackdrop";
+import { PdfNextIcon } from "@/components/brand/PdfNextLogo";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -64,15 +65,11 @@ export default function AdminLoginPage() {
 
       <div className="relative z-10 w-full max-w-md flex flex-col gap-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="size-12 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] p-[1px] shadow-glow-blue">
-            <div className="size-full rounded-[15px] bg-white/90 dark:bg-[#0B1220]/90 flex items-center justify-center">
-              <Layers className="size-6 text-[#2563EB] dark:text-[#3B82F6]" />
-            </div>
-          </div>
+          <PdfNextIcon size="lg" theme="auto" />
           <div className="flex flex-col gap-1">
-            <div className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#2563EB] dark:text-[#3B82F6]">
+            <div className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0866D9] dark:text-[#35B8FF]">
               <Shield className="size-3.5" />
-              <span>PDFFlow Administration</span>
+              <span>PDFNext Administration</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F8FAFC]">
               Administrator Sign In
@@ -101,7 +98,7 @@ export default function AdminLoginPage() {
                 <Input
                   id="admin-email"
                   type="email"
-                  placeholder="admin@pdfflow.local"
+                  placeholder="admin@pdfnext.local"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required

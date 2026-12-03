@@ -395,7 +395,7 @@ export function ExcelConversionTool({
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Source: {item.file.name} ({formatBytes(item.file.size)}) · {item.error || item.stage}
+                      Source: {item.file.name} ({formatBytes(item.file.size)}) Â· {item.error || item.stage}
                     </p>
                   </div>
 
@@ -523,7 +523,7 @@ export function ExcelConversionTool({
                               {item.file.name}
                             </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                              {formatBytes(item.file.size)} · {item.error || item.stage}
+                              {formatBytes(item.file.size)} Â· {item.error || item.stage}
                             </p>
                           </div>
                         </div>
@@ -762,7 +762,7 @@ export function ExcelConversionTool({
                 <div className="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                   <Shield className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>
-                    Processed securely on PDFFlow servers. Files are validated and automatically deleted after expiration.
+                    Processed securely on PDFNext servers. Files are validated and automatically deleted after expiration.
                   </span>
                 </div>
               </CardContent>

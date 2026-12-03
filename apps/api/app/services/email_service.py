@@ -50,7 +50,7 @@ def get_or_init_email_settings(db: Session) -> EmailSetting:
                 if settings.SMTP_PASSWORD
                 else None
             ),
-            sender_name=settings.SMTP_FROM_NAME or "PDFFlow Support",
+            sender_name=settings.SMTP_FROM_NAME or "PDFNext Support",
             sender_email=settings.SMTP_FROM_EMAIL or None,
             admin_notification_email=settings.SUPPORT_ADMIN_EMAIL or None,
         )
@@ -67,7 +67,7 @@ def resolve_effective_smtp_config(db: Session) -> Dict[str, str | int]:
     encryption = (row.encryption_mode or settings.SMTP_ENCRYPTION or "starttls").lower()
     username = (row.smtp_username or settings.SMTP_USERNAME or "").strip()
     password = decrypt_smtp_password(row.smtp_password_encrypted) or settings.SMTP_PASSWORD or ""
-    sender_name = (row.sender_name or settings.SMTP_FROM_NAME or "PDFFlow Support").strip()
+    sender_name = (row.sender_name or settings.SMTP_FROM_NAME or "PDFNext Support").strip()
     sender_email = (row.sender_email or settings.SMTP_FROM_EMAIL or "").strip()
     admin_email = (row.admin_notification_email or settings.SUPPORT_ADMIN_EMAIL or "").strip()
 

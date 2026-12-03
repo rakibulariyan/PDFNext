@@ -343,7 +343,7 @@ export function ImageToPdfTool({ variant = "jpg", toolSlug }: ImageToPdfToolProp
     const url = URL.createObjectURL(zipBlob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pdfflow_${variant}_to_pdf_files.zip`;
+    a.download = `PDFNext_${variant}_to_pdf_files.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     setStatusStage("Completed");
@@ -408,7 +408,7 @@ export function ImageToPdfTool({ variant = "jpg", toolSlug }: ImageToPdfToolProp
               : `Generated ${completedItems.length} individual PDFs locally in your browser.`
           }
           downloadUrl={completedItems[0].pdfUrl as string}
-          downloadFileName={onlyOneSucceeded ? completedItems[0].outputName : `pdfflow_${variant}_to_pdf_files.zip`}
+          downloadFileName={onlyOneSucceeded ? completedItems[0].outputName : `PDFNext_${variant}_to_pdf_files.zip`}
           downloadButtonLabel={
             onlyOneSucceeded
               ? "Download PDF"
@@ -466,8 +466,8 @@ export function ImageToPdfTool({ variant = "jpg", toolSlug }: ImageToPdfToolProp
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {item.stage}
-                          {item.pdfBytes ? ` • ${formatBytes(item.pdfBytes.length)}` : ""}
-                          {item.error ? ` — ${item.error}` : ""}
+                          {item.pdfBytes ? ` â€¢ ${formatBytes(item.pdfBytes.length)}` : ""}
+                          {item.error ? ` â€” ${item.error}` : ""}
                         </p>
                       </div>
                     </div>
@@ -669,7 +669,7 @@ export function ImageToPdfTool({ variant = "jpg", toolSlug }: ImageToPdfToolProp
                         </span>
                         <span className="text-[11px] text-muted-foreground">
                           {formatBytes(item.file.size)}
-                          {item.width && item.height ? ` • ${item.width}×${item.height}px` : ""}
+                          {item.width && item.height ? ` â€¢ ${item.width}Ã—${item.height}px` : ""}
                         </span>
                       </div>
                     </div>
@@ -966,7 +966,7 @@ export function ImageToPdfTool({ variant = "jpg", toolSlug }: ImageToPdfToolProp
 
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <ShieldCheck className="size-3.5 text-emerald-600 shrink-0" />
-                  100% local browser processing • Zero server upload.
+                  100% local browser processing â€¢ Zero server upload.
                 </span>
               </div>
             </CardContent>

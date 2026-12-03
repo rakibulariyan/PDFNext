@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Account — PDFFlow",
+  title: "Account â€” PDFNext",
   robots: { index: false, follow: false },
 };
 

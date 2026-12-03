@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 40" width="180" height="40" fill="none">
+  <rect x="2" y="2" width="36" height="36" rx="10" fill="#0B2545"/>
+  <path d="M11 9.5C11 8.67157 11.6716 8 12.5 8H21.5L29 15.5V30.5C29 31.3284 28.3284 32 27.5 32H12.5C11.6716 32 11 31.3284 11 30.5V9.5Z" fill="#FFFFFF" fill-opacity="0.2"/>
+  <path d="M21.5 8L29 15.5H23C22.1716 15.5 21.5 14.8284 21.5 14V8Z" fill="#FFFFFF" fill-opacity="0.5"/>
+  <path d="M15.5 19.25L20.5 23L15.5 26.75" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21.5 19.25L25.5 23L21.5 26.75" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="48" y="27" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.03em" fill="#0B2545">PDFNext</text>
+</svg>

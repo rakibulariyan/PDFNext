@@ -65,7 +65,7 @@ const DEFAULT_HTML_SAMPLE = `<!DOCTYPE html>
 </head>
 <body>
   <div class="hero">
-    <h1 style="margin:0 0 8px 0;">PDFFlow HTML to PDF</h1>
+    <h1 style="margin:0 0 8px 0;">PDFNext HTML to PDF</h1>
     <p style="margin:0; opacity:0.9;">Modern CSS Grid, Flexbox, SVG, and background graphics preserved.</p>
   </div>
   <div class="grid">
@@ -317,7 +317,7 @@ export function HtmlToPdfTool() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "pdfflow_html_to_pdf_files.zip";
+      a.download = "PDFNext_html_to_pdf_files.zip";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err: unknown) {
@@ -382,7 +382,7 @@ export function HtmlToPdfTool() {
           title={`${completedItems.length} HTML Files Converted to PDF`}
           statusDescription={`Successfully converted ${completedItems.length} of ${items.length} files.`}
           downloadUrl={completedItems[0].downloadUrl as string}
-          downloadFileName="pdfflow_html_to_pdf_files.zip"
+          downloadFileName="PDFNext_html_to_pdf_files.zip"
           downloadButtonLabel={`Download All as ZIP (${completedItems.length})`}
           onPrimaryDownload={handleDownloadAllZip}
           isPrimaryDownloadLoading={isDownloadingZip}
@@ -430,8 +430,8 @@ export function HtmlToPdfTool() {
                         {item.stage === "Completed" ? item.outputName : item.file.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.stage} • {formatBytes(item.file.size)}
-                        {item.error ? ` — ${item.error}` : ""}
+                        {item.stage} â€¢ {formatBytes(item.file.size)}
+                        {item.error ? ` â€” ${item.error}` : ""}
                       </p>
                     </div>
                     {item.stage === "Completed" && item.downloadUrl ? (
@@ -584,7 +584,7 @@ export function HtmlToPdfTool() {
                           <div className="min-w-0">
                             <p className="text-sm font-semibold truncate">{item.file.name}</p>
                             <p className="text-xs text-muted-foreground">
-                              {formatBytes(item.file.size)} • {item.stage}
+                              {formatBytes(item.file.size)} â€¢ {item.stage}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -862,7 +862,7 @@ export function HtmlToPdfTool() {
 
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <Shield className="size-3.5 text-emerald-600 shrink-0" />
-                  SSRF-protected rendering • 60-minute auto-purge.
+                  SSRF-protected rendering â€¢ 60-minute auto-purge.
                 </span>
               </div>
             </CardContent>

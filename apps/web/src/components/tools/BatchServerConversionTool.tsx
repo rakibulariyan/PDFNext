@@ -275,7 +275,7 @@ export function BatchServerConversionTool({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `pdfflow_${toolSlug}_files.zip`;
+      a.download = `PDFNext_${toolSlug}_files.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err: unknown) {
@@ -328,8 +328,8 @@ export function BatchServerConversionTool({
                           {item.stage === "Completed" ? item.outputName : item.file.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Source: {item.file.name} ({formatBytes(item.file.size)}) · {item.stage}
-                          {item.error ? ` — ${item.error}` : ""}
+                          Source: {item.file.name} ({formatBytes(item.file.size)}) Â· {item.stage}
+                          {item.error ? ` â€” ${item.error}` : ""}
                         </p>
                       </div>
                       {item.stage === "Completed" && item.downloadUrl ? (
@@ -360,7 +360,7 @@ export function BatchServerConversionTool({
         title={`${completedCount} Files Converted`}
         statusDescription={`Successfully converted ${completedCount} of ${items.length} files to ${outputLabel}.`}
         downloadUrl={completedItems[0].downloadUrl as string}
-        downloadFileName={`pdfflow_${toolSlug}_files.zip`}
+        downloadFileName={`PDFNext_${toolSlug}_files.zip`}
         downloadButtonLabel={`Download All as ZIP (${completedCount})`}
         onPrimaryDownload={handleDownloadAllZip}
         isPrimaryDownloadLoading={isDownloadingZip}
@@ -412,8 +412,8 @@ export function BatchServerConversionTool({
                         {item.stage === "Completed" ? item.outputName : item.file.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.stage} • {formatBytes(item.file.size)}
-                        {item.error ? ` — ${item.error}` : ""}
+                        {item.stage} â€¢ {formatBytes(item.file.size)}
+                        {item.error ? ` â€” ${item.error}` : ""}
                       </p>
                     </div>
                   </div>
@@ -576,7 +576,7 @@ export function BatchServerConversionTool({
                               {isDone ? item.outputName : item.file.name}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {formatBytes(item.file.size)} • {item.stage}
+                              {formatBytes(item.file.size)} â€¢ {item.stage}
                             </span>
                           </div>
                         </div>
@@ -617,7 +617,7 @@ export function BatchServerConversionTool({
                 <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="size-4 text-emerald-600" />
-                    <span>{completedCount} ready{failedItems.length > 0 ? ` • ${failedItems.length} failed` : ""}</span>
+                    <span>{completedCount} ready{failedItems.length > 0 ? ` â€¢ ${failedItems.length} failed` : ""}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {failedItems.length > 0 && (
@@ -712,7 +712,7 @@ export function BatchServerConversionTool({
                 </Button>
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <Shield className="size-3.5 text-emerald-600 shrink-0" />
-                  Isolated server conversion • 60-minute auto-purge.
+                  Isolated server conversion â€¢ 60-minute auto-purge.
                 </span>
               </div>
             </CardContent>

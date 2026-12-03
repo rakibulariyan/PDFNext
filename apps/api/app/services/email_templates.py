@@ -90,7 +90,7 @@ def _wrap_html_layout(title: str, preheader: str, body_html: str, cta_label: str
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                   <td>
-                    <span style="display:inline-block;font-size:20px;font-weight:700;color:#0F172A;letter-spacing:-0.02em;">PDFFlow</span>
+                    <span style="display:inline-block;font-size:20px;font-weight:700;color:#0F172A;letter-spacing:-0.02em;">PDFNext</span>
                     <span style="display:inline-block;margin-left:8px;font-size:11px;font-weight:600;color:#2563EB;background-color:#EFF6FF;border:1px solid #BFDBFE;border-radius:999px;padding:2px 8px;vertical-align:middle;">Support</span>
                   </td>
                 </tr>
@@ -111,7 +111,7 @@ def _wrap_html_layout(title: str, preheader: str, body_html: str, cta_label: str
           </tr>
           <tr>
             <td style="padding:20px 32px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.6;color:#64748B;">
-              <strong style="color:#0F172A;">{{{{site_name}}}}</strong> · Built by BarakWebsoft<br />
+              <strong style="color:#0F172A;">{{{{site_name}}}}</strong> Â· Developed by Barak Websoft<br />
               Need more help? Visit <a href="{{{{site_url}}}}/contact" style="color:#2563EB;text-decoration:none;">{{{{site_url}}}}/contact</a>
             </td>
           </tr>
@@ -125,7 +125,7 @@ def _wrap_html_layout(title: str, preheader: str, body_html: str, cta_label: str
 
 DEFAULT_TEMPLATES = [
     {
-        "name": "Contact Form – User Confirmation",
+        "name": "Contact Form â€“ User Confirmation",
         "identifier": "contact_user_confirmation",
         "subject": "[{{ticket_number}}] We received your message: {{subject}}",
         "html_body": _wrap_html_layout(
@@ -152,7 +152,7 @@ DEFAULT_TEMPLATES = [
                 {{message}}
               </div>
             """,
-            cta_label="Explore PDFFlow Tools",
+            cta_label="Explore PDFNext Tools",
             cta_url="{{site_url}}",
         ),
         "text_body": (
@@ -164,11 +164,11 @@ DEFAULT_TEMPLATES = [
             "Related Tool: {{related_tool}}\n"
             "Submitted: {{submission_date}}\n\n"
             "Your Message:\n{{message}}\n\n"
-            "— {{site_name}} Support\n{{site_url}}"
+            "â€” {{site_name}} Support\n{{site_url}}"
         ),
     },
     {
-        "name": "Contact Form – Admin Notification",
+        "name": "Contact Form â€“ Admin Notification",
         "identifier": "contact_admin_notification",
         "subject": "[New Ticket {{ticket_number}}] {{inquiry_type}}: {{subject}}",
         "html_body": _wrap_html_layout(
@@ -211,7 +211,7 @@ DEFAULT_TEMPLATES = [
         ),
     },
     {
-        "name": "Support Reply – User Notification",
+        "name": "Support Reply â€“ User Notification",
         "identifier": "support_reply_user",
         "subject": "Re: [{{ticket_number}}] {{subject}}",
         "html_body": _wrap_html_layout(
@@ -229,7 +229,7 @@ DEFAULT_TEMPLATES = [
                 <strong>Current Ticket Status:</strong> {{ticket_status}}
               </p>
             """,
-            cta_label="Visit PDFFlow",
+            cta_label="Visit PDFNext",
             cta_url="{{site_url}}",
         ),
         "text_body": (
@@ -237,7 +237,7 @@ DEFAULT_TEMPLATES = [
             "{{admin_name}} from {{site_name}} Support replied to your ticket {{ticket_number}} ({{subject}}):\n\n"
             "{{reply_message}}\n\n"
             "Current Status: {{ticket_status}}\n\n"
-            "— {{site_name}} Support\n{{site_url}}"
+            "â€” {{site_name}} Support\n{{site_url}}"
         ),
     },
     {
@@ -260,13 +260,13 @@ DEFAULT_TEMPLATES = [
                 </tr>
               </table>
             """,
-            cta_label="Visit PDFFlow",
+            cta_label="Visit PDFNext",
             cta_url="{{site_url}}",
         ),
         "text_body": (
             "Hi {{customer_name}},\n\n"
             "The status of your ticket {{ticket_number}} ({{subject}}) has been updated to: {{ticket_status}}.\n\n"
-            "— {{site_name}} Support\n{{site_url}}"
+            "â€” {{site_name}} Support\n{{site_url}}"
         ),
     },
     {
@@ -292,7 +292,7 @@ DEFAULT_TEMPLATES = [
             "Hi {{customer_name}},\n\n"
             "Your support ticket {{ticket_number}} ({{subject}}) has been marked as Resolved.\n\n"
             "If you still need help, please reach out at {{site_url}}/contact and reference {{ticket_number}}.\n\n"
-            "— {{site_name}} Support"
+            "â€” {{site_name}} Support"
         ),
     },
 ]

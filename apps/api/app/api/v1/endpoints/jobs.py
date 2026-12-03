@@ -158,7 +158,7 @@ def download_batch_zip(
     return FileResponse(
         path=zip_path,
         media_type="application/zip",
-        filename="pdfflow_converted_word_files.zip",
+        filename="PDFNext_converted_word_files.zip",
     )
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -449,7 +449,7 @@ def download_job_output(
     return FileResponse(
         path=output_file.storage_path,
         media_type=output_file.mime_type or "application/pdf",
-        filename=output_file.original_name or "pdfflow_processed.pdf",
+        filename=output_file.original_name or "PDFNext_processed.pdf",
     )
 
 @router.delete("/{job_id}")

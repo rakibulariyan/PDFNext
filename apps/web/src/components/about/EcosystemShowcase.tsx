@@ -11,7 +11,7 @@ interface EcosystemShowcaseProps {
 }
 
 const PROJECT_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
-  pdfflow: Layers,
+  PDFNext: Layers,
   aidwellness: HeartPulse,
   axomtimes: Newspaper,
 };
@@ -81,7 +81,7 @@ export function EcosystemShowcase({ projects }: EcosystemShowcaseProps) {
 
             <div className="pt-2 border-t border-slate-100 dark:border-white/[0.05] flex items-center justify-between text-xs font-semibold text-[#2563EB] dark:text-blue-400">
               <span>
-                {project.isCurrentProduct ? "Explore PDFFlow" : "View via BarakWebsoft"}
+                {project.isCurrentProduct ? "Explore PDFNext" : "View via BarakWebsoft"}
               </span>
               {project.isExternal ? (
                 <ArrowUpRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

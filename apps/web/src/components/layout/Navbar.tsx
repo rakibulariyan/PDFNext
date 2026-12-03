@@ -5,12 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChevronDown,
-  Layers,
   Menu,
   Shield,
   User,
   X,
 } from "lucide-react";
+import { PdfNextLogo } from "@/components/brand/PdfNextLogo";
 import {
   TOOLS,
   CONVERT_TO_PDF_SLUGS,
@@ -183,16 +183,10 @@ export function Navbar() {
         <div className="flex items-center gap-6 lg:gap-8 xl:gap-10 shrink-0">
           <Link
             href="/"
-            className="flex items-center gap-2.5 sm:gap-3 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+            aria-label="PDFNext Home"
+            className="flex items-center shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-blue-500 dark:to-indigo-600 p-[1px] shadow-sm dark:shadow-glow-blue flex items-center justify-center">
-              <div className="w-full h-full bg-white dark:bg-[#0D111D] rounded-[11px] flex items-center justify-center shadow-inner dark:shadow-none">
-                <Layers className="size-5 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" />
-              </div>
-            </div>
-            <span className="font-bold text-lg sm:text-xl tracking-tight text-slate-900 dark:bg-gradient-to-r dark:from-white dark:via-slate-100 dark:to-slate-400 dark:bg-clip-text dark:text-transparent">
-              PDFFlow
-            </span>
+            <PdfNextLogo variant="full" theme="auto" size="md" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="Main navigation">

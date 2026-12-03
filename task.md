@@ -359,6 +359,14 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] Fixed header/footer image-aware separation, `header_distance`/`footer_distance`, exact multi-line pitch (`WD_LINE_SPACING.EXACTLY`), and proportional vertical gap scaling to eliminate page overflow.
   - [x] Added automated conversion validator (`validate_pdf_to_docx`) and 2-page lab report regression tests (`thyrocare_report.pdf`: 2 -> 2 pages, 0 missing numeric/date tokens).
 
+- [x] Rebrand to PDFNext & Comprehensive SEO (`feat/rebrand-pdfnext-seo`):
+  - [x] Created `PdfNextLogo` / `PdfNextIcon` SVG logo system (`apps/web/src/components/brand/PdfNextLogo.tsx`) and static SVG assets (`apps/web/public/brand/`, `apps/web/src/app/icon.svg`), plus PWA `manifest.ts` and `opengraph-image.tsx`.
+  - [x] Rebranded public-facing frontend and backend surfaces (`PDFNext`), preserving internal technical identifiers (`pdfflow_session`, `pdfflow_guest`, DB/API contracts) and `localStorage` theme migration fallback.
+  - [x] Updated `Navbar.tsx` and `Footer.tsx` (Product, PDF Tools, Resources, Company columns + `"Developed with 🫀 by Barak Websoft"` credit).
+  - [x] Enhanced Homepage SEO (`Organization`, `WebSite`, H1, metadata) and Tool Page SEO (`h1Title` as H1, supported formats & limitations, `SoftwareApplication`, `BreadcrumbList`, `FAQPage`).
+  - [x] Added `/resources` and 8 static-generated guides at `/resources/[slug]` with `Article` + `BreadcrumbList` JSON-LD and `sitemap.ts` integration.
+  - [x] Added `apps/web/scripts/test-seo.mjs` (`npm run test:seo`) and documentation (`docs/BRANDING.md`, `docs/SEO.md`, `docs/DECISIONS.md`).
+
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.
 - Production-ready for deployment on Ubuntu 24.04 LTS (aaPanel / Supervisor / Nginx).

@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { Layers, BadgeCheck } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
+import { PdfNextLogo } from "@/components/brand/PdfNextLogo";
 import { cn } from "@/lib/utils";
 
 interface FooterLinkProps {
@@ -14,7 +15,7 @@ function FooterLink({ href, children, className }: FooterLinkProps) {
     <Link
       href={href}
       className={cn(
-        "group relative inline-flex items-center text-[15px] sm:text-[16px] font-normal sm:font-medium text-[#161616] dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070A11] rounded-xs",
+        "group relative inline-flex items-center text-[15px] sm:text-[16px] font-normal sm:font-medium text-[#161616] dark:text-slate-300 hover:text-[#0866D9] dark:hover:text-[#35B8FF] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0866D9] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070A11] rounded-xs",
         className
       )}
     >
@@ -22,7 +23,7 @@ function FooterLink({ href, children, className }: FooterLinkProps) {
         <span>{children}</span>
         <span
           aria-hidden="true"
-          className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full origin-center scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100 transition-transform [transition-duration:250ms] ease-out motion-reduce:transition-none pointer-events-none"
+          className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0866D9] dark:bg-[#35B8FF] rounded-full origin-center scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100 transition-transform [transition-duration:250ms] ease-out motion-reduce:transition-none pointer-events-none"
         />
       </span>
     </Link>
@@ -36,42 +37,41 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 xl:gap-12 pb-10 sm:pb-12">
           {/* Brand Section */}
           <div className="lg:col-span-4 flex flex-col gap-4">
-            <Link href="/" className="flex items-center gap-2.5 w-fit">
-              <div className="w-9 h-9 rounded-xl bg-blue-600/10 dark:bg-blue-600/20 border border-blue-500/20 dark:border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                <Layers className="size-5" />
-              </div>
-              <span className="font-bold text-xl sm:text-2xl tracking-tight text-slate-900 dark:text-white">
-                PDFFlow
-              </span>
+            <Link
+              href="/"
+              aria-label="PDFNext Home"
+              className="flex items-center w-fit rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0866D9]"
+            >
+              <PdfNextLogo variant="full" theme="auto" size="md" />
             </Link>
             <p className="text-[15px] text-slate-600 dark:text-on-surface-variant max-w-sm sm:max-w-md leading-relaxed">
-              Privacy-first online PDF tools engineered for speed, high precision, and zero-knowledge local browser processing.
+              PDFNext is an all-in-one online PDF productivity platform to edit, convert, compress, merge, split, organize, and sign PDF documents.
             </p>
             <div className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 font-mono text-xs sm:text-[13px] mt-1">
               <BadgeCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
               <span className="font-semibold text-emerald-700 dark:text-slate-300">
-                100% Client-Side Ready
+                Your Documents. Smarter. Faster.
               </span>
             </div>
           </div>
 
-          {/* Company Column */}
+          {/* Product Column */}
           <div className="lg:col-span-2 flex flex-col gap-3.5">
             <h3 className="text-[14px] sm:text-[15px] font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-200">
-              Company
+              Product
             </h3>
             <ul className="flex flex-col gap-2.5">
               <li>
-                <FooterLink href="/">Home</FooterLink>
+                <FooterLink href="/tools">All PDF Tools</FooterLink>
               </li>
               <li>
-                <FooterLink href="/about">About Us</FooterLink>
+                <FooterLink href="/tools/edit-pdf">Edit PDF</FooterLink>
               </li>
               <li>
-                <FooterLink href="/contact">Contact Us</FooterLink>
+                <FooterLink href="/pricing">Pricing Plans</FooterLink>
               </li>
               <li>
-                <FooterLink href="/faq">FAQ</FooterLink>
+                <FooterLink href="/tools/ocr-pdf">OCR PDF</FooterLink>
               </li>
             </ul>
           </div>
@@ -92,35 +92,47 @@ export function Footer() {
                 <FooterLink href="/tools/compress-pdf">Compress PDF</FooterLink>
               </li>
               <li>
-                <FooterLink href="/tools/jpg-to-pdf">Convert PDF</FooterLink>
+                <FooterLink href="/tools/pdf-to-word">PDF to Word</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="/tools/protect-pdf">Protect PDF</FooterLink>
               </li>
             </ul>
           </div>
 
-          {/* Product Column */}
+          {/* Resources Column */}
           <div className="lg:col-span-2 flex flex-col gap-3.5">
             <h3 className="text-[14px] sm:text-[15px] font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-200">
-              Product
+              Resources
             </h3>
             <ul className="flex flex-col gap-2.5">
               <li>
-                <FooterLink href="/#tools-explorer">All Tools</FooterLink>
+                <FooterLink href="/resources">Guides &amp; Tutorials</FooterLink>
               </li>
               <li>
-                <FooterLink href="/pricing">Pricing Plans</FooterLink>
+                <FooterLink href="/faq">FAQ &amp; Help</FooterLink>
               </li>
               <li>
-                <FooterLink href="/tools/edit-pdf">Edit &amp; Redact PDF</FooterLink>
+                <FooterLink href="/resources/how-to-edit-pdf-files-online">Edit PDF Guide</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="/resources/how-to-convert-pdf-to-word">PDF to Word Guide</FooterLink>
               </li>
             </ul>
           </div>
 
-          {/* Legal Column */}
+          {/* Company Column */}
           <div className="lg:col-span-2 flex flex-col gap-3.5">
             <h3 className="text-[14px] sm:text-[15px] font-mono font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-200">
-              Legal
+              Company
             </h3>
             <ul className="flex flex-col gap-2.5">
+              <li>
+                <FooterLink href="/about">About</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="/contact">Contact &amp; Support</FooterLink>
+              </li>
               <li>
                 <FooterLink href="/privacy-policy">Privacy Policy</FooterLink>
               </li>
@@ -134,9 +146,20 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Copyright Section */}
-        <div className="py-4 sm:py-5 border-t border-slate-200 dark:border-white/[0.08] flex items-center text-[13px] sm:text-[14px] font-mono text-slate-500 dark:text-slate-400">
-          <span>© {new Date().getFullYear()} PDFFlow. All rights reserved.</span>
+        {/* Copyright & Developer Credit Section */}
+        <div className="py-4 sm:py-5 border-t border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] sm:text-[14px] font-mono text-slate-500 dark:text-slate-400">
+          <span>© {new Date().getFullYear()} PDFNext. All rights reserved.</span>
+          <span>
+            Developed with 🫀 by{" "}
+            <a
+              href="https://barakwebsoft.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#0B2545] dark:text-white hover:text-[#0866D9] dark:hover:text-[#35B8FF] underline underline-offset-4 transition-colors"
+            >
+              Barak Websoft
+            </a>
+          </span>
         </div>
       </div>
     </footer>

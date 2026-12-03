@@ -4,16 +4,16 @@ import { FaqDirectory } from "@/components/faq/FaqDirectory";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
-  title: "Frequently Asked Questions — PDFFlow",
+  title: "Frequently Asked Questions â€” PDFNext",
   description:
-    "Find answers to common questions about using PDFFlow, including browser vs. server processing, file limits, privacy, security, and Pro plans.",
+    "Find answers to common questions about using PDFNext, including browser vs. server processing, file limits, privacy, security, and Pro plans.",
   alternates: {
     canonical: getCanonicalUrl("/faq"),
   },
   openGraph: {
-    title: "Frequently Asked Questions — PDFFlow",
+    title: "Frequently Asked Questions â€” PDFNext",
     description:
-      "Answers to common questions about PDFFlow PDF tools, privacy, file limits, and pricing.",
+      "Answers to common questions about PDFNext PDF tools, privacy, file limits, and pricing.",
     url: getCanonicalUrl("/faq"),
     type: "website",
   },
@@ -32,7 +32,7 @@ export default function FaqPage() {
           Frequently Asked Questions
         </h1>
         <p className="text-sm sm:text-base text-slate-600 dark:text-on-surface-variant leading-relaxed">
-          Find answers to common questions about using PDFFlow.
+          Find answers to common questions about using PDFNext.
         </p>
       </header>
 

@@ -267,7 +267,7 @@ export function WordToPdfTool() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "pdfflow_converted_pdfs.zip";
+      a.download = "PDFNext_converted_pdfs.zip";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err: unknown) {
@@ -331,7 +331,7 @@ export function WordToPdfTool() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {item.stage}
-                          {item.error ? ` — ${item.error}` : ""}
+                          {item.error ? ` â€” ${item.error}` : ""}
                         </p>
                       </div>
                       {item.stage === "Completed" && item.downloadUrl ? (
@@ -367,7 +367,7 @@ export function WordToPdfTool() {
         title={`${completedCount} Word Documents Converted to PDF`}
         statusDescription={`Successfully converted ${completedCount} of ${items.length} documents into PDF files.`}
         downloadUrl={completedItems[0].downloadUrl as string}
-        downloadFileName="pdfflow_converted_pdfs.zip"
+        downloadFileName="PDFNext_converted_pdfs.zip"
         downloadButtonLabel={`Download All as ZIP (${completedCount})`}
         onPrimaryDownload={handleDownloadAllZip}
         isPrimaryDownloadLoading={isDownloadingZip}
@@ -428,8 +428,8 @@ export function WordToPdfTool() {
                             : "text-muted-foreground"
                         )}
                       >
-                        {item.stage} • {formatBytes(item.file.size)}
-                        {item.error ? ` — ${item.error}` : ""}
+                        {item.stage} â€¢ {formatBytes(item.file.size)}
+                        {item.error ? ` â€” ${item.error}` : ""}
                       </p>
                     </div>
                   </div>
@@ -602,7 +602,7 @@ export function WordToPdfTool() {
                             </span>
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                               <span>{formatBytes(item.file.size)}</span>
-                              <span>•</span>
+                              <span>â€¢</span>
                               <span
                                 className={cn(
                                   "font-medium",
@@ -681,7 +681,7 @@ export function WordToPdfTool() {
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="size-4 text-emerald-600" />
                     <span>
-                      {completedCount} ready{failedItems.length > 0 ? ` • ${failedItems.length} failed` : ""}
+                      {completedCount} ready{failedItems.length > 0 ? ` â€¢ ${failedItems.length} failed` : ""}
                     </span>
                   </div>
 
@@ -760,7 +760,7 @@ export function WordToPdfTool() {
 
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <Shield className="size-3.5 text-emerald-600 shrink-0" />
-                  Isolated server conversion • 60-minute auto-purge.
+                  Isolated server conversion â€¢ 60-minute auto-purge.
                 </span>
               </div>
             </CardContent>

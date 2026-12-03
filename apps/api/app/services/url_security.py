@@ -105,7 +105,7 @@ def fetch_public_webpage_html(raw_url: str) -> Tuple[str, str]:
             try:
                 resp = client.get(
                     current_url,
-                    headers={"User-Agent": "PDFFlow-Renderer/1.0 (+https://pdfflow.com)"},
+                    headers={"User-Agent": "PDFNext-Renderer/1.0 (+https://pdfnext.com)"},
                 )
             except httpx.TimeoutException:
                 raise PdfEngineError("URL_TIMEOUT", "Webpage request timed out.")
