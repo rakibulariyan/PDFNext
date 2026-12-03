@@ -198,7 +198,7 @@ export function RolesPermissionsPanel({ users }: { users: AdminUserProfile[] }) 
           </h2>
         </div>
         <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-          PDFFlow enforces role-based access control at the FastAPI dependency layer (`require_admin`). Roles are stored on the `users` table in PostgreSQL.
+          PDFNext enforces role-based access control at the FastAPI dependency layer (`require_admin`). Roles are stored on the `users` table in PostgreSQL.
         </p>
       </div>
 

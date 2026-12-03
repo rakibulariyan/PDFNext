@@ -349,7 +349,7 @@ export function PdfToWordTool() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "pdfflow_converted_word_files.zip";
+      a.download = "PDFNext_converted_word_files.zip";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err: unknown) {
@@ -418,7 +418,7 @@ export function PdfToWordTool() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {item.stage}
-                          {item.error ? ` — ${item.error}` : ""}
+                          {item.error ? ` â€” ${item.error}` : ""}
                         </p>
                       </div>
                       {item.stage === "Completed" && item.downloadUrl ? (
@@ -455,7 +455,7 @@ export function PdfToWordTool() {
         title={`${completedCount} PDFs Converted to Word`}
         statusDescription={`Successfully converted ${completedCount} of ${items.length} PDF files into editable DOCX documents.`}
         downloadUrl={completedItems[0].downloadUrl as string}
-        downloadFileName="pdfflow_converted_word_files.zip"
+        downloadFileName="PDFNext_converted_word_files.zip"
         downloadButtonLabel={`Download All as ZIP (${completedCount})`}
         onPrimaryDownload={handleDownloadAllZip}
         isPrimaryDownloadLoading={isDownloadingZip}
@@ -516,8 +516,8 @@ export function PdfToWordTool() {
                             : "text-muted-foreground"
                         )}
                       >
-                        {item.stage} • {formatBytes(item.file.size)}
-                        {item.error ? ` — ${item.error}` : ""}
+                        {item.stage} â€¢ {formatBytes(item.file.size)}
+                        {item.error ? ` â€” ${item.error}` : ""}
                       </p>
                     </div>
                   </div>
@@ -695,7 +695,7 @@ export function PdfToWordTool() {
                             </span>
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                               <span>{formatBytes(item.file.size)}</span>
-                              <span>•</span>
+                              <span>â€¢</span>
                               <span
                                 className={cn(
                                   "font-medium",
@@ -774,7 +774,7 @@ export function PdfToWordTool() {
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="size-4 text-emerald-600" />
                     <span>
-                      {completedCount} ready{failedItems.length > 0 ? ` • ${failedItems.length} failed` : ""}
+                      {completedCount} ready{failedItems.length > 0 ? ` â€¢ ${failedItems.length} failed` : ""}
                     </span>
                   </div>
 
@@ -897,7 +897,7 @@ export function PdfToWordTool() {
                     </span>
                     <div className="flex items-center gap-3">
                       <Link href="/pricing" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                        Upgrade to Pro →
+                        Upgrade to Pro â†’
                       </Link>
                       <Link href="/login" className="font-medium text-muted-foreground hover:underline">
                         Sign in
@@ -970,7 +970,7 @@ export function PdfToWordTool() {
                 <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-col gap-2">
                   <span>OCR conversion is a Premium feature. Upgrade to Pro to unlock batch OCR.</span>
                   <Link href="/pricing" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                    View Pro Plans →
+                    View Pro Plans â†’
                   </Link>
                 </div>
               )}
@@ -1009,7 +1009,7 @@ export function PdfToWordTool() {
 
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <Shield className="size-3.5 text-emerald-600 shrink-0" />
-                  Isolated server conversion • 60-minute auto-purge.
+                  Isolated server conversion â€¢ 60-minute auto-purge.
                 </span>
               </div>
             </CardContent>

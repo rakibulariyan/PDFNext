@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "PDFFlow API"
+    PROJECT_NAME: str = "PDFNext API"
     VERSION: str = "0.1.0"
     API_V1_STR: str = "/api/v1"
     ENVIRONMENT: str = Field(default="development")
@@ -37,14 +37,14 @@ class Settings(BaseSettings):
     ADOBE_MONTHLY_LIMIT: int = Field(default=490)
 
     # Site & Support Email (optional env defaults; can also be configured in Admin Panel)
-    SITE_NAME: str = Field(default="PDFFlow")
+    SITE_NAME: str = Field(default="PDFNext")
     SITE_URL: str = Field(default="http://localhost:3000")
     SMTP_HOST: str = Field(default="")
     SMTP_PORT: int = Field(default=587)
     SMTP_ENCRYPTION: str = Field(default="starttls")
     SMTP_USERNAME: str = Field(default="")
     SMTP_PASSWORD: str = Field(default="")
-    SMTP_FROM_NAME: str = Field(default="PDFFlow Support")
+    SMTP_FROM_NAME: str = Field(default="PDFNext Support")
     SMTP_FROM_EMAIL: str = Field(default="")
     SUPPORT_ADMIN_EMAIL: str = Field(default="")
 

@@ -16,7 +16,7 @@ def get_totp_uri(secret: str, user_email: str) -> str:
     """Returns the otpauth:// URI for QR code configuration."""
     return pyotp.totp.TOTP(secret).provisioning_uri(
         name=user_email,
-        issuer_name="PDFFlow Admin",
+        issuer_name="PDFNext Admin",
     )
 
 def verify_totp_code(secret: str, code: str) -> bool:

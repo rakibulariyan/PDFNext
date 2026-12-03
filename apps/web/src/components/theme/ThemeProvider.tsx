@@ -13,7 +13,8 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-const STORAGE_KEY = "pdfflow-theme";
+const STORAGE_KEY = "pdfnext-theme";
+const LEGACY_STORAGE_KEY = "pdfflow-theme";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("light");
@@ -22,7 +23,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMounted(true);
     try {
-      const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
+      const stored = (localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)) as Theme | null;
       if (stored === "light" || stored === "dark") {
         setThemeState(stored);
         document.documentElement.classList.toggle("dark", stored === "dark");

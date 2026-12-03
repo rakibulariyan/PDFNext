@@ -12,16 +12,16 @@ import {
 import { ContactForm } from "@/components/contact/ContactForm";
 
 export const metadata: Metadata = {
-  title: "Contact Us — PDFFlow Support",
+  title: "Contact Us â€” PDFNext Support",
   description:
-    "Have a question, need technical assistance, or want to share feedback? Send a message to the PDFFlow team.",
+    "Have a question, need technical assistance, or want to share feedback? Send a message to the PDFNext team.",
   alternates: {
     canonical: getCanonicalUrl("/contact"),
   },
   openGraph: {
-    title: "Contact Us — PDFFlow Support",
+    title: "Contact Us â€” PDFNext Support",
     description:
-      "Get in touch with PDFFlow for technical support, bug reports, feature requests, or billing questions.",
+      "Get in touch with PDFNext for technical support, bug reports, feature requests, or billing questions.",
     url: getCanonicalUrl("/contact"),
     type: "website",
   },
@@ -31,7 +31,7 @@ const CONTACT_CHANNELS = [
   {
     title: "General Inquiries",
     description:
-      "Questions about PDFFlow features, browser vs. server tools, or how your documents are handled.",
+      "Questions about PDFNext features, browser vs. server tools, or how your documents are handled.",
     icon: HelpCircle,
     ctaLabel: "Browse FAQs",
     href: "/faq",

@@ -4,9 +4,9 @@ import { LegalPageLayout } from "@/components/legal/LegalPageLayout";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
-  title: "Refund Policy — PDFFlow",
+  title: "Refund Policy â€” PDFNext",
   description:
-    "Learn about PDFFlow Pro Monthly subscription cancellations, billing error resolution, and refund requests via Razorpay.",
+    "Learn about PDFNext Pro Monthly subscription cancellations, billing error resolution, and refund requests via Razorpay.",
   alternates: {
     canonical: getCanonicalUrl("/refund-policy"),
   },

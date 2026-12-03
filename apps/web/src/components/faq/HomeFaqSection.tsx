@@ -24,7 +24,7 @@ export function HomeFaqSection() {
             Frequently Asked Questions
           </h2>
           <p className="text-sm sm:text-base text-slate-600 dark:text-on-surface-variant leading-relaxed">
-            Everything you need to know about working with PDFs on PDFFlow.
+            Everything you need to know about working with PDFs on PDFNext.
           </p>
         </div>
 

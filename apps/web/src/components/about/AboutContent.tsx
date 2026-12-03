@@ -49,7 +49,7 @@ export function AboutContent() {
             >
               <div className="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/20 text-xs font-mono font-semibold text-[#2563EB] dark:text-blue-400">
                 <Layers className="size-3.5" />
-                <span>PDFFlow · A BarakWebsoft Product</span>
+                <span>PDFNext Â· A BarakWebsoft Product</span>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#161616] dark:text-white leading-[1.12]">
@@ -57,7 +57,7 @@ export function AboutContent() {
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 dark:text-on-surface-variant leading-relaxed max-w-2xl">
-                At PDFFlow, we believe everyday digital tools should be simple, reliable and accessible. We build practical software experiences that solve real problems without unnecessary complexity.
+                At PDFNext, we believe everyday digital tools should be simple, reliable and accessible. We build practical software experiences that solve real problems without unnecessary complexity.
               </p>
 
               <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
@@ -70,7 +70,7 @@ export function AboutContent() {
                 >
                   BarakWebsoft
                 </a>{" "}
-                product ecosystem, PDFFlow focuses on fast, privacy-conscious document workflows.
+                product ecosystem, PDFNext focuses on fast, privacy-conscious document workflows.
               </p>
             </motion.div>
 
@@ -92,7 +92,7 @@ export function AboutContent() {
                         Document Architecture
                       </p>
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                        Browser-First · Isolated Server
+                        Browser-First Â· Isolated Server
                       </p>
                     </div>
                   </div>
@@ -146,25 +146,25 @@ export function AboutContent() {
                 Our Story
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#161616] dark:text-white">
-                Why PDFFlow was created
+                Why PDFNext was created
               </h2>
             </div>
 
             <div className="space-y-4 text-base sm:text-[17px] text-slate-600 dark:text-on-surface-variant leading-relaxed">
               <p>
-                PDFFlow started with a straightforward idea: working with PDF documents shouldn&apos;t be complicated.
+                PDFNext started with a straightforward idea: working with PDF documents shouldn&apos;t be complicated.
               </p>
               <p>
                 We wanted to create a practical document toolkit that makes everyday PDF tasks easier while putting user privacy and performance at the center of the experience.
               </p>
               <p>
-                Developed by BarakWebsoft, PDFFlow reflects our approach to building useful technology: understand real problems, keep the experience simple, and focus on software that people can rely on.
+                Developed by BarakWebsoft, PDFNext reflects our approach to building useful technology: understand real problems, keep the experience simple, and focus on software that people can rely on.
               </p>
             </div>
           </motion.div>
         </section>
 
-        {/* 3. Founder Section – Rakibul Ariyan */}
+        {/* 3. Founder Section â€“ Rakibul Ariyan */}
         <section className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
           <FounderProfile founder={FOUNDER_PROFILE} />
         </section>
@@ -192,7 +192,7 @@ export function AboutContent() {
                     BarakWebsoft is a technology and digital development initiative founded by Rakibul Ariyan. It focuses on building websites, applications, digital platforms and practical software solutions.
                   </p>
                   <p>
-                    From web experiences to independent digital products, our goal is to combine thoughtful design, reliable engineering and real-world usefulness. PDFFlow is developed as an independent product within the BarakWebsoft ecosystem.
+                    From web experiences to independent digital products, our goal is to combine thoughtful design, reliable engineering and real-world usefulness. PDFNext is developed as an independent product within the BarakWebsoft ecosystem.
                   </p>
                 </div>
               </div>
@@ -313,7 +313,7 @@ export function AboutContent() {
               Building Useful Technology, One Product at a Time.
             </h2>
             <p className="text-sm sm:text-base text-slate-600 dark:text-on-surface-variant leading-relaxed max-w-xl">
-              We believe good software starts with understanding people and the problems they face. That belief continues to guide how we build and improve PDFFlow.
+              We believe good software starts with understanding people and the problems they face. That belief continues to guide how we build and improve PDFNext.
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-2 w-full sm:w-auto">
               <Link

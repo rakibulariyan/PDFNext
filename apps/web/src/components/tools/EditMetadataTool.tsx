@@ -255,7 +255,7 @@ export function EditMetadataTool() {
                   id="meta-creator"
                   value={creator}
                   onChange={(e) => setCreator(e.target.value)}
-                  placeholder="e.g. PDFFlow Desktop"
+                  placeholder="e.g. PDFNext Desktop"
                   disabled={isProcessing}
                 />
               </div>
@@ -268,7 +268,7 @@ export function EditMetadataTool() {
                   id="meta-producer"
                   value={producer}
                   onChange={(e) => setProducer(e.target.value)}
-                  placeholder="e.g. PDFFlow Engine v1.0"
+                  placeholder="e.g. PDFNext Engine v1.0"
                   disabled={isProcessing}
                 />
               </div>

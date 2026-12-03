@@ -139,6 +139,18 @@ export function ToolSeoContent({ tool, seo }: ToolSeoContentProps) {
         </div>
       </section>
 
+      {/* Supported Formats & Limitations */}
+      <section className="rounded-2xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-surface-container-lowest/90 p-6 space-y-3 shadow-xs">
+        <h2 className="text-lg sm:text-xl font-bold text-[#161616] dark:text-white">
+          Supported Formats &amp; Processing Limitations
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-on-surface-variant leading-relaxed">
+          {isBrowser
+            ? `${tool.name} runs locally in your browser (up to ${tool.maxSizeMB} MB per file, ${tool.maxFiles === 1 ? "1 file at a time" : `up to ${tool.maxFiles} files per batch`}). Performance depends on your device memory, and password-protected or corrupted PDFs must be unlocked or repaired first.`
+            : `${tool.name} runs in an isolated server worker (up to ${tool.maxSizeMB} MB on Free / 200 MB on Pro, ${tool.maxFiles === 1 ? "1 file per job" : `up to ${tool.maxFiles} files per batch`}). Complex layouts, custom embedded fonts, or scanned documents may require manual review after conversion, and temporary files auto-purge after 60 minutes.`}
+        </p>
+      </section>
+
       {/* Tool-Specific FAQs */}
       <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -149,7 +161,7 @@ export function ToolSeoContent({ tool, seo }: ToolSeoContentProps) {
             href="/faq"
             className="text-xs sm:text-sm font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
           >
-            View all PDFFlow FAQs
+            View all PDFNext FAQs
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

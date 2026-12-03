@@ -1,5 +1,5 @@
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_APP_URL || "https://pdfflow.com"
+  process.env.NEXT_PUBLIC_APP_URL || "https://pdfnext.com"
 ).replace(/\/+$/, "");
 
 export function getCanonicalUrl(path: string): string {
@@ -33,17 +33,17 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "merge-pdf",
     primaryKeyword: "merge pdf online",
     secondaryKeywords: ["combine pdf files", "join pdf documents", "merge pdf in browser"],
-    seoTitle: "Merge PDF Online — Combine Multiple PDF Files Locally | PDFFlow",
+    seoTitle: "Merge PDF Online â€” Combine Multiple PDF Files Locally | PDFNext",
     metaDescription:
       "Combine up to 20 PDF files (50 MB each) into one organized document directly in your browser. Reorder pages, preview thumbnails, and download with zero server upload.",
     h1Title: "Merge PDF Files Online",
     intro:
-      "Combining separate PDF reports, invoices, or scanned handouts into a single clean document shouldn't require uploading sensitive files to an unknown server. PDFFlow's Merge PDF tool joins multiple PDFs directly inside your browser memory.",
+      "Combining separate PDF reports, invoices, or scanned handouts into a single clean document shouldn't require uploading sensitive files to an unknown server. PDFNext's Merge PDF tool joins multiple PDFs directly inside your browser memory.",
     howItWorks:
-      "Powered by pdf-lib and PDF.js, Merge PDF reads your selected documents locally on your device, lets you drag-and-drop reorder files or sort alphabetically, and writes a single combined PDF binary straight to your downloads—with 0 KB transferred over the network.",
+      "Powered by pdf-lib and PDF.js, Merge PDF reads your selected documents locally on your device, lets you drag-and-drop reorder files or sort alphabetically, and writes a single combined PDF binary straight to your downloadsâ€”with 0 KB transferred over the network.",
     steps: [
       "Drop up to 20 PDF files (up to 50 MB each) into the workspace or select them from your device.",
-      "Drag cards to reorder documents, sort A–Z, or preview individual files before merging.",
+      "Drag cards to reorder documents, sort Aâ€“Z, or preview individual files before merging.",
       "Click Merge PDF to assemble the combined document locally in browser memory.",
       "Rename if needed and download your merged PDF immediately.",
     ],
@@ -82,7 +82,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "split-pdf",
     primaryKeyword: "split pdf online",
     secondaryKeywords: ["extract pages from pdf", "separate pdf pages", "split pdf by range"],
-    seoTitle: "Split PDF Online — Extract Specific Pages & Ranges | PDFFlow",
+    seoTitle: "Split PDF Online â€” Extract Specific Pages & Ranges | PDFNext",
     metaDescription:
       "Separate specific pages or custom page ranges from any PDF up to 50 MB directly in your browser. Fast local extraction with no registration required.",
     h1Title: "Split PDF & Extract Pages",
@@ -111,7 +111,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
       {
         question: "Does splitting a PDF alter my original file?",
         answer:
-          "No. Your original file remains untouched on your device, and PDFFlow creates a new PDF containing only your selected pages.",
+          "No. Your original file remains untouched on your device, and PDFNext creates a new PDF containing only your selected pages.",
       },
       {
         question: "What is the file size limit for Split PDF?",
@@ -130,9 +130,9 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "organize-pages",
     primaryKeyword: "organize pdf pages",
     secondaryKeywords: ["reorder pdf pages", "rotate pdf pages", "delete pdf pages"],
-    seoTitle: "Organize PDF Pages — Reorder, Rotate & Delete Pages | PDFFlow",
+    seoTitle: "Organize PDF Pages â€” Reorder, Rotate & Delete Pages | PDFNext",
     metaDescription:
-      "Visually reorder, rotate (90°, 180°, 270°), or delete individual PDF pages directly in your browser with live page thumbnails. Up to 50 MB, zero upload.",
+      "Visually reorder, rotate (90Â°, 180Â°, 270Â°), or delete individual PDF pages directly in your browser with live page thumbnails. Up to 50 MB, zero upload.",
     h1Title: "Organize, Reorder & Rotate PDF Pages",
     intro:
       "Scanned packets and exported decks often arrive with upside-down pages, blank sheets, or out-of-order sections. Organize Pages gives you a visual grid of every page so you can fix layout issues in seconds.",
@@ -178,14 +178,14 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "watermark-pdf",
     primaryKeyword: "watermark pdf online",
     secondaryKeywords: ["add watermark to pdf", "stamp pdf confidential", "pdf watermark tool"],
-    seoTitle: "Watermark PDF Online — Add Text & Image Stamps Locally | PDFFlow",
+    seoTitle: "Watermark PDF Online â€” Add Text & Image Stamps Locally | PDFNext",
     metaDescription:
       "Stamp custom text or image watermarks onto your PDF with adjustable opacity, rotation, and placement directly in your browser. Up to 50 MB, zero server upload.",
     h1Title: "Add Watermark to PDF",
     intro:
       "Mark drafts, confidential agreements, or portfolio proofs clearly before sharing. Watermark PDF lets you stamp vector text or image watermarks across your document with full control over opacity and angle.",
     howItWorks:
-      "Using pdf-lib in your browser, PDFFlow embeds your watermark directly onto each page of your PDF with your chosen color, rotation, and transparency—without transmitting your file to any server.",
+      "Using pdf-lib in your browser, PDFNext embeds your watermark directly onto each page of your PDF with your chosen color, rotation, and transparencyâ€”without transmitting your file to any server.",
     steps: [
       "Select a PDF file (up to 50 MB) in your browser.",
       "Enter your watermark text or choose stamp styling, opacity, rotation, and color.",
@@ -210,7 +210,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
           "Yes, you can configure opacity so the watermark remains clearly visible without obscuring underlying text.",
       },
       {
-        question: "Are my confidential drafts uploaded to PDFFlow?",
+        question: "Are my confidential drafts uploaded to PDFNext?",
         answer: "No. Watermarking runs 100% locally in your browser.",
       },
       {
@@ -226,12 +226,12 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "png-to-pdf",
     primaryKeyword: "png to pdf converter",
     secondaryKeywords: ["convert png to pdf", "combine png images into pdf", "png to pdf online"],
-    seoTitle: "PNG to PDF Converter — Combine PNG Images into PDF Locally | PDFFlow",
+    seoTitle: "PNG to PDF Converter â€” Combine PNG Images into PDF Locally | PDFNext",
     metaDescription:
       "Convert one or multiple PNG images (up to 30 MB each) into a single valid PDF directly in your browser. Reorder images and choose fit, portrait, or landscape layout.",
     h1Title: "Convert PNG Images to PDF",
     intro:
-      "Turn PNG screenshots, diagrams, transparent graphics, or scanned documents into a single shareable PDF. PDFFlow's PNG to PDF converter runs locally in your browser without uploading your images.",
+      "Turn PNG screenshots, diagrams, transparent graphics, or scanned documents into a single shareable PDF. PDFNext's PNG to PDF converter runs locally in your browser without uploading your images.",
     howItWorks:
       "Your browser reads each PNG image locally, orders them according to your sequence, and embeds them into PDF pages using pdf-lib with your selected page orientation (auto-fit, A4 portrait, or A4 landscape).",
     steps: [
@@ -272,12 +272,12 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "jpg-to-pdf",
     primaryKeyword: "jpg to pdf converter",
     secondaryKeywords: ["jpeg to pdf", "convert jpg images to pdf", "photos to pdf online"],
-    seoTitle: "JPG to PDF Converter — Turn JPG & JPEG Photos into PDF Locally | PDFFlow",
+    seoTitle: "JPG to PDF Converter â€” Turn JPG & JPEG Photos into PDF Locally | PDFNext",
     metaDescription:
       "Convert up to 30 JPG or JPEG images (30 MB each) into a single PDF directly in your browser. Choose auto-fit, A4 portrait, or landscape layout with zero upload.",
     h1Title: "Convert JPG Images to PDF",
     intro:
-      "Turn photographed receipts, whiteboard notes, ID scans, or camera JPEGs into a clean, shareable PDF. PDFFlow's JPG to PDF tool compiles multiple photos into one document without uploading them.",
+      "Turn photographed receipts, whiteboard notes, ID scans, or camera JPEGs into a clean, shareable PDF. PDFNext's JPG to PDF tool compiles multiple photos into one document without uploading them.",
     howItWorks:
       "Your browser reads each JPG or JPEG image locally, orders them according to your sequence, and embeds them into PDF pages using pdf-lib with your selected page orientation (auto-fit, portrait, or landscape).",
     steps: [
@@ -318,7 +318,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "word-to-pdf",
     primaryKeyword: "word to pdf converter",
     secondaryKeywords: ["docx to pdf", "doc to pdf", "convert word document to pdf"],
-    seoTitle: "Word to PDF Converter — Convert DOC & DOCX to PDF | PDFFlow",
+    seoTitle: "Word to PDF Converter â€” Convert DOC & DOCX to PDF | PDFNext",
     metaDescription:
       "Convert Microsoft Word (.docx, .doc) documents into clean, shareable PDF files while preserving headings, paragraphs, formatting, and tables. Auto-purged in 60 minutes.",
     h1Title: "Convert Word to PDF",
@@ -364,7 +364,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "powerpoint-to-pdf",
     primaryKeyword: "powerpoint to pdf converter",
     secondaryKeywords: ["pptx to pdf", "ppt to pdf", "convert slides to pdf"],
-    seoTitle: "PowerPoint to PDF Converter — Convert PPT & PPTX Slides to PDF | PDFFlow",
+    seoTitle: "PowerPoint to PDF Converter â€” Convert PPT & PPTX Slides to PDF | PDFNext",
     metaDescription:
       "Convert PowerPoint (.pptx, .ppt) presentations into PDF while preserving slide dimensions, titles, text frames, tables, and embedded images.",
     h1Title: "Convert PowerPoint to PDF",
@@ -410,7 +410,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "excel-to-pdf",
     primaryKeyword: "excel to pdf converter",
     secondaryKeywords: ["xlsx to pdf", "xls to pdf", "spreadsheet to pdf"],
-    seoTitle: "Excel to PDF Converter — Convert XLS & XLSX Spreadsheets to PDF | PDFFlow",
+    seoTitle: "Excel to PDF Converter â€” Convert XLS & XLSX Spreadsheets to PDF | PDFNext",
     metaDescription:
       "Convert Excel (.xlsx, .xls) workbooks into clean, paginated PDF tables with automatic landscape orientation for wide sheets.",
     h1Title: "Convert Excel to PDF",
@@ -456,7 +456,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "html-to-pdf",
     primaryKeyword: "html to pdf converter",
     secondaryKeywords: ["convert html file to pdf", "markup to pdf", "html code to pdf"],
-    seoTitle: "HTML to PDF Converter — Convert HTML Files & Markup to PDF | PDFFlow",
+    seoTitle: "HTML to PDF Converter â€” Convert HTML Files & Markup to PDF | PDFNext",
     metaDescription:
       "Convert HTML files (.html, .htm) or pasted HTML markup into clean, downloadable PDF documents safely without external network fetches.",
     h1Title: "Convert HTML to PDF",
@@ -502,14 +502,14 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "pdf-to-jpg",
     primaryKeyword: "pdf to jpg converter",
     secondaryKeywords: ["convert pdf pages to jpg", "pdf to image online", "export pdf as jpg"],
-    seoTitle: "PDF to JPG Converter — Export High-Resolution Page Images | PDFFlow",
+    seoTitle: "PDF to JPG Converter â€” Export High-Resolution Page Images | PDFNext",
     metaDescription:
       "Render every page of your PDF as a high-resolution JPG image directly in your browser. Supports PDFs up to 50 MB with zero server upload.",
     h1Title: "Convert PDF Pages to JPG Images",
     intro:
       "Need to embed a PDF page inside a slide deck, social post, or CMS that only accepts image files? PDF to JPG renders crisp, high-resolution JPG images from each page of your PDF locally.",
     howItWorks:
-      "PDF.js renders each page onto an HTML5 canvas at high resolution inside your browser and exports clean JPG images directly to your device—without sending your document to any server.",
+      "PDF.js renders each page onto an HTML5 canvas at high resolution inside your browser and exports clean JPG images directly to your deviceâ€”without sending your document to any server.",
     steps: [
       "Select or drop a PDF file (up to 50 MB) into PDF to JPG.",
       "Wait briefly while your browser renders each page locally.",
@@ -549,7 +549,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "pdf-to-png",
     primaryKeyword: "pdf to png converter",
     secondaryKeywords: ["convert pdf to png", "export pdf pages as png", "pdf to lossless image"],
-    seoTitle: "PDF to PNG Converter — Export High-Resolution PNG Pages Locally | PDFFlow",
+    seoTitle: "PDF to PNG Converter â€” Export High-Resolution PNG Pages Locally | PDFNext",
     metaDescription:
       "Render every page of your PDF as a crisp, lossless PNG image directly in your browser. Supports PDFs up to 50 MB with zero server upload.",
     h1Title: "Convert PDF Pages to PNG Images",
@@ -595,7 +595,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "pdf-to-word",
     primaryKeyword: "pdf to word converter",
     secondaryKeywords: ["convert pdf to docx", "pdf to editable word", "pdf to doc online"],
-    seoTitle: "PDF to Word Converter — Convert PDF to Editable DOCX | PDFFlow",
+    seoTitle: "PDF to Word Converter â€” Convert PDF to Editable DOCX | PDFNext",
     metaDescription:
       "Convert PDF documents into editable Microsoft Word (.docx) files, extracting paragraphs and tables cleanly. Auto-purged after 60 minutes.",
     h1Title: "Convert PDF to Word (DOCX)",
@@ -641,7 +641,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "pdf-to-powerpoint",
     primaryKeyword: "pdf to powerpoint converter",
     secondaryKeywords: ["pdf to pptx", "convert pdf to slides", "pdf to presentation"],
-    seoTitle: "PDF to PowerPoint Converter — Convert PDF Pages to PPTX Slides | PDFFlow",
+    seoTitle: "PDF to PowerPoint Converter â€” Convert PDF Pages to PPTX Slides | PDFNext",
     metaDescription:
       "Convert PDF pages into a clean, slide-by-slide PowerPoint (.pptx) presentation with matching slide dimensions and speaker notes.",
     h1Title: "Convert PDF to PowerPoint (PPTX)",
@@ -687,7 +687,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "pdf-to-excel",
     primaryKeyword: "pdf to excel converter",
     secondaryKeywords: ["convert pdf to xlsx", "extract pdf tables to excel", "pdf table extractor"],
-    seoTitle: "PDF to Excel Converter — Extract PDF Tables to XLSX | PDFFlow",
+    seoTitle: "PDF to Excel Converter â€” Extract PDF Tables to XLSX | PDFNext",
     metaDescription:
       "Extract tables and structured rows from PDF documents into editable Microsoft Excel (.xlsx) workbooks.",
     h1Title: "Convert PDF to Excel (XLSX)",
@@ -733,7 +733,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "repair-pdf",
     primaryKeyword: "repair pdf online",
     secondaryKeywords: ["fix corrupt pdf", "recover damaged pdf", "rebuild pdf xref"],
-    seoTitle: "Repair PDF Online — Fix Corrupt & Damaged PDF Files | PDFFlow",
+    seoTitle: "Repair PDF Online â€” Fix Corrupt & Damaged PDF Files | PDFNext",
     metaDescription:
       "Upload a corrupt or damaged PDF and attempt structural recovery. Rebuilds cross-reference tables, trailers, and readable pages with 60-minute auto-purge.",
     h1Title: "Repair Corrupted PDF Files",
@@ -779,14 +779,14 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "ocr-pdf",
     primaryKeyword: "ocr pdf online",
     secondaryKeywords: ["make scanned pdf searchable", "pdf text recognition", "searchable pdf converter"],
-    seoTitle: "OCR PDF Online — Make Scanned PDFs Searchable & Selectable | PDFFlow",
+    seoTitle: "OCR PDF Online â€” Make Scanned PDFs Searchable & Selectable | PDFNext",
     metaDescription:
       "Run optical character recognition on scanned or image-based PDFs directly in your browser. Supports multiple languages, page ranges, and invisible searchable text layers.",
-    h1Title: "OCR PDF — Make Scanned PDFs Searchable",
+    h1Title: "OCR PDF â€” Make Scanned PDFs Searchable",
     intro:
       "Scanned documents and image-only PDFs cannot be searched or copied until text is recognized. OCR PDF analyzes each page image in your browser and embeds an invisible, searchable text layer.",
     howItWorks:
-      "PDF.js renders your selected pages onto a high-resolution canvas, Tesseract OCR recognizes text in your chosen language, and pdf-lib overlays an invisible text layer aligned with the original page content—preserving the original visual appearance.",
+      "PDF.js renders your selected pages onto a high-resolution canvas, Tesseract OCR recognizes text in your chosen language, and pdf-lib overlays an invisible text layer aligned with the original page contentâ€”preserving the original visual appearance.",
     steps: [
       "Select a scanned or image-based PDF (up to 50 MB) in the workspace.",
       "Choose your document language and whether to process all pages or a custom range.",
@@ -811,7 +811,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
       },
       {
         question: "Will OCR change how my PDF looks?",
-        answer: "No. PDFFlow overlays an invisible text layer over your original PDF pages so the visual appearance remains intact.",
+        answer: "No. PDFNext overlays an invisible text layer over your original PDF pages so the visual appearance remains intact.",
       },
       {
         question: "Are my scanned PDFs uploaded to a server?",
@@ -825,7 +825,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "page-numbers",
     primaryKeyword: "add page numbers to pdf",
     secondaryKeywords: ["pdf page numbering", "insert page numbers pdf", "pdf headers and footers"],
-    seoTitle: "Add Page Numbers to PDF — Custom Placement & Formatting | PDFFlow",
+    seoTitle: "Add Page Numbers to PDF â€” Custom Placement & Formatting | PDFNext",
     metaDescription:
       "Insert customizable page numbers into any PDF up to 50 MB directly in your browser. Choose position, format, and font with zero server upload.",
     h1Title: "Add Page Numbers to PDF",
@@ -873,14 +873,14 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "edit-metadata",
     primaryKeyword: "edit pdf metadata",
     secondaryKeywords: ["change pdf title author", "pdf properties editor", "update pdf keywords"],
-    seoTitle: "Edit PDF Metadata — Update Title, Author, Subject & Keywords | PDFFlow",
+    seoTitle: "Edit PDF Metadata â€” Update Title, Author, Subject & Keywords | PDFNext",
     metaDescription:
       "View and update PDF document properties including Title, Author, Subject, and Keywords directly in your browser. Up to 50 MB, zero server upload.",
     h1Title: "Edit PDF Metadata & Properties",
     intro:
       "PDF files often carry outdated author names, generic software titles, or missing keywords that show up in browser tabs and search indexes. Edit Metadata lets you inspect and update document properties cleanly.",
     howItWorks:
-      "PDFFlow loads your PDF's info dictionary locally in the browser using pdf-lib, displays existing fields, and writes your updated Title, Author, Subject, and Keywords directly into the saved file.",
+      "PDFNext loads your PDF's info dictionary locally in the browser using pdf-lib, displays existing fields, and writes your updated Title, Author, Subject, and Keywords directly into the saved file.",
     steps: [
       "Open a PDF file (up to 50 MB) in the Edit Metadata tool.",
       "Inspect the current Title, Author, Subject, and Keywords fields.",
@@ -920,12 +920,12 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "edit-pdf",
     primaryKeyword: "edit pdf online",
     secondaryKeywords: ["redact pdf text", "sign pdf online", "edit existing pdf text"],
-    seoTitle: "Edit & Redact PDF Online — Edit Text, Sign & Excise Data | PDFFlow",
+    seoTitle: "Edit & Redact PDF Online â€” Edit Text, Sign & Excise Data | PDFNext",
     metaDescription:
       "Edit existing PDF text in place, permanently redact sensitive text from content streams, or add signatures, shapes, and annotations locally in your browser.",
     h1Title: "Edit & Redact PDF Documents",
     intro:
-      "Most online editors only let you paste text boxes over a page. PDFFlow's Edit & Redact PDF includes both an annotation/signature studio and an in-place content-stream text editing and redaction engine—running locally in your browser.",
+      "Most online editors only let you paste text boxes over a page. PDFNext's Edit & Redact PDF includes both an annotation/signature studio and an in-place content-stream text editing and redaction engineâ€”running locally in your browser.",
     howItWorks:
       "Choose between Edit Existing Text (which parses PDF content stream operators to replace text in place or permanently excise redacted text) and Annotate & Mark (for adding new text, signatures, shapes, links, form fields, and highlights). Scanned PDFs are detected automatically and flagged clearly since OCR is not included.",
     steps: [
@@ -954,7 +954,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
       {
         question: "Can I edit text in a scanned PDF?",
         answer:
-          "Scanned PDFs store pages as flat images rather than text operators. PDFFlow detects scanned PDFs and notifies you, though you can still add new text, highlights, or signatures on top.",
+          "Scanned PDFs store pages as flat images rather than text operators. PDFNext detects scanned PDFs and notifies you, though you can still add new text, highlights, or signatures on top.",
       },
       {
         question: "Are my documents uploaded while editing?",
@@ -968,7 +968,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "compress-pdf",
     primaryKeyword: "compress pdf online",
     secondaryKeywords: ["reduce pdf file size", "shrink pdf", "pdf compressor"],
-    seoTitle: "Compress PDF Online — Reduce PDF File Size with Presets | PDFFlow",
+    seoTitle: "Compress PDF Online â€” Reduce PDF File Size with Presets | PDFNext",
     metaDescription:
       "Shrink large PDF files using server-grade Ghostscript stream compression with screen, ebook, and prepress presets. Up to 40 MB Free or 200 MB Pro.",
     h1Title: "Compress PDF File Size",
@@ -1017,7 +1017,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "protect-pdf",
     primaryKeyword: "protect pdf with password",
     secondaryKeywords: ["encrypt pdf online", "password protect pdf", "aes pdf encryption"],
-    seoTitle: "Protect PDF with Password — 128/256-Bit AES Encryption | PDFFlow",
+    seoTitle: "Protect PDF with Password â€” 128/256-Bit AES Encryption | PDFNext",
     metaDescription:
       "Lock sensitive PDFs with 128-bit or 256-bit AES password encryption. Up to 40 MB Free or 200 MB Pro, with automatic 60-minute server file cleanup.",
     h1Title: "Password Protect & Encrypt PDF",
@@ -1044,7 +1044,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     ],
     faqs: [
       {
-        question: "Can PDFFlow recover my PDF if I forget the password?",
+        question: "Can PDFNext recover my PDF if I forget the password?",
         answer:
           "No. We do not store your document passwords, so please keep your password in a safe place.",
       },
@@ -1065,14 +1065,14 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
     slug: "unlock-pdf",
     primaryKeyword: "unlock pdf online",
     secondaryKeywords: ["remove pdf password", "decrypt pdf with password", "unlock secured pdf"],
-    seoTitle: "Unlock PDF Online — Remove Known Password Restrictions | PDFFlow",
+    seoTitle: "Unlock PDF Online â€” Remove Known Password Restrictions | PDFNext",
     metaDescription:
       "Remove password restrictions from a PDF when you know the valid owner password. Up to 40 MB Free or 200 MB Pro, with 60-minute automatic server cleanup.",
     h1Title: "Unlock Password-Protected PDF",
     intro:
       "Repeatedly typing a password every time you open or print an archived statement slows down your workflow. Unlock PDF removes security restrictions when you supply the valid password.",
     howItWorks:
-      "You upload your secured PDF over HTTPS and provide the valid owner/open password. Our isolated qpdf worker verifies the password and outputs an unrestricted copy. PDFFlow does not crack or bypass unknown passwords.",
+      "You upload your secured PDF over HTTPS and provide the valid owner/open password. Our isolated qpdf worker verifies the password and outputs an unrestricted copy. PDFNext does not crack or bypass unknown passwords.",
     steps: [
       "Upload your password-protected PDF (up to 40 MB Free / 200 MB Pro).",
       "Enter the valid password for the document.",
@@ -1094,7 +1094,7 @@ export const TOOL_SEO_PROFILES: Record<string, ToolSeoProfile> = {
       {
         question: "Can Unlock PDF open a file if I don't know the password?",
         answer:
-          "No. You must provide the valid password. PDFFlow does not crack or bypass unknown passwords.",
+          "No. You must provide the valid password. PDFNext does not crack or bypass unknown passwords.",
       },
       {
         question: "What happens if I enter the wrong password?",

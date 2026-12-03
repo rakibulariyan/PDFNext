@@ -185,7 +185,7 @@ class EmailSettingsResponse(BaseModel):
     encryption_mode: str = "starttls"
     smtp_username: str = ""
     has_password: bool = False
-    sender_name: str = "PDFFlow Support"
+    sender_name: str = "PDFNext Support"
     sender_email: str = ""
     admin_notification_email: str = ""
     is_configured: bool = False
@@ -199,7 +199,7 @@ class UpdateEmailSettingsRequest(BaseModel):
     smtp_username: str = Field(default="", max_length=255)
     smtp_password: Optional[str] = Field(default=None, max_length=255)
     clear_password: bool = False
-    sender_name: str = Field(default="PDFFlow Support", min_length=1, max_length=150)
+    sender_name: str = Field(default="PDFNext Support", min_length=1, max_length=150)
     sender_email: str = Field(default="", max_length=255)
     admin_notification_email: str = Field(default="", max_length=255)
 

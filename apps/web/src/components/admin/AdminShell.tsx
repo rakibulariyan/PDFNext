@@ -50,6 +50,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AdminBackdrop } from "@/components/admin/AdminBackdrop";
+import { PdfNextIcon } from "@/components/brand/PdfNextLogo";
 import type { AdminModuleId, AdminUserProfile } from "@/components/admin/admin-types";
 
 export interface NavItemConfig {
@@ -179,17 +180,13 @@ export function AdminShell({
     <div className="flex h-full flex-col gap-4">
       {/* Brand */}
       <div className={cn("flex items-center gap-3 px-2 pt-1", isCollapsed && "justify-center px-0")}>
-        <div className="size-9 shrink-0 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] p-[1px] shadow-glow-blue">
-          <div className="size-full rounded-[11px] bg-white/95 dark:bg-[#0B1220]/95 flex items-center justify-center">
-            <Layers className="size-4 text-[#2563EB] dark:text-[#3B82F6]" />
-          </div>
-        </div>
+        <PdfNextIcon size="sm" theme="auto" />
         {!isCollapsed && (
           <div className="flex flex-col min-w-0">
             <span className="text-sm font-bold tracking-tight text-[#111827] dark:text-[#F8FAFC] truncate">
-              PDFFlow
+              PDFNext
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#2563EB] dark:text-[#3B82F6]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#0866D9] dark:text-[#35B8FF]">
               Admin Console
             </span>
           </div>

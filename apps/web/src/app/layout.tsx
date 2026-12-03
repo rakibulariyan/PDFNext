@@ -22,11 +22,12 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "PDFFlow — Ultra-Fast, Private Local PDF Suite",
+    default: "PDFNext â€” Free Online PDF Editor, Converter & PDF Tools",
     template: "%s",
   },
   description:
-    "Process, merge, split, compress, edit, and protect your PDF documents. Client-first processing ensures your files stay local whenever supported.",
+    "PDFNext is an all-in-one online PDF productivity platform that helps users edit, convert, compress, merge, split, organize, sign, and manage PDF documents.",
+  applicationName: "PDFNext",
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
   },
@@ -35,8 +36,9 @@ export const metadata: Metadata = {
     follow: true,
   },
   openGraph: {
-    siteName: "PDFFlow",
+    siteName: "PDFNext",
     type: "website",
+    locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
@@ -46,7 +48,7 @@ export const metadata: Metadata = {
 const themeInitScript = `
 (function() {
   try {
-    var stored = localStorage.getItem('pdfflow-theme');
+    var stored = localStorage.getItem('pdfnext-theme') || localStorage.getItem('pdfflow-theme');
     var isDark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) document.documentElement.classList.add('dark');
     else document.documentElement.classList.remove('dark');

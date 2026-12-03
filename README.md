@@ -1,10 +1,10 @@
-# PDFFlow — Vibe Coding Documentation Pack
+# PDFNext — Engineering Documentation Pack
 
-This repository is the source of truth for building PDFFlow. Read `AGENTS.md` first, then `docs/PRD.md`, `docs/ARCHITECTURE.md`, and the current task in `task.md`.
+This repository is the source of truth for building PDFNext (formerly PDFFlow). Read `AGENTS.md` first, then `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/BRANDING.md`, `docs/SEO.md`, and the current task in `task.md`.
 
 ## Locked product decisions
 
-- Product: PDFFlow, an online PDF toolkit.
+- Product: PDFNext, an all-in-one online PDF productivity platform ("Your Documents. Smarter. Faster.").
 - VPS: 2 vCPU / 4 GB RAM.
 - Deployment: Ubuntu 24.04 + aaPanel + Nginx + Supervisor; no Docker in production MVP.
 - Frontend: Next.js + TypeScript.
@@ -49,6 +49,9 @@ sudo apt-get update && sudo apt-get install -y \
 | `docs/DEPLOYMENT.md` | aaPanel production deployment |
 | `docs/DEVELOPMENT_ROADMAP.md` | Milestones and release gates |
 | `docs/TESTING.md` | Test strategy and acceptance criteria |
+| `docs/SEO.md` | Technical SEO architecture, metadata, sitemap, and GSC setup |
+| `docs/BRANDING.md` | PDFNext brand identity, colors, and SVG logo system |
+| `docs/DECISIONS.md` | Rebranding and SEO architecture decisions |
 | `docs/pdf-text-editing-feasibility.md` | Feasibility analysis for in-place PDF text editing engine |
 | `docs/decisions/ADR-001-architecture.md` | Architecture decision record |
 

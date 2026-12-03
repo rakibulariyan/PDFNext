@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, AlertCircle } from "lucide-react";
+import { PdfNextLogo } from "@/components/brand/PdfNextLogo";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -74,8 +75,11 @@ export default function RegisterPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex min-h-[calc(100vh-14rem)] items-center justify-center py-12">
       <Card className="w-full max-w-md shadow-card-elevation dark:shadow-glow-blue">
-        <CardHeader className="space-y-1.5 text-center">
-          <CardTitle className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Create an account</CardTitle>
+        <CardHeader className="space-y-2 text-center">
+          <div className="flex justify-center pb-1">
+            <PdfNextLogo variant="full" theme="auto" size="md" />
+          </div>
+          <CardTitle className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Create a PDFNext account</CardTitle>
           <CardDescription className="text-xs">
             Higher file limits and persistent history
           </CardDescription>

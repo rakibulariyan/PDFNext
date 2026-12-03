@@ -47,7 +47,7 @@ interface ToolbarDropdownProps {
 
 /**
  * Shared accessible, fully opaque dropdown menu component.
- * Adheres strictly to PDFFlow design tokens:
+ * Adheres strictly to PDFNext design tokens:
  * - Solid #FFFFFF background (light) / #18181B (dark)
  * - High contrast text #172033 (light) / #F8FAFC (dark)
  * - Clear border #E2E8F0 (light) / #27272A (dark)

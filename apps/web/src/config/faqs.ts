@@ -29,20 +29,20 @@ export interface FaqItem {
 export const FAQS: readonly FaqItem[] = [
   // 1. General Questions
   {
-    id: "what-is-pdfflow",
+    id: "what-is-PDFNext",
     category: "General Questions",
-    question: "What is PDFFlow and how does it work?",
+    question: "What is PDFNext and how does it work?",
     answer:
-      "PDFFlow is a privacy-first online PDF toolkit with 12+ tools for merging, splitting, organizing, converting, editing, compressing, and protecting PDFs. Most tools run directly inside your web browser using local memory so your files never leave your device, while specialized operations like compression and AES encryption run on isolated temporary servers.",
+      "PDFNext is a privacy-first online PDF toolkit with 12+ tools for merging, splitting, organizing, converting, editing, compressing, and protecting PDFs. Most tools run directly inside your web browser using local memory so your files never leave your device, while specialized operations like compression and AES encryption run on isolated temporary servers.",
     featured: true,
     keywords: ["about", "overview", "browser", "server", "how it works"],
   },
   {
     id: "need-account",
     category: "General Questions",
-    question: "Do I need to create an account to use PDFFlow?",
+    question: "Do I need to create an account to use PDFNext?",
     answer:
-      "No. PDFFlow is guest-first—you can use all basic PDF tools immediately without registering, signing in, or providing an email address. Optional free accounts and Pro subscriptions are available if you want higher server file limits (up to 200 MB), batch processing, or extended 24-hour file retention.",
+      "No. PDFNext is guest-firstâ€”you can use all basic PDF tools immediately without registering, signing in, or providing an email address. Optional free accounts and Pro subscriptions are available if you want higher server file limits (up to 200 MB), batch processing, or extended 24-hour file retention.",
     featured: true,
     keywords: ["register", "sign up", "login", "guest", "free"],
   },
@@ -51,7 +51,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "General Questions",
     question: "Which devices and browsers are supported?",
     answer:
-      "PDFFlow works on desktop, tablet, and mobile devices using modern web browsers including Chrome, Edge, Firefox, and Safari. No desktop software installation or browser extension is required.",
+      "PDFNext works on desktop, tablet, and mobile devices using modern web browsers including Chrome, Edge, Firefox, and Safari. No desktop software installation or browser extension is required.",
     keywords: ["mobile", "tablet", "desktop", "chrome", "safari", "firefox", "os"],
   },
 
@@ -69,14 +69,14 @@ export const FAQS: readonly FaqItem[] = [
     category: "PDF Tools & Features",
     question: "How does Compress PDF reduce file size?",
     answer:
-      "Compress PDF uses our server-side Ghostscript engine to optimize PDF streams and embedded assets. You can choose between compression presets—such as screen (smallest file size), ebook (balanced quality), and prepress (high fidelity)—depending on whether you need fast sharing or print-ready output.",
+      "Compress PDF uses our server-side Ghostscript engine to optimize PDF streams and embedded assets. You can choose between compression presetsâ€”such as screen (smallest file size), ebook (balanced quality), and prepress (high fidelity)â€”depending on whether you need fast sharing or print-ready output.",
     featured: true,
     keywords: ["compress pdf", "reduce size", "ghostscript", "quality", "presets"],
   },
   {
     id: "supported-conversions",
     category: "PDF Tools & Features",
-    question: "What file conversions does PDFFlow support?",
+    question: "What file conversions does PDFNext support?",
     answer:
       "You can convert JPG and PNG images into a PDF using JPG / PNG to PDF (up to 30 images at 30 MB each, with fit, portrait, or landscape page options), and render PDF pages into high-resolution JPG images using PDF to JPG. Both conversion tools run 100% locally in your browser.",
     keywords: ["convert", "jpg to pdf", "png to pdf", "pdf to jpg", "image", "formats"],
@@ -105,7 +105,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "File Upload & Processing",
     question: "What is the difference between browser-processed and server-processed tools?",
     answer:
-      "Browser-processed tools (Merge, Split, Organize Pages, Watermark, JPG/PNG to PDF, PDF to JPG, Page Numbers, Edit Metadata, and Edit & Redact PDF) execute entirely in your browser memory—0 KB is uploaded. Server-processed tools (Compress PDF, Protect PDF, and Unlock PDF) upload your file over encrypted HTTPS to run specialized Ghostscript or qpdf engines that browsers cannot run natively.",
+      "Browser-processed tools (Merge, Split, Organize Pages, Watermark, JPG/PNG to PDF, PDF to JPG, Page Numbers, Edit Metadata, and Edit & Redact PDF) execute entirely in your browser memoryâ€”0 KB is uploaded. Server-processed tools (Compress PDF, Protect PDF, and Unlock PDF) upload your file over encrypted HTTPS to run specialized Ghostscript or qpdf engines that browsers cannot run natively.",
     featured: true,
     keywords: ["client-side", "server-side", "zero upload", "local", "difference"],
   },
@@ -141,13 +141,13 @@ export const FAQS: readonly FaqItem[] = [
     category: "Privacy & Security",
     question: "How secure are Protect PDF and Unlock PDF?",
     answer:
-      "Protect PDF encrypts your document with 128-bit or 256-bit AES password protection using our server-side engine. Unlock PDF removes security restrictions only when you supply the valid owner password—PDFFlow does not crack or bypass unknown passwords.",
+      "Protect PDF encrypts your document with 128-bit or 256-bit AES password protection using our server-side engine. Unlock PDF removes security restrictions only when you supply the valid owner passwordâ€”PDFNext does not crack or bypass unknown passwords.",
     keywords: ["encrypt", "aes", "password", "protect pdf", "unlock pdf", "security"],
   },
   {
     id: "validation-and-cookies",
     category: "Privacy & Security",
-    question: "How does PDFFlow validate uploaded files and protect sessions?",
+    question: "How does PDFNext validate uploaded files and protect sessions?",
     answer:
       "Server uploads validate actual file signatures (magic bytes such as %PDF-) rather than trusting file extensions alone, and run in isolated per-job directories with strict timeouts. Sessions use HttpOnly, SameSite=Lax cookies with SHA-256 hashed tokens, and registered accounts use Argon2id password hashing.",
     keywords: ["magic bytes", "cookies", "session", "argon2", "validation", "security"],
@@ -159,7 +159,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Pricing & Accounts",
     question: "What is included in the Free plan vs. Pro Monthly?",
     answer:
-      "The Free plan (₹0 forever) includes all zero-upload browser tools, server tools up to 40 MB per file, and 60-minute automatic cleanup with no sign-up required. Pro Monthly (₹499/month) expands server limits to 200 MB per document, adds batch processing for up to 10 files, provides a priority worker queue, extends retention to 24 hours, and allows unlimited concurrent server jobs.",
+      "The Free plan (â‚¹0 forever) includes all zero-upload browser tools, server tools up to 40 MB per file, and 60-minute automatic cleanup with no sign-up required. Pro Monthly (â‚¹499/month) expands server limits to 200 MB per document, adds batch processing for up to 10 files, provides a priority worker queue, extends retention to 24 hours, and allows unlimited concurrent server jobs.",
     keywords: ["pricing", "free", "pro", "499", "plan", "batch", "upgrade"],
   },
   {
@@ -167,7 +167,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Pricing & Accounts",
     question: "How do Razorpay payments and cancellations work?",
     answer:
-      "Pro Monthly subscriptions are billed securely via Razorpay—PDFFlow never stores your card details. You can cancel your subscription anytime with one click from your Account page, and your subscription remains active through the end of the current billing period.",
+      "Pro Monthly subscriptions are billed securely via Razorpayâ€”PDFNext never stores your card details. You can cancel your subscription anytime with one click from your Account page, and your subscription remains active through the end of the current billing period.",
     keywords: ["razorpay", "cancel", "refund", "billing", "subscription", "payment"],
   },
   {
@@ -175,7 +175,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Pricing & Accounts",
     question: "What happens to my guest jobs if I create an account later?",
     answer:
-      "When you register or sign in from the same browser session, PDFFlow can link your existing guest server jobs to your new registered account so you don't lose access to recently processed files within their retention window.",
+      "When you register or sign in from the same browser session, PDFNext can link your existing guest server jobs to your new registered account so you don't lose access to recently processed files within their retention window.",
     keywords: ["guest", "account", "history", "link", "jobs"],
   },
 
@@ -185,7 +185,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Troubleshooting",
     question: "Why can't I edit text in a scanned PDF?",
     answer:
-      "Scanned PDFs store pages as flat images rather than selectable text operators. PDFFlow automatically detects scanned documents in Edit & Redact PDF and notifies you instead of silently running OCR, because OCR is not included in the current version. You can still add new text, highlights, shapes, or signatures on top of scanned pages.",
+      "Scanned PDFs store pages as flat images rather than selectable text operators. PDFNext automatically detects scanned documents in Edit & Redact PDF and notifies you instead of silently running OCR, because OCR is not included in the current version. You can still add new text, highlights, shapes, or signatures on top of scanned pages.",
     keywords: ["scanned", "ocr", "image pdf", "cannot edit text", "not selectable"],
   },
   {
@@ -201,7 +201,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Troubleshooting",
     question: "Why did a font look slightly different after editing existing PDF text?",
     answer:
-      "Some PDFs use embedded subset fonts that do not contain every character you type in a replacement. When that happens, PDFFlow transparently notifies you and applies a clean open-source fallback font rather than silently altering your document without warning.",
+      "Some PDFs use embedded subset fonts that do not contain every character you type in a replacement. When that happens, PDFNext transparently notifies you and applies a clean open-source fallback font rather than silently altering your document without warning.",
     keywords: ["font", "fallback", "substitution", "edit text", "appearance"],
   },
 ] as const;

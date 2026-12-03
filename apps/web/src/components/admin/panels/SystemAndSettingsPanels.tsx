@@ -127,7 +127,7 @@ export function SystemHealthPanel({ health }: { health: AdminSystemHealth | null
             </p>
           </div>
           <Badge variant="secondary" className="text-[11px] font-mono">
-            v{health?.version ?? "—"} • {health?.environment ?? "—"}
+            v{health?.version ?? "â€”"} â€¢ {health?.environment ?? "â€”"}
           </Badge>
         </div>
 
@@ -188,7 +188,7 @@ export function ReadOnlySettingsPanel({
       subtitle: "Runtime environment and application identity (server-managed)",
       icon: Settings,
       items: [
-        { key: "Application Name", value: "PDFFlow" },
+        { key: "Application Name", value: "PDFNext" },
         { key: "API Version", value: health?.version ?? "1.0.0" },
         { key: "Environment", value: health?.environment ?? "development" },
         { key: "Authentication", value: "HttpOnly Session Cookie + Argon2id + Admin TOTP 2FA" },

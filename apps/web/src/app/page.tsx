@@ -19,19 +19,25 @@ import { TOOLS } from "@/config/tools";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
-  title: "PDFFlow — Fast, Privacy-First Online PDF Tools & Editor",
+  title: "PDFNext — Free Online PDF Editor, Converter & PDF Tools",
   description:
-    "Merge, split, compress, edit, redact, convert, and password-protect PDFs online. Most tools run locally in your browser with zero file upload and no sign-up required.",
+    "Edit, convert, compress, merge, split and manage PDF files online with PDFNext. Explore powerful document productivity tools in one place.",
   alternates: {
     canonical: getCanonicalUrl("/"),
   },
   openGraph: {
-    title: "PDFFlow — Fast, Privacy-First Online PDF Tools",
+    title: "PDFNext — Free Online PDF Editor, Converter & PDF Tools",
     description:
-      "12+ PDF tools for merging, splitting, editing, redacting, compressing, and converting PDFs—engineered for local browser processing.",
+      "Edit, convert, compress, merge, split and manage PDF files online with PDFNext. Explore 23+ document productivity tools in one place.",
     url: getCanonicalUrl("/"),
-    siteName: "PDFFlow",
+    siteName: "PDFNext",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PDFNext — Free Online PDF Editor, Converter & PDF Tools",
+    description:
+      "Edit, convert, compress, merge, split and manage PDF files online with PDFNext.",
   },
 };
 
@@ -40,11 +46,12 @@ export default function HomePage() {
     {
       "@context": "https://schema.org",
       "@type": "Organization",
-      name: "PDFFlow",
+      name: "PDFNext",
       url: getCanonicalUrl("/"),
+      logo: getCanonicalUrl("/brand/pdfnext-icon.svg"),
       parentOrganization: {
         "@type": "Organization",
-        name: "BarakWebsoft",
+        name: "Barak Websoft",
         url: "https://barakwebsoft.com",
       },
       sameAs: ["https://github.com/rakibulariyan"],
@@ -52,10 +59,10 @@ export default function HomePage() {
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: "PDFFlow",
+      name: "PDFNext",
       url: getCanonicalUrl("/"),
       description:
-        "Privacy-first online PDF toolkit with browser-based local processing and isolated server engines.",
+        "PDFNext is an all-in-one online PDF productivity platform that helps users edit, convert, compress, merge, split, organize, sign, and manage PDF documents.",
     },
   ];
 
@@ -69,17 +76,17 @@ export default function HomePage() {
       <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 sm:pt-12 sm:pb-16 lg:pt-20 lg:pb-24">
         <div className="max-w-3xl mx-auto py-4 sm:py-12 lg:py-16 flex flex-col items-center text-center">
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#111827] dark:text-white leading-[1.12]">
-            Everything you need to work with PDFs.
+            Everything You Need to Work with PDF Documents
           </h1>
-          <p className="mt-3 sm:mt-4 text-base sm:text-2xl font-medium text-[#2563EB] dark:text-blue-400 tracking-tight">
-            Easy, pleasant and productive PDF editor
+          <p className="mt-3 sm:mt-4 text-base sm:text-2xl font-medium text-[#0866D9] dark:text-[#35B8FF] tracking-tight">
+            Your Documents. Smarter. Faster.
           </p>
           <div className="mt-6 sm:mt-8 w-full sm:w-auto flex flex-col items-center gap-3">
             <Link
               href="/tools/edit-pdf"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-semibold text-sm sm:text-base shadow-glow-blue dark:border dark:border-blue-400/40 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-lg bg-[#0866D9] hover:bg-blue-700 dark:bg-[#0866D9] dark:hover:bg-blue-500 text-white font-semibold text-sm sm:text-base shadow-glow-blue dark:border dark:border-blue-400/40 transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
-              <span>Edit a PDF Files - It&apos;s Free</span>
+              <span>Edit a PDF File — It&apos;s Free</span>
               <ChevronRight className="size-5" />
             </Link>
             <Link
@@ -114,7 +121,7 @@ export default function HomePage() {
               Your documents. Your privacy. Your control.
             </h2>
             <p className="text-sm sm:text-base text-slate-600 dark:text-on-surface-variant leading-relaxed">
-              We built PDFFlow from the ground up to never compromise user data. Processing happens where it belongs: on your machine.
+              We built PDFNext from the ground up to never compromise user data. Browser tools process right on your machine, and server jobs auto-purge after 60 minutes.
             </p>
           </div>
 
@@ -296,6 +303,27 @@ export default function HomePage() {
               </p>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Educational Guides CTA Strip */}
+      <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-white/[0.08] bg-white/80 dark:bg-surface-container-lowest/90 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+              Step-by-step PDF guides &amp; workflows
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-on-surface-variant">
+              Learn how to edit PDFs, convert documents to Word or Excel, compress large files, and make scanned PDFs searchable.
+            </p>
+          </div>
+          <Link
+            href="/resources"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0866D9]/10 dark:bg-[#35B8FF]/10 text-[#0866D9] dark:text-[#35B8FF] font-semibold text-sm hover:bg-[#0866D9]/15 transition-colors shrink-0"
+          >
+            <span>Explore Guides</span>
+            <ChevronRight className="size-4" />
+          </Link>
         </div>
       </section>
 

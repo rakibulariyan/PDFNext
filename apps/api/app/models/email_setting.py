@@ -20,7 +20,7 @@ class EmailSetting(Base):
     smtp_username: Mapped[str | None] = mapped_column(String(255), nullable=True)
     smtp_password_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     sender_name: Mapped[str] = mapped_column(
-        String(150), default="PDFFlow Support", nullable=False
+        String(150), default="PDFNext Support", nullable=False
     )
     sender_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     admin_notification_email: Mapped[str | None] = mapped_column(String(255), nullable=True)

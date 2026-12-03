@@ -41,7 +41,7 @@ export function generateMetadata({ params }: ToolPageProps): Metadata {
 
   const seo = TOOL_SEO_PROFILES[tool.slug];
   const url = getCanonicalUrl(`/tools/${tool.slug}`);
-  const title = seo?.seoTitle || `${tool.name} — Free Online PDF Tool | PDFFlow`;
+  const title = seo?.seoTitle || `${tool.name} — Free Online PDF Tool | PDFNext`;
   const description = seo?.metaDescription || tool.description;
 
   return {
@@ -59,7 +59,7 @@ export function generateMetadata({ params }: ToolPageProps): Metadata {
       title,
       description,
       url,
-      siteName: "PDFFlow",
+      siteName: "PDFNext",
       type: "website",
     },
     twitter: {
@@ -213,7 +213,7 @@ export default function ToolPage({ params }: ToolPageProps) {
           "@type": "ListItem",
           position: 2,
           name: "Tools",
-          item: getCanonicalUrl("/#tools-explorer"),
+          item: getCanonicalUrl("/tools"),
         },
         {
           "@type": "ListItem",
@@ -252,7 +252,7 @@ export default function ToolPage({ params }: ToolPageProps) {
           Home
         </Link>
         <ChevronRight className="size-3" />
-        <Link href="/#tools-explorer" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+        <Link href="/tools" className="hover:text-slate-900 dark:hover:text-white transition-colors">
           Tools
         </Link>
         <ChevronRight className="size-3" />
@@ -281,7 +281,7 @@ export default function ToolPage({ params }: ToolPageProps) {
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
-          {tool.name}
+          {seo?.h1Title || tool.name}
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 dark:text-on-surface-variant max-w-lg leading-relaxed">
           {tool.description}

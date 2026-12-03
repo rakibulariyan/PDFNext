@@ -34,13 +34,13 @@ export const BARAKWEBSOFT_URL = "https://barakwebsoft.com";
 
 export const FOUNDER_PROFILE: FounderInfo = {
   name: "Rakibul Ariyan",
-  designation: "Founder of BarakWebsoft | Product Creator of PDFFlow",
+  designation: "Founder of BarakWebsoft | Product Creator of PDFNext",
   initials: "RA",
   bio: [
     "Rakibul Ariyan is a full-stack developer, technology creator and entrepreneur with a strong interest in building practical digital products.",
     "As the founder of BarakWebsoft, he works across web development, software engineering, digital platforms and product development.",
     "Over time, he has worked on a variety of websites, applications and digital solutions, focusing on turning ideas into useful products.",
-    "PDFFlow is part of that journey — built around a simple belief that technology should make everyday work easier, faster and more accessible.",
+    "PDFNext is part of that journey â€” built around a simple belief that technology should make everyday work easier, faster and more accessible.",
     "He continues to explore, develop and improve digital products with a focus on functionality, usability and thoughtful engineering.",
   ],
   // Only verified profile URLs are included here
@@ -92,8 +92,8 @@ export const DEVELOPMENT_PHILOSOPHY: readonly PhilosophyPillar[] = [
 // Verified products and projects from the BarakWebsoft ecosystem
 export const ECOSYSTEM_PROJECTS: readonly EcosystemProject[] = [
   {
-    id: "pdfflow",
-    name: "PDFFlow",
+    id: "PDFNext",
+    name: "PDFNext",
     category: "Document Productivity",
     description:
       "Privacy-first online PDF toolkit engineered for fast, local browser processing and isolated server operations without unnecessary sign-up friction.",
