@@ -1,11 +1,13 @@
 import io
+import logging
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Callable, Dict, List, Optional
 
 import openpyxl
 import pdfplumber
@@ -37,6 +39,8 @@ from app.services.pdf_engines import (
     ProcessingTimeoutError,
     find_qpdf_binary,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def find_libreoffice_binary() -> Optional[str]:
@@ -789,24 +793,311 @@ def url_to_pdf(
                 pass
 
 
+_PDF_FONT_MAP = {
+    "helvetica": "Arial",
+    "helveticaneue": "Arial",
+    "arial": "Arial",
+    "arialmt": "Arial",
+    "times": "Times New Roman",
+    "timesroman": "Times New Roman",
+    "timesnewroman": "Times New Roman",
+    "timesnewromanps": "Times New Roman",
+    "courier": "Courier New",
+    "couriernew": "Courier New",
+    "couriernewps": "Courier New",
+    "calibri": "Calibri",
+    "cambria": "Cambria",
+    "georgia": "Georgia",
+    "verdana": "Verdana",
+    "tahoma": "Tahoma",
+    "trebuchetms": "Trebuchet MS",
+    "garamond": "Garamond",
+    "segoeui": "Segoe UI",
+    "symbol": "Symbol",
+}
+
+_FONT_SUFFIX_RE = re.compile(
+    r"[-_,]?(BoldItalic|BoldOblique|SemiBold|Semibold|DemiBold|ExtraBold|UltraBold|ExtraLight|"
+    r"Bold|Italic|Oblique|Regular|Medium|Light|Thin|Black|Heavy|Condensed|Narrow|MT|PS)+$",
+    flags=re.IGNORECASE,
+)
+
+
+def _clean_subset_font_name(raw_name: Optional[str]) -> Optional[str]:
+    """Strips 6-letter PDF subset prefixes (ABCDEF+) and PostScript style suffixes."""
+    if not raw_name:
+        return None
+    cleaned = raw_name.strip()
+    if not cleaned:
+        return None
+    # Strip 6-letter subset prefix (e.g. ABCDEF+Arial-BoldMT -> Arial-BoldMT)
+    if re.match(r"^[A-Za-z]{6}\+", cleaned):
+        cleaned = cleaned.split("+", 1)[1]
+    # Repeatedly strip trailing PostScript/weight suffixes
+    prev = None
+    while prev != cleaned:
+        prev = cleaned
+        cleaned = _FONT_SUFFIX_RE.sub("", cleaned).strip("-_, ")
+    if not cleaned:
+        return "Arial"
+    key = re.sub(r"[\s\-_]+", "", cleaned).lower()
+    return _PDF_FONT_FONT_LOOKUP(key, cleaned)
+
+
+def _PDF_FONT_FONT_LOOKUP(key: str, fallback: str) -> str:
+    return _PDF_FONT_MAP.get(key, fallback)
+
+
+def _normalize_docx_fonts(docx_path: str) -> None:
+    """Runs a python-docx pass to replace subsetted/PostScript font names with clean Word font families."""
+    doc = DocxDocument(docx_path)
+
+    def _normalize_paragraphs(paragraphs: Any) -> None:
+        for para in paragraphs:
+            for run in para.runs:
+                if run.font.name:
+                    norm = _clean_subset_font_name(run.font.name)
+                    if norm and norm != run.font.name:
+                        run.font.name = norm
+
+    def _normalize_tables(tables: Any) -> None:
+        for tbl in tables:
+            for row in tbl.rows:
+                for cell in row.cells:
+                    _normalize_paragraphs(cell.paragraphs)
+                    if cell.tables:
+                        _normalize_tables(cell.tables)
+
+    _normalize_paragraphs(doc.paragraphs)
+    _normalize_tables(doc.tables)
+    for section in doc.sections:
+        for container in (section.header, section.footer, section.first_page_header, section.first_page_footer):
+            if container is not None:
+                _normalize_paragraphs(container.paragraphs)
+                _normalize_tables(container.tables)
+
+    for style in doc.styles:
+        try:
+            if getattr(style, "font", None) and style.font.name:
+                norm = _clean_subset_font_name(style.font.name)
+                if norm and norm != style.font.name:
+                    style.font.name = norm
+        except Exception:
+            pass
+
+    doc.save(docx_path)
+
+
+def _pdf_to_word_adobe(
+    input_path: str,
+    output_path: str,
+    client_id: str,
+    client_secret: str,
+) -> Optional[int]:
+    """Tier 1: Adobe PDF Services ExportPDF API (DOCX). Returns output size or None to skip/fallback."""
+    try:
+        from adobe.pdfservices.operation.auth.service_principal_credentials import ServicePrincipalCredentials
+        from adobe.pdfservices.operation.exception.exceptions import SdkException, ServiceApiException, ServiceUsageException
+        from adobe.pdfservices.operation.io.cloud_asset import CloudAsset
+        from adobe.pdfservices.operation.io.stream_asset import StreamAsset
+        from adobe.pdfservices.operation.pdf_services import PDFServices
+        from adobe.pdfservices.operation.pdf_services_media_type import PDFServicesMediaType
+        from adobe.pdfservices.operation.pdfjobs.jobs.export_pdf_job import ExportPDFJob
+        from adobe.pdfservices.operation.pdfjobs.params.export_pdf.export_pdf_params import ExportPDFParams
+        from adobe.pdfservices.operation.pdfjobs.params.export_pdf.export_pdf_target_format import ExportPDFTargetFormat
+        from adobe.pdfservices.operation.pdfjobs.result.export_pdf_result import ExportPDFResult
+    except ImportError:
+        logger.warning("pdf_to_word [Tier 1 Adobe]: pdfservices-sdk is not installed; skipping to Tier 2.")
+        return None
+
+    try:
+        with open(input_path, "rb") as f:
+            input_stream = f.read()
+
+        credentials = ServicePrincipalCredentials(client_id=client_id, client_secret=client_secret)
+        pdf_services = PDFServices(credentials=credentials)
+        input_asset = pdf_services.upload(input_stream=input_stream, mime_type=PDFServicesMediaType.PDF)
+        export_params = ExportPDFParams(target_format=ExportPDFTargetFormat.DOCX)
+        export_job = ExportPDFJob(input_asset=input_asset, export_pdf_params=export_params)
+        location = pdf_services.submit(export_job)
+        response = pdf_services.get_job_result(location, ExportPDFResult)
+
+        result_asset: CloudAsset = response.get_result().get_asset()
+        stream_asset: StreamAsset = pdf_services.get_content(result_asset)
+        with open(output_path, "wb") as out_f:
+            out_f.write(stream_asset.get_input_stream())
+
+        if os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            return os.path.getsize(output_path)
+    except (ServiceApiException, ServiceUsageException, SdkException) as exc:
+        logger.warning("pdf_to_word [Tier 1 Adobe] failed (%s); falling back to Tier 2.", exc)
+    except Exception as exc:
+        logger.warning("pdf_to_word [Tier 1 Adobe] unexpected error (%s); falling back to Tier 2.", exc)
+    return None
+
+
+def _pdf_to_word_pdf2docx(
+    input_path: str,
+    output_path: str,
+    ocr: bool = False,
+) -> int:
+    """Tier 2: Primary free Linux engine using pdf2docx with tuned table/layout settings + font normalization."""
+    from pdf2docx import Converter
+
+    # Note: pdf2docx raises SystemExit if ocr=1 ("not implemented yet"), so always pass ocr=0.
+    cv = Converter(input_path)
+    try:
+        cv.convert(
+            output_path,
+            multi_processing=False,
+            ocr=0,
+            parse_lattice_table=True,
+            parse_stream_table=True,
+            connected_border_tolerance=0.5,
+            line_overlap_threshold=0.9,
+            min_section_height=20.0,
+        )
+    finally:
+        cv.close()
+
+    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+        raise PdfEngineError("PROCESSING_FAILED", "pdf2docx produced empty output.")
+
+    _normalize_docx_fonts(output_path)
+    return os.path.getsize(output_path)
+
+
+def _pdf_to_word_libreoffice(
+    input_path: str,
+    output_path: str,
+    timeout_seconds: int = 120,
+) -> Optional[int]:
+    """Tier 3: Headless LibreOffice Writer PDF import fallback."""
+    soffice = find_libreoffice_binary()
+    if not soffice:
+        return None
+
+    out_dir = os.path.dirname(output_path)
+    cmd = [
+        soffice,
+        "--headless",
+        "--norestore",
+        "--infilter=writer_pdf_import",
+        "--convert-to",
+        "docx",
+        "--outdir",
+        out_dir,
+        input_path,
+    ]
+    try:
+        subprocess.run(
+            cmd,
+            capture_output=True,
+            check=True,
+            timeout=timeout_seconds,
+        )
+    except subprocess.TimeoutExpired:
+        raise ProcessingTimeoutError(f"LibreOffice PDF to Word timed out after {timeout_seconds}s.")
+    except subprocess.CalledProcessError as exc:
+        stderr_snippet = (exc.stderr or b"").decode("utf-8", errors="ignore")[:300]
+        logger.warning("pdf_to_word [Tier 3 LibreOffice] failed: %s", stderr_snippet)
+        return None
+
+    base_name = os.path.splitext(os.path.basename(input_path))[0]
+    generated = os.path.join(out_dir, f"{base_name}.docx")
+    if os.path.exists(generated) and generated != output_path:
+        os.replace(generated, output_path)
+
+    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+        return None
+
+    _normalize_docx_fonts(output_path)
+    return os.path.getsize(output_path)
+
+
 def pdf_to_word(
     input_path: str,
     output_path: str,
     timeout_seconds: int = 120,
     ocr: bool = False,
-    progress_callback=None,
-    cancel_event=None,
+    progress_callback: Optional[Callable[[int], None]] = None,
+    cancel_event: Optional[Any] = None,
 ) -> int:
-    """Converts PDF into a layout-aware DOCX preserving typography, images, tables, columns, and headers/footers."""
-    from app.services.pdf_to_word_engine import convert_pdf_to_docx_layout
+    """
+    Linux-first PDF-to-Word (.docx) conversion chain:
+      Tier 1 (Optional): Adobe PDF Services ExportPDF API (when credentials exist)
+      Tier 2 (Primary Free): pdf2docx with tuned table/layout params + font normalization
+      Tier 3 (Fallback): LibreOffice headless writer_pdf_import -> docx
+    """
+    from app.core.config import settings
 
-    return convert_pdf_to_docx_layout(
-        input_path=input_path,
-        output_path=output_path,
-        timeout_seconds=timeout_seconds,
-        use_ocr=ocr,
-        progress_callback=progress_callback,
-        cancel_event=cancel_event,
+    def _report(pct: int) -> None:
+        if progress_callback is not None:
+            try:
+                progress_callback(max(0, min(95, int(pct))))
+            except Exception:
+                pass
+
+    def _check_cancelled() -> None:
+        if cancel_event is not None and cancel_event.is_set():
+            raise ProcessingTimeoutError(f"PDF to Word conversion timed out after {timeout_seconds}s.")
+
+    # Reject encrypted PDFs cleanly before invoking any tier
+    try:
+        reader = pypdf.PdfReader(input_path)
+        if reader.is_encrypted:
+            raise PasswordRequiredError("This PDF is password-protected. Please unlock it first.")
+    except PasswordRequiredError:
+        raise
+    except Exception:
+        pass
+
+    deadline = time.monotonic() + timeout_seconds if timeout_seconds and timeout_seconds > 0 else None
+    _report(25)
+
+    # Tier 1: Optional Adobe PDF Services API
+    client_id = (settings.PDF_SERVICES_CLIENT_ID or os.getenv("PDF_SERVICES_CLIENT_ID") or "").strip()
+    client_secret = (settings.PDF_SERVICES_CLIENT_SECRET or os.getenv("PDF_SERVICES_CLIENT_SECRET") or "").strip()
+    if client_id and client_secret:
+        _check_cancelled()
+        logger.info("pdf_to_word: attempting Tier 1 (Adobe PDF Services API) for %s", os.path.basename(input_path))
+        _report(45)
+        adobe_size = _pdf_to_word_adobe(input_path, output_path, client_id, client_secret)
+        if adobe_size is not None:
+            logger.info("pdf_to_word: completed via Tier 1 (Adobe PDF Services API), %d bytes", adobe_size)
+            _report(90)
+            return adobe_size
+    else:
+        logger.info("pdf_to_word: Adobe credentials not set, skipping Tier 1 -> using Tier 2 (pdf2docx).")
+
+    # Tier 2: Primary Free Linux Engine (pdf2docx + python-docx font normalization)
+    _check_cancelled()
+    try:
+        logger.info("pdf_to_word: running Tier 2 (pdf2docx + font normalization) for %s", os.path.basename(input_path))
+        _report(45)
+        size = _pdf_to_word_pdf2docx(input_path, output_path, ocr=ocr)
+        logger.info("pdf_to_word: completed via Tier 2 (pdf2docx), %d bytes", size)
+        _report(90)
+        return size
+    except PdfEngineError:
+        raise
+    except Exception as exc:
+        logger.warning("pdf_to_word [Tier 2 pdf2docx] failed (%s); falling back to Tier 3 (LibreOffice).", exc)
+
+    # Tier 3: LibreOffice Headless Fallback
+    _check_cancelled()
+    remaining_timeout = max(15, int(deadline - time.monotonic())) if deadline is not None else timeout_seconds
+    logger.info("pdf_to_word: running Tier 3 (LibreOffice headless) for %s", os.path.basename(input_path))
+    _report(65)
+    lo_size = _pdf_to_word_libreoffice(input_path, output_path, timeout_seconds=remaining_timeout)
+    if lo_size is not None:
+        logger.info("pdf_to_word: completed via Tier 3 (LibreOffice headless), %d bytes", lo_size)
+        _report(90)
+        return lo_size
+
+    raise PdfEngineError(
+        "PROCESSING_FAILED",
+        "Failed to convert PDF to Word across all available engines.",
     )
 
 

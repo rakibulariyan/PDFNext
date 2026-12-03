@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_SECRET: str = Field(default="rzp_secret_placeholder")
     RAZORPAY_WEBHOOK_SECRET: str = Field(default="rzp_webhook_secret_placeholder")
 
+    # Optional Adobe PDF Services API (Tier 1 PDF-to-Word)
+    PDF_SERVICES_CLIENT_ID: str = Field(default="")
+    PDF_SERVICES_CLIENT_SECRET: str = Field(default="")
+
     # Site & Support Email (optional env defaults; can also be configured in Admin Panel)
     SITE_NAME: str = Field(default="PDFFlow")
     SITE_URL: str = Field(default="http://localhost:3000")

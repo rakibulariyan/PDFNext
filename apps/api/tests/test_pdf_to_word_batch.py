@@ -213,3 +213,57 @@ def test_pdf_to_word_failure_and_timeout_surface_status(client, monkeypatch):
     assert st2_data["status"] == "failed"
     assert st2_data["error_code"] == "PROCESSING_TIMEOUT"
     assert "timed out" in st2_data["error_message"].lower()
+
+
+def test_pdf_to_word_font_normalization_and_fallback_chain(tmp_path, monkeypatch):
+    from app.services.conversion_engines import (
+        _clean_subset_font_name,
+        _normalize_docx_fonts,
+        pdf_to_word,
+    )
+    from app.core.config import settings
+
+    # 1. Subsetted & PostScript font name normalization
+    assert _clean_subset_font_name("ABCDEF+Arial-BoldMT") == "Arial"
+    assert _clean_subset_font_name("XYZABC+Calibri-Italic") == "Calibri"
+    assert _clean_subset_font_name("QWERTY+TimesNewRomanPS-BoldMT") == "Times New Roman"
+    assert _clean_subset_font_name("Helvetica-Oblique") == "Arial"
+
+    docx_file = tmp_path / "fonts.docx"
+    d = DocxDocument()
+    p = d.add_paragraph()
+    r = p.add_run("Sample")
+    r.font.name = "ABCDEF+Arial-BoldMT"
+    d.save(str(docx_file))
+    _normalize_docx_fonts(str(docx_file))
+    d2 = DocxDocument(str(docx_file))
+    assert d2.paragraphs[0].runs[0].font.name == "Arial"
+
+    # 2. Tier 1 skipped when creds unset -> Tier 2 (pdf2docx) runs -> Tier 3 fallback if Tier 2 fails
+    monkeypatch.setattr(settings, "PDF_SERVICES_CLIENT_ID", "")
+    monkeypatch.setattr(settings, "PDF_SERVICES_CLIENT_SECRET", "")
+
+    pdf_path = tmp_path / "sample.pdf"
+    pdf_path.write_bytes(_make_text_pdf("Fallback Chain Test"))
+    out_docx = tmp_path / "out.docx"
+
+    called = {"tier2": 0, "tier3": 0}
+
+    def _fail_tier2(*args, **kwargs):
+        called["tier2"] += 1
+        raise RuntimeError("simulated pdf2docx failure")
+
+    def _mock_tier3(inp, outp, timeout_seconds=120):
+        called["tier3"] += 1
+        d3 = DocxDocument()
+        d3.add_paragraph("LibreOffice fallback output")
+        d3.save(outp)
+        return len(open(outp, "rb").read())
+
+    monkeypatch.setattr("app.services.conversion_engines._pdf_to_word_pdf2docx", _fail_tier2)
+    monkeypatch.setattr("app.services.conversion_engines._pdf_to_word_libreoffice", _mock_tier3)
+
+    size = pdf_to_word(str(pdf_path), str(out_docx))
+    assert size > 0
+    assert called["tier2"] == 1
+    assert called["tier3"] == 1

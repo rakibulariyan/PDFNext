@@ -75,7 +75,14 @@ Required configuration includes:
      qpdf \
      tesseract-ocr tesseract-ocr-eng ocrmypdf unpaper \
      libreoffice-writer libreoffice-calc libreoffice-impress \
-     chromium fonts-liberation fonts-dejavu-core
+     chromium fonts-liberation fonts-dejavu-core \
+     fonts-noto-core fonts-crosextra-carlito fonts-crosextra-caladea
+   ```
+   Optional Microsoft core fonts (if `multiverse` is enabled on Ubuntu 24.04) for exact Arial/Times/Courier metric parity in LibreOffice:
+   ```bash
+   sudo add-apt-repository -y multiverse && sudo apt-get update && \
+     echo ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true | sudo debconf-set-selections && \
+     sudo apt-get install -y ttf-mscorefonts-installer && sudo fc-cache -fv
    ```
    Optional additional Tesseract language packs (only languages installed on the server are shown in the OCR PDF tool):
    ```bash
