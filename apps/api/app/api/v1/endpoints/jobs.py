@@ -19,7 +19,7 @@ from app.models.job_file import JobFile
 from app.services.entitlements import get_tool_feature_access, get_user_entitlements
 from app.services.ocr_engine import get_available_ocr_languages
 from app.services.storage import delete_storage_file, ensure_storage_dirs, EXTENSION_MIME_TYPES
-from app.queue.redis import get_queue
+from app.queue.redis import get_queue, has_active_workers
 from app.worker import process_job_task
 
 router = APIRouter()
@@ -154,6 +154,7 @@ def download_batch_zip(
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_job(
     req: CreateJobRequest,
+    background_tasks: BackgroundTasks,
     caller: CallerIdentity = Depends(get_caller_identity),
     db: Session = Depends(get_db),
 ):
@@ -330,15 +331,20 @@ def create_job(
         "ocr_settings": req.ocr_settings,
     }
 
-    # Enqueue to Redis via RQ (or run inline if redis is unavailable in test)
+    # Enqueue to Redis via RQ when active workers are listening; otherwise run in FastAPI background task
+    enqueued = False
     try:
         q = get_queue()
-        rq_job = q.enqueue(process_job_task, str(job.id), options)
-        job.queue_job_id = rq_job.id
-        db.commit()
+        if has_active_workers(q):
+            rq_job = q.enqueue(process_job_task, str(job.id), options)
+            job.queue_job_id = rq_job.id
+            db.commit()
+            enqueued = True
     except Exception:
-        # Fallback to direct execution using current db session
-        process_job_task(str(job.id), options=options, db=db)
+        enqueued = False
+
+    if not enqueued:
+        background_tasks.add_task(process_job_task, str(job.id), options=options)
 
     return {
         "status": "queued",
@@ -369,11 +375,25 @@ def get_job_status(
         and any(f.role == "output" and not f.deleted_at for f in job.files)
     )
 
+    ERROR_CODE_MESSAGES = {
+        "PROCESSING_TIMEOUT": "Conversion timed out because the PDF layout was too complex or large. Please try again or split the PDF.",
+        "PASSWORD_REQUIRED": "This PDF is password-protected. Please unlock it first.",
+        "INVALID_PASSWORD": "The provided password is incorrect.",
+        "FILE_NOT_FOUND": "The uploaded file could not be found. Please upload it again.",
+        "PROCESSING_FAILED": "Failed to convert this PDF. The file may be corrupted or use an unsupported layout.",
+    }
+    error_message = (
+        ERROR_CODE_MESSAGES.get(job.error_code or "PROCESSING_FAILED", "Conversion failed. Please try again.")
+        if job.status == "failed"
+        else None
+    )
+
     return {
         "job_id": str(job.id),
         "status": job.status,
         "progress": job.progress,
         "error_code": job.error_code,
+        "error_message": error_message,
         "has_download": has_download,
         "created_at": job.created_at.isoformat(),
         "expires_at": job.expires_at.isoformat() if job.expires_at else None,

@@ -8,13 +8,16 @@ headers/footers, and scanned pages into standards-compliant OOXML DOCX.
 """
 
 import io
+import logging
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pdfplumber
 import pypdfium2 as pdfium
@@ -26,6 +29,8 @@ from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt, RGBColor
 
 from app.services.pdf_engines import PdfEngineError
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -880,6 +885,8 @@ def convert_pdf_to_docx_layout(
     output_path: str,
     timeout_seconds: int = 120,
     use_ocr: bool = False,
+    progress_callback: Optional[Callable[[int], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
 ) -> int:
     """
     High-fidelity layout-aware PDF-to-DOCX reconstruction.
@@ -887,7 +894,23 @@ def convert_pdf_to_docx_layout(
     vector boxes/dividers, embedded images, rich formatted tables, side-by-side
     elements, multi-column blocks, and scanned pages.
     """
+    deadline = time.monotonic() + timeout_seconds if timeout_seconds and timeout_seconds > 0 else None
+
+    def _report_progress(pct: int) -> None:
+        if progress_callback is not None:
+            try:
+                progress_callback(max(0, min(95, int(pct))))
+            except Exception:
+                pass
+
+    def _check_timeout() -> None:
+        if cancel_event is not None and cancel_event.is_set():
+            raise PdfEngineError("PROCESSING_TIMEOUT", f"PDF to Word conversion timed out after {timeout_seconds}s.")
+        if deadline is not None and time.monotonic() > deadline:
+            raise PdfEngineError("PROCESSING_TIMEOUT", f"PDF to Word conversion timed out after {timeout_seconds}s.")
+
     try:
+        _report_progress(25)
         doc = DocxDocument()
         # Reset Normal style defaults so Word does not inject 8pt space_after / 1.08 line_spacing
         normal_style = doc.styles["Normal"]
@@ -907,7 +930,14 @@ def convert_pdf_to_docx_layout(
                     doc.save(output_path)
                     return os.path.getsize(output_path)
 
+                _report_progress(35)
+
                 for page_idx, page in enumerate(pdf.pages):
+                    _check_timeout()
+                    # Map page progress smoothly from 35% to 85%
+                    page_pct = 35 + int((page_idx / max(total_pages, 1)) * 50)
+                    _report_progress(page_pct)
+
                     page_w = float(page.width or 595.28)
                     page_h = float(page.height or 841.89)
 
@@ -943,13 +973,20 @@ def convert_pdf_to_docx_layout(
                     usable_width_pt = max(page_w - left_margin_pt - right_margin_pt, 144.0)
                     usable_height_pt = max(page_h - top_margin_pt - bottom_margin_pt - 8.0, 144.0)
 
-                    ium_page = pdf_ium[page_idx]
                     render_scale = 2.0
-                    bitmap = ium_page.render(scale=render_scale)
-                    pil_page_img = bitmap.to_pil()
+                    _pil_page_img_cache: Optional[Any] = None
+
+                    def _get_pil_page_img() -> Any:
+                        nonlocal _pil_page_img_cache
+                        if _pil_page_img_cache is None:
+                            ium_page = pdf_ium[page_idx]
+                            bitmap = ium_page.render(scale=render_scale)
+                            _pil_page_img_cache = bitmap.to_pil()
+                        return _pil_page_img_cache
 
                     # Scanned / image-only page detection (or forced OCR mode on image pages)
                     if (len(chars) < 10 and len(images) >= 1) or (use_ocr and len(chars) < 25):
+                        pil_page_img = _get_pil_page_img()
                         buf = io.BytesIO()
                         pil_page_img.save(buf, format="PNG")
                         page_png_bytes = buf.getvalue()
@@ -1145,7 +1182,7 @@ def convert_pdf_to_docx_layout(
                         if crop_box[2] <= crop_box[0] or crop_box[3] <= crop_box[1]:
                             continue
 
-                        cropped = pil_page_img.crop(crop_box)
+                        cropped = _get_pil_page_img().crop(crop_box)
                         img_buf = io.BytesIO()
                         cropped.save(img_buf, format="PNG")
                         img_buf.seek(0)
@@ -1467,10 +1504,13 @@ def convert_pdf_to_docx_layout(
         finally:
             pdf_ium.close()
 
+        _check_timeout()
+        _report_progress(90)
         doc.save(output_path)
     except PdfEngineError:
         raise
     except Exception as exc:
+        logger.exception("PDF to Word conversion failed for %s", input_path)
         raise PdfEngineError("PROCESSING_FAILED", f"Failed to convert PDF to Word: {exc}")
 
     if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:

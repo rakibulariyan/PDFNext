@@ -794,6 +794,8 @@ def pdf_to_word(
     output_path: str,
     timeout_seconds: int = 120,
     ocr: bool = False,
+    progress_callback=None,
+    cancel_event=None,
 ) -> int:
     """Converts PDF into a layout-aware DOCX preserving typography, images, tables, columns, and headers/footers."""
     from app.services.pdf_to_word_engine import convert_pdf_to_docx_layout
@@ -803,6 +805,8 @@ def pdf_to_word(
         output_path=output_path,
         timeout_seconds=timeout_seconds,
         use_ocr=ocr,
+        progress_callback=progress_callback,
+        cancel_event=cancel_event,
     )
 
 

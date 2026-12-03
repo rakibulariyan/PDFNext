@@ -148,3 +148,68 @@ def test_pdf_to_word_entitlements_free_now_and_premium_ready(client, monkeypatch
         },
     )
     assert free_res.status_code == 201
+
+
+def test_pdf_to_word_failure_and_timeout_surface_status(client, monkeypatch):
+    pdf_bytes = _make_text_pdf("Failure Test")
+    up = client.post(
+        "/api/v1/uploads",
+        files={"file": ("fail.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+        data={"tool_slug": "pdf-to-word"},
+    )
+    assert up.status_code == 200
+    up_data = up.json()
+
+    # 1. Unhandled exception in converter -> job marked failed with PROCESSING_FAILED & error_message
+    def _boom(*args, **kwargs):
+        raise RuntimeError("simulated converter crash")
+
+    monkeypatch.setattr("app.worker.pdf_to_word", _boom)
+
+    jr = client.post(
+        "/api/v1/jobs",
+        json={
+            "tool_slug": "pdf-to-word",
+            "storage_path": up_data["storage_path"],
+            "original_name": "fail.pdf",
+            "size_bytes": up_data["size_bytes"],
+            "ocr": False,
+        },
+    )
+    assert jr.status_code == 201
+    jid = jr.json()["job_id"]
+
+    st = client.get(f"/api/v1/jobs/{jid}")
+    assert st.status_code == 200
+    st_data = st.json()
+    assert st_data["status"] == "failed"
+    assert st_data["error_code"] == "PROCESSING_FAILED"
+    assert st_data["error_message"]
+
+    # 2. Timeout error -> job marked failed with PROCESSING_TIMEOUT & timeout error_message
+    from app.services.pdf_engines import PdfEngineError
+
+    def _timeout(*args, **kwargs):
+        raise PdfEngineError("PROCESSING_TIMEOUT", "PDF to Word conversion timed out after 120s.")
+
+    monkeypatch.setattr("app.worker.pdf_to_word", _timeout)
+
+    jr2 = client.post(
+        "/api/v1/jobs",
+        json={
+            "tool_slug": "pdf-to-word",
+            "storage_path": up_data["storage_path"],
+            "original_name": "fail.pdf",
+            "size_bytes": up_data["size_bytes"],
+            "ocr": False,
+        },
+    )
+    assert jr2.status_code == 201
+    jid2 = jr2.json()["job_id"]
+
+    st2 = client.get(f"/api/v1/jobs/{jid2}")
+    assert st2.status_code == 200
+    st2_data = st2.json()
+    assert st2_data["status"] == "failed"
+    assert st2_data["error_code"] == "PROCESSING_TIMEOUT"
+    assert "timed out" in st2_data["error_message"].lower()

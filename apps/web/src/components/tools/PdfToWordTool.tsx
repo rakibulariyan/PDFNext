@@ -55,11 +55,31 @@ interface BatchPdfItem {
 
 const MAX_FILES = 20;
 const MAX_SIZE_MB = 40;
+const MAX_POLL_DURATION_MS = 150_000;
+
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 30_000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("Request timed out while communicating with the conversion server.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function mapProgressToStage(progress: number, useOcr: boolean): FileStage {
-  if (progress < 25) return "Analyzing PDF";
-  if (progress < 45) return "Extracting content";
-  if (progress < 75) return useOcr ? "Applying OCR" : "Reconstructing document layout";
+  if (progress < 35) return "Analyzing PDF";
+  if (progress < 55) return "Extracting content";
+  if (progress < 85) return useOcr ? "Applying OCR" : "Reconstructing document layout";
   if (progress < 100) return "Generating DOCX";
   return "Completed";
 }
@@ -177,11 +197,11 @@ export function PdfToWordTool() {
       formData.append("file", item.file);
       formData.append("tool_slug", "pdf-to-word");
 
-      const uploadRes = await fetch(`${apiUrl}/uploads`, {
+      const uploadRes = await fetchWithTimeout(`${apiUrl}/uploads`, {
         method: "POST",
         body: formData,
         credentials: "include",
-      });
+      }, 60_000);
       if (!uploadRes.ok) {
         const err = await uploadRes.json().catch(() => ({}));
         throw new Error(err?.detail?.error?.message || "Upload failed.");
@@ -190,7 +210,7 @@ export function PdfToWordTool() {
 
       updateItem(item.id, { stage: "Analyzing PDF", progress: 25 });
 
-      const jobRes = await fetch(`${apiUrl}/jobs`, {
+      const jobRes = await fetchWithTimeout(`${apiUrl}/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -201,7 +221,7 @@ export function PdfToWordTool() {
           size_bytes: uploadData.size_bytes,
           ocr: useOcr,
         }),
-      });
+      }, 30_000);
       if (!jobRes.ok) {
         const err = await jobRes.json().catch(() => ({}));
         throw new Error(err?.detail?.error?.message || "Failed to create conversion job.");
@@ -209,15 +229,21 @@ export function PdfToWordTool() {
       const jobData = await jobRes.json();
       const jobId = jobData.job_id as string;
 
-      // Poll until completed or failed
+      // Poll until completed or failed (with hard client-side timeout)
+      const pollStartedAt = Date.now();
       await new Promise<void>((resolve, reject) => {
         const poll = async () => {
           try {
-            const stRes = await fetch(`${apiUrl}/jobs/${jobId}`, {
+            if (Date.now() - pollStartedAt > MAX_POLL_DURATION_MS) {
+              reject(new Error("Conversion timed out. Please try again with a smaller or simpler PDF."));
+              return;
+            }
+            const stRes = await fetchWithTimeout(`${apiUrl}/jobs/${jobId}`, {
               credentials: "include",
-            });
+            }, 15_000);
             if (!stRes.ok) {
-              throw new Error("Unable to check conversion status.");
+              const err = await stRes.json().catch(() => ({}));
+              throw new Error(err?.detail?.error?.message || "Unable to check conversion status.");
             }
             const st = await stRes.json();
             if (st.status === "completed") {
@@ -230,14 +256,20 @@ export function PdfToWordTool() {
               resolve();
               return;
             }
-            if (st.status === "failed") {
-              reject(new Error(`Conversion failed (${st.error_code || "PROCESSING_FAILED"}).`));
+            if (st.status === "failed" || st.status === "cancelled" || st.status === "expired") {
+              reject(
+                new Error(
+                  st.error_message ||
+                    `Conversion failed (${st.error_code || "PROCESSING_FAILED"}).`
+                )
+              );
               return;
             }
-            const pct = typeof st.progress === "number" ? st.progress : 40;
+            const rawPct = typeof st.progress === "number" ? st.progress : 25;
+            const pct = st.status === "queued" ? 25 : Math.max(25, Math.min(95, rawPct));
             updateItem(item.id, {
               jobId,
-              progress: Math.max(25, Math.min(95, pct)),
+              progress: pct,
               stage: mapProgressToStage(pct, useOcr),
             });
             setTimeout(poll, 750);

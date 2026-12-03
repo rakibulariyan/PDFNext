@@ -1,10 +1,15 @@
+import logging
 import os
 import uuid
 import shutil
+import threading
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any
 from sqlalchemy.orm import Session
-from app.db.session import SessionLocal
+import app.db.session as db_session
 from app.models.job import Job
 from app.models.job_file import JobFile
 from app.services.pdf_engines import (
@@ -26,6 +31,8 @@ from app.services.conversion_engines import (
 )
 from app.services.ocr_engine import ocr_pdf
 
+logger = logging.getLogger(__name__)
+
 OUTPUT_FORMAT_MAP = {
     "pdf-to-word": (".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     "pdf-to-powerpoint": (".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
@@ -44,7 +51,7 @@ def process_job_task(
     options = options or {}
     owns_session = False
     if db is None:
-        db = SessionLocal()
+        db = db_session.SessionLocal()
         owns_session = True
 
     try:
@@ -79,7 +86,7 @@ def process_job_task(
         output_uuid = uuid.uuid4().hex
         output_path = os.path.join(storage_dir, f"{output_uuid}_processed{out_ext}")
 
-        job.progress = 40
+        job.progress = 20
         db.commit()
 
         # Execute Engine based on tool slug
@@ -115,10 +122,54 @@ def process_job_task(
                     output_size = html_to_pdf(input_file.storage_path, output_path, html_settings=html_settings)
             elif tool_slug == "pdf-to-word":
                 use_ocr = bool(options.get("ocr", False))
-                job.progress = 55
+                timeout_seconds = (
+                    int(job.tool.timeout_seconds)
+                    if job.tool and job.tool.timeout_seconds
+                    else 120
+                )
+                progress_state = {"pct": 25}
+                cancel_event = threading.Event()
+
+                def _on_progress(pct: int) -> None:
+                    if pct > progress_state["pct"]:
+                        progress_state["pct"] = pct
+
+                job.progress = 25
                 db.commit()
-                output_size = pdf_to_word(input_file.storage_path, output_path, ocr=use_ocr)
-                job.progress = 85
+
+                deadline = time.monotonic() + timeout_seconds
+                last_committed_pct = 25
+                executor = ThreadPoolExecutor(max_workers=1)
+                future = executor.submit(
+                    pdf_to_word,
+                    input_file.storage_path,
+                    output_path,
+                    timeout_seconds=timeout_seconds,
+                    ocr=use_ocr,
+                    progress_callback=_on_progress,
+                    cancel_event=cancel_event,
+                )
+                try:
+                    while True:
+                        try:
+                            output_size = future.result(timeout=0.5)
+                            break
+                        except FuturesTimeoutError:
+                            current_pct = progress_state["pct"]
+                            if current_pct > last_committed_pct:
+                                job.progress = min(95, current_pct)
+                                db.commit()
+                                last_committed_pct = current_pct
+                            if time.monotonic() > deadline:
+                                cancel_event.set()
+                                raise PdfEngineError(
+                                    "PROCESSING_TIMEOUT",
+                                    f"PDF to Word conversion timed out after {timeout_seconds}s.",
+                                )
+                finally:
+                    executor.shutdown(wait=False, cancel_futures=True)
+
+                job.progress = 95
                 db.commit()
             elif tool_slug == "pdf-to-powerpoint":
                 ppt_mode = options.get("ppt_mode", "editable")
@@ -146,6 +197,7 @@ def process_job_task(
                 output_size = os.path.getsize(output_path)
 
         except PdfEngineError as pe:
+            logger.warning("Job %s (%s) failed with engine error %s: %s", job_id_str, tool_slug, pe.code, pe.message)
             job.status = "failed"
             job.error_code = pe.code
             job.finished_at = datetime.now(timezone.utc)
@@ -176,6 +228,8 @@ def process_job_task(
         return True
 
     except Exception:
+        logger.exception("Job %s failed with unhandled exception", job_id_str)
+        traceback.print_exc()
         db.rollback()
         try:
             job = db.query(Job).filter(Job.id == uuid.UUID(job_id_str)).first()
@@ -185,7 +239,7 @@ def process_job_task(
                 job.finished_at = datetime.now(timezone.utc)
                 db.commit()
         except Exception:
-            pass
+            logger.exception("Failed to mark job %s as failed after exception", job_id_str)
         return False
     finally:
         if owns_session:
