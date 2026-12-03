@@ -43,6 +43,14 @@ def on_startup():
 
     # Ensure tables exist in local development
     Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "sqlite":
+        from sqlalchemy import inspect, text
+        insp = inspect(engine)
+        if "jobs" in insp.get_table_names():
+            cols = {c["name"] for c in insp.get_columns("jobs")}
+            if "engine_used" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE jobs ADD COLUMN engine_used VARCHAR(40)"))
 
     # Ensure storage root exists
     os.makedirs(settings.STORAGE_ROOT, exist_ok=True)

@@ -25,5 +25,5 @@ pdfplumber>=0.11.0,<1.0.0
 pypdfium2>=4.30.0,<6.0.0
 pillow>=10.0.0,<14.0.0
 pdf2docx>=0.5.8,<1.0.0
-# Optional Tier 1 PDF-to-Word engine (used only when PDF_SERVICES_CLIENT_ID/SECRET are set):
-# pdfservices-sdk==4.2.0
+PyMuPDF>=1.24.0,<3.0.0
+pdfservices-sdk==4.2.0

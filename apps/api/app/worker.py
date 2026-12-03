@@ -122,17 +122,22 @@ def process_job_task(
                     output_size = html_to_pdf(input_file.storage_path, output_path, html_settings=html_settings)
             elif tool_slug == "pdf-to-word":
                 use_ocr = bool(options.get("ocr", False))
+                user_tier = str(options.get("user_tier", "free"))
+                layout_mode = str(options.get("layout_mode", "flowing"))
                 timeout_seconds = (
                     int(job.tool.timeout_seconds)
                     if job.tool and job.tool.timeout_seconds
                     else 120
                 )
-                progress_state = {"pct": 25}
+                progress_state = {"pct": 25, "engine": None}
                 cancel_event = threading.Event()
 
                 def _on_progress(pct: int) -> None:
                     if pct > progress_state["pct"]:
                         progress_state["pct"] = pct
+
+                def _on_engine(engine_name: str) -> None:
+                    progress_state["engine"] = engine_name
 
                 job.progress = 25
                 db.commit()
@@ -146,8 +151,11 @@ def process_job_task(
                     output_path,
                     timeout_seconds=timeout_seconds,
                     ocr=use_ocr,
+                    user_tier=user_tier,
+                    layout_mode=layout_mode,
                     progress_callback=_on_progress,
                     cancel_event=cancel_event,
+                    engine_callback=_on_engine,
                 )
                 try:
                     while True:
@@ -169,6 +177,8 @@ def process_job_task(
                 finally:
                     executor.shutdown(wait=False, cancel_futures=True)
 
+                if progress_state["engine"]:
+                    job.engine_used = str(progress_state["engine"])
                 job.progress = 95
                 db.commit()
             elif tool_slug == "pdf-to-powerpoint":

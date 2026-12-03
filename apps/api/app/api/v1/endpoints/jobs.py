@@ -65,6 +65,8 @@ class CreateJobRequest(BaseModel):
     ocr_settings: Optional[Dict[str, Any]] = None
     ocr: Optional[bool] = False
     ppt_mode: Optional[str] = "editable"
+    user_tier: Optional[str] = "free"
+    layout_mode: Optional[str] = "exact"
 
 
 class BatchZipRequest(BaseModel):
@@ -89,10 +91,18 @@ def get_tool_options_entitlements(
     if caller.is_user and caller.user:
         ent = get_user_entitlements(db, caller.user.id)
         user_has_premium = ent.get("tier") == "pro"
+    from app.core.config import settings
+    from app.services.adobe_quota import can_use_adobe
+    pro_ai_available = bool(
+        settings.PDF_SERVICES_CLIENT_ID.strip()
+        and settings.PDF_SERVICES_CLIENT_SECRET.strip()
+        and can_use_adobe()
+    )
     return {
         "tool_slug": tool_slug,
         "features": access,
         "user_has_premium": user_has_premium,
+        "pro_ai_available": pro_ai_available,
     }
 
 
@@ -220,25 +230,32 @@ def create_job(
             detail={"error": {"code": "INVALID_FILE_PATH", "message": "Uploaded file does not exist."}},
         )
 
+    # Validate PDF-to-Word layout_mode and compute authoritative server-side user_tier
+    layout_mode = (req.layout_mode or "exact").lower()
+    if req.tool_slug == "pdf-to-word" and layout_mode not in ("flowing", "exact"):
+        raise HTTPException(
+            status_code=400,
+            detail={"error": {"code": "INVALID_LAYOUT_MODE", "message": "layout_mode must be 'flowing' or 'exact'."}},
+        )
+
+    effective_tier = "free"
+    if caller.is_user and caller.user is not None:
+        if get_user_entitlements(db, caller.user.id).get("tier") == "pro":
+            effective_tier = "pro"
+
     # Check future-ready feature entitlement (currently FREE by default)
     if req.tool_slug == "pdf-to-word" and req.ocr:
         access = get_tool_feature_access("pdf-to-word")
-        if access.get("ocr") == "PREMIUM":
-            has_pro = (
-                caller.is_user
-                and caller.user is not None
-                and get_user_entitlements(db, caller.user.id).get("tier") == "pro"
+        if access.get("ocr") == "PREMIUM" and effective_tier != "pro":
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "error": {
+                        "code": "PREMIUM_REQUIRED",
+                        "message": "OCR PDF-to-Word conversion requires a Pro subscription.",
+                    }
+                },
             )
-            if not has_pro:
-                raise HTTPException(
-                    status_code=403,
-                    detail={
-                        "error": {
-                            "code": "PREMIUM_REQUIRED",
-                            "message": "OCR PDF-to-Word conversion requires a Pro subscription.",
-                        }
-                    },
-                )
 
     if req.tool_slug == "ocr-pdf":
         ocr_cfg = req.ocr_settings or {}
@@ -326,6 +343,8 @@ def create_job(
         "preset": req.preset or "ebook",
         "ocr": bool(req.ocr),
         "ppt_mode": req.ppt_mode or "editable",
+        "user_tier": effective_tier,
+        "layout_mode": layout_mode,
         "html_settings": req.html_settings,
         "excel_settings": req.excel_settings,
         "ocr_settings": req.ocr_settings,
@@ -392,6 +411,7 @@ def get_job_status(
         "job_id": str(job.id),
         "status": job.status,
         "progress": job.progress,
+        "engine_used": job.engine_used,
         "error_code": job.error_code,
         "error_message": error_message,
         "has_download": has_download,

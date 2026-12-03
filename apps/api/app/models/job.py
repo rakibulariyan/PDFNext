@@ -25,6 +25,7 @@ class Job(Base):
     ) # queued, processing, completed, failed, cancelled, expired
     progress: Mapped[int] = mapped_column(SmallInteger, default=0, nullable=False)
     error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    engine_used: Mapped[str | None] = mapped_column(String(40), nullable=True)
     input_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     output_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     queue_job_id: Mapped[str | None] = mapped_column(String(160), nullable=True)

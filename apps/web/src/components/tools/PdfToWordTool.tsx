@@ -86,6 +86,8 @@ function mapProgressToStage(progress: number, useOcr: boolean): FileStage {
 
 export function PdfToWordTool() {
   const [items, setItems] = useState<BatchPdfItem[]>([]);
+  const [selectedEngine, setSelectedEngine] = useState<"free" | "pro">("free");
+  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [ocrMode, setOcrMode] = useState<"no_ocr" | "ocr">("no_ocr");
   const [entitlements, setEntitlements] = useState<PdfToWordFeatureConfig>(
     DEFAULT_PDF_TO_WORD_ENTITLEMENTS
@@ -105,11 +107,15 @@ export function PdfToWordTool() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.features) {
+          const isPro = Boolean(data.user_has_premium);
           setEntitlements({
             noOcrAccess: data.features.no_ocr === "PREMIUM" ? "PREMIUM" : "FREE",
             ocrAccess: data.features.ocr === "PREMIUM" ? "PREMIUM" : "FREE",
-            userHasPremium: Boolean(data.user_has_premium),
+            userHasPremium: isPro,
           });
+          if (isPro) {
+            setSelectedEngine("pro");
+          }
         }
       })
       .catch(() => {
@@ -220,6 +226,8 @@ export function PdfToWordTool() {
           original_name: item.file.name,
           size_bytes: uploadData.size_bytes,
           ocr: useOcr,
+          user_tier: entitlements.userHasPremium ? selectedEngine : "free",
+          layout_mode: "exact",
         }),
       }, 30_000);
       if (!jobRes.ok) {
@@ -817,6 +825,88 @@ export function PdfToWordTool() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 flex flex-col gap-4">
+              {/* Engine / Quality Selector */}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Conversion Engine
+                </span>
+                <button
+                  type="button"
+                  disabled={isProcessingBatch}
+                  onClick={() => {
+                    setSelectedEngine("free");
+                    setShowUpgradePrompt(false);
+                  }}
+                  className={cn(
+                    "text-left p-3 rounded-xl border transition-all flex flex-col gap-1",
+                    selectedEngine === "free"
+                      ? "border-blue-600 bg-blue-50/70 dark:bg-blue-500/10 ring-2 ring-blue-500/20"
+                      : "border-border hover:border-slate-300 dark:hover:border-white/20"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-foreground">
+                      Standard Engine
+                    </span>
+                    <Badge variant="outline" className="text-[10px] font-mono">
+                      FREE
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Unlimited pure-Python conversion for all guests and free users.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isProcessingBatch}
+                  onClick={() => {
+                    if (entitlements.userHasPremium) {
+                      setSelectedEngine("pro");
+                      setShowUpgradePrompt(false);
+                    } else {
+                      setShowUpgradePrompt(true);
+                    }
+                  }}
+                  className={cn(
+                    "text-left p-3 rounded-xl border transition-all flex flex-col gap-1",
+                    selectedEngine === "pro" && entitlements.userHasPremium
+                      ? "border-amber-500 bg-amber-50/70 dark:bg-amber-500/10 ring-2 ring-amber-500/20"
+                      : "border-border hover:border-slate-300 dark:hover:border-white/20"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                      <Sparkles className="size-4 text-amber-500" />
+                      Pro AI Engine (Adobe Powered)
+                    </span>
+                    <Badge className="text-[10px] font-mono gap-1 bg-amber-500 text-white">
+                      {!entitlements.userHasPremium && <Lock className="size-2.5" />}
+                      PRO
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Highest-accuracy layout, complex tables, and typography reconstruction.
+                  </p>
+                </button>
+
+                {showUpgradePrompt && !entitlements.userHasPremium && (
+                  <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-col gap-2">
+                    <span>
+                      Pro AI Engine (Adobe Powered) is available to Pro subscribers. You can continue using Standard Engine for free or upgrade.
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <Link href="/pricing" className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                        Upgrade to Pro →
+                      </Link>
+                      <Link href="/login" className="font-medium text-muted-foreground hover:underline">
+                        Sign in
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Option 1: No OCR */}
               <button
                 type="button"

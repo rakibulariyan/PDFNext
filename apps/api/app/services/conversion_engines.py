@@ -848,8 +848,24 @@ def _PDF_FONT_FONT_LOOKUP(key: str, fallback: str) -> str:
     return _PDF_FONT_MAP.get(key, fallback)
 
 
+def _set_run_font(run: Any, font_name: str) -> None:
+    """Sets run.font.name and explicit w:rFonts (ascii, hAnsi, cs) so Word does not substitute a fallback font."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    run.font.name = font_name
+    r_pr = run._r.get_or_add_rPr()
+    r_fonts = r_pr.find(qn("w:rFonts"))
+    if r_fonts is None:
+        r_fonts = OxmlElement("w:rFonts")
+        r_pr.insert(0, r_fonts)
+    r_fonts.set(qn("w:ascii"), font_name)
+    r_fonts.set(qn("w:hAnsi"), font_name)
+    r_fonts.set(qn("w:cs"), font_name)
+
+
 def _normalize_docx_fonts(docx_path: str) -> None:
-    """Runs a python-docx pass to replace subsetted/PostScript font names with clean Word font families."""
+    """Runs a python-docx pass to replace subsetted/PostScript font names and set w:rFonts."""
     doc = DocxDocument(docx_path)
 
     def _normalize_paragraphs(paragraphs: Any) -> None:
@@ -857,8 +873,8 @@ def _normalize_docx_fonts(docx_path: str) -> None:
             for run in para.runs:
                 if run.font.name:
                     norm = _clean_subset_font_name(run.font.name)
-                    if norm and norm != run.font.name:
-                        run.font.name = norm
+                    if norm:
+                        _set_run_font(run, norm)
 
     def _normalize_tables(tables: Any) -> None:
         for tbl in tables:
@@ -880,7 +896,7 @@ def _normalize_docx_fonts(docx_path: str) -> None:
         try:
             if getattr(style, "font", None) and style.font.name:
                 norm = _clean_subset_font_name(style.font.name)
-                if norm and norm != style.font.name:
+                if norm:
                     style.font.name = norm
         except Exception:
             pass
@@ -893,8 +909,9 @@ def _pdf_to_word_adobe(
     output_path: str,
     client_id: str,
     client_secret: str,
+    ocr: bool = False,
 ) -> Optional[int]:
-    """Tier 1: Adobe PDF Services ExportPDF API (DOCX). Returns output size or None to skip/fallback."""
+    """Pro Tier: Adobe PDF Services ExportPDF API (DOCX). Returns output size or None to fall back."""
     try:
         from adobe.pdfservices.operation.auth.service_principal_credentials import ServicePrincipalCredentials
         from adobe.pdfservices.operation.exception.exceptions import SdkException, ServiceApiException, ServiceUsageException
@@ -903,11 +920,12 @@ def _pdf_to_word_adobe(
         from adobe.pdfservices.operation.pdf_services import PDFServices
         from adobe.pdfservices.operation.pdf_services_media_type import PDFServicesMediaType
         from adobe.pdfservices.operation.pdfjobs.jobs.export_pdf_job import ExportPDFJob
+        from adobe.pdfservices.operation.pdfjobs.params.export_pdf.export_ocr_locale import ExportOCRLocale
         from adobe.pdfservices.operation.pdfjobs.params.export_pdf.export_pdf_params import ExportPDFParams
         from adobe.pdfservices.operation.pdfjobs.params.export_pdf.export_pdf_target_format import ExportPDFTargetFormat
         from adobe.pdfservices.operation.pdfjobs.result.export_pdf_result import ExportPDFResult
     except ImportError:
-        logger.warning("pdf_to_word [Tier 1 Adobe]: pdfservices-sdk is not installed; skipping to Tier 2.")
+        logger.warning("[Engine: Adobe API] pdfservices-sdk is not installed; falling back to pure-Python engine.")
         return None
 
     try:
@@ -917,7 +935,13 @@ def _pdf_to_word_adobe(
         credentials = ServicePrincipalCredentials(client_id=client_id, client_secret=client_secret)
         pdf_services = PDFServices(credentials=credentials)
         input_asset = pdf_services.upload(input_stream=input_stream, mime_type=PDFServicesMediaType.PDF)
-        export_params = ExportPDFParams(target_format=ExportPDFTargetFormat.DOCX)
+        if ocr:
+            export_params = ExportPDFParams(
+                target_format=ExportPDFTargetFormat.DOCX,
+                ocr_lang=ExportOCRLocale.EN_US,
+            )
+        else:
+            export_params = ExportPDFParams(target_format=ExportPDFTargetFormat.DOCX)
         export_job = ExportPDFJob(input_asset=input_asset, export_pdf_params=export_params)
         location = pdf_services.submit(export_job)
         response = pdf_services.get_job_result(location, ExportPDFResult)
@@ -930,18 +954,17 @@ def _pdf_to_word_adobe(
         if os.path.exists(output_path) and os.path.getsize(output_path) > 0:
             return os.path.getsize(output_path)
     except (ServiceApiException, ServiceUsageException, SdkException) as exc:
-        logger.warning("pdf_to_word [Tier 1 Adobe] failed (%s); falling back to Tier 2.", exc)
+        logger.warning("[Engine: Adobe API] failed (%s); falling back to pure-Python engine.", exc)
     except Exception as exc:
-        logger.warning("pdf_to_word [Tier 1 Adobe] unexpected error (%s); falling back to Tier 2.", exc)
+        logger.warning("[Engine: Adobe API] unexpected error (%s); falling back to pure-Python engine.", exc)
     return None
 
 
-def _pdf_to_word_pdf2docx(
+def _pdf_to_word_flowing(
     input_path: str,
     output_path: str,
-    ocr: bool = False,
 ) -> int:
-    """Tier 2: Primary free Linux engine using pdf2docx with tuned table/layout settings + font normalization."""
+    """Free/Guest Engine Mode A ('flowing'): Tuned pdf2docx + python-docx w:rFonts normalization."""
     from pdf2docx import Converter
 
     # Note: pdf2docx raises SystemExit if ocr=1 ("not implemented yet"), so always pass ocr=0.
@@ -967,51 +990,313 @@ def _pdf_to_word_pdf2docx(
     return os.path.getsize(output_path)
 
 
-def _pdf_to_word_libreoffice(
+def _add_behind_text_image(
+    paragraph: Any,
+    image_stream: io.BytesIO,
+    width_emu: int,
+    height_emu: int,
+    doc_pr_id: int,
+) -> None:
+    """Inserts a full-bleed background image anchored at (0, 0) behind document text (behindDoc='1')."""
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls
+
+    run = paragraph.add_run()
+    part = paragraph.part
+    r_id, _ = part.get_or_add_image(image_stream)
+
+    anchor_xml = (
+        f'<wp:anchor {nsdecls("wp", "a", "pic", "r")} '
+        f'distT="0" distB="0" distL="0" distR="0" simplePos="0" '
+        f'relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1">'
+        f'<wp:simplePos x="0" y="0"/>'
+        f'<wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+        f'<wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+        f'<wp:extent cx="{width_emu}" cy="{height_emu}"/>'
+        f'<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+        f'<wp:wrapNone/>'
+        f'<wp:docPr id="{doc_pr_id}" name="PageBg_{doc_pr_id}"/>'
+        f'<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+        f'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+        f'<pic:pic>'
+        f'<pic:nvPicPr><pic:cNvPr id="0" name="PageBg_{doc_pr_id}.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+        f'<pic:blipFill><a:blip r:embed="{r_id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+        f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{width_emu}" cy="{height_emu}"/></a:xfrm>'
+        f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+        f'</pic:pic>'
+        f'</a:graphicData></a:graphic>'
+        f'</wp:anchor>'
+    )
+    drawing = parse_xml(f'<w:drawing {nsdecls("w")}>{anchor_xml}</w:drawing>')
+    run._r.append(drawing)
+
+
+def _add_floating_textbox(
+    paragraph: Any,
+    x_emu: int,
+    y_emu: int,
+    w_emu: int,
+    h_emu: int,
+    doc_pr_id: int,
+    lines_data: List[Dict[str, Any]],
+) -> None:
+    """Inserts a borderless, transparent-fill DrawingML floating text box at exact EMU coordinates."""
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls, qn
+    from docx.shared import Pt, RGBColor
+    from docx.text.paragraph import Paragraph as DocxParagraph
+
+    run = paragraph.add_run()
+    anchor_xml = (
+        f'<w:drawing {nsdecls("w", "wp", "a")} '
+        f'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">'
+        f'<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" '
+        f'relativeHeight="{doc_pr_id}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+        f'<wp:simplePos x="0" y="0"/>'
+        f'<wp:positionH relativeFrom="page"><wp:posOffset>{x_emu}</wp:posOffset></wp:positionH>'
+        f'<wp:positionV relativeFrom="page"><wp:posOffset>{y_emu}</wp:posOffset></wp:positionV>'
+        f'<wp:extent cx="{w_emu}" cy="{h_emu}"/>'
+        f'<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+        f'<wp:wrapNone/>'
+        f'<wp:docPr id="{doc_pr_id}" name="TextBox_{doc_pr_id}"/>'
+        f'<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="0"/></wp:cNvGraphicFramePr>'
+        f'<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">'
+        f'<wps:wsp>'
+        f'<wps:cNvSpPr txBox="1"/>'
+        f'<wps:spPr>'
+        f'<a:xfrm><a:off x="0" y="0"/><a:ext cx="{w_emu}" cy="{h_emu}"/></a:xfrm>'
+        f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        f'<a:noFill/>'
+        f'<a:ln><a:noFill/></a:ln>'
+        f'</wps:spPr>'
+        f'<wps:txbx><w:txbxContent/></wps:txbx>'
+        f'<wps:bodyPr rot="0" spcFirstLastPara="0" vertOverflow="overflow" horzOverflow="overflow" '
+        f'vert="horz" wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t">'
+        f'<a:noAutofit/>'
+        f'</wps:bodyPr>'
+        f'</wps:wsp>'
+        f'</a:graphicData></a:graphic>'
+        f'</wp:anchor>'
+        f'</w:drawing>'
+    )
+    drawing = parse_xml(anchor_xml)
+    txbx_content = drawing.find(".//" + qn("w:txbxContent"))
+
+    for line in lines_data:
+        spans = line.get("spans") or []
+        if not any((sp.get("text") or "") for sp in spans):
+            continue
+        p_el = parse_xml(f'<w:p {nsdecls("w")}/>')
+        txbx_content.append(p_el)
+        p_obj = DocxParagraph(p_el, paragraph._parent)
+        p_obj.paragraph_format.space_before = Pt(0)
+        p_obj.paragraph_format.space_after = Pt(0)
+        p_obj.paragraph_format.line_spacing = 1.0
+
+        for sp in spans:
+            txt = sp.get("text") or ""
+            if not txt:
+                continue
+            r_obj = p_obj.add_run(txt)
+            font_name = _clean_subset_font_name(sp.get("font")) or "Arial"
+            _set_run_font(r_obj, font_name)
+            size_pt = max(1.0, float(sp.get("size") or 10.0))
+            r_obj.font.size = Pt(size_pt)
+            flags = int(sp.get("flags") or 0)
+            r_obj.bold = bool(flags & 16)
+            r_obj.italic = bool(flags & 2)
+            color_int = int(sp.get("color") or 0)
+            r_c = (color_int >> 16) & 0xFF
+            g_c = (color_int >> 8) & 0xFF
+            b_c = color_int & 0xFF
+            r_obj.font.color.rgb = RGBColor(r_c, g_c, b_c)
+
+    run._r.append(drawing)
+
+
+def _pdf_to_word_exact(
     input_path: str,
     output_path: str,
-    timeout_seconds: int = 120,
-) -> Optional[int]:
-    """Tier 3: Headless LibreOffice Writer PDF import fallback."""
-    soffice = find_libreoffice_binary()
-    if not soffice:
-        return None
+    ocr: bool = False,
+    progress_callback: Optional[Callable[[int], None]] = None,
+    cancel_event: Optional[Any] = None,
+    deadline: Optional[float] = None,
+) -> int:
+    """
+    Free/Guest Engine Mode B ('exact'): 1:1 visual clone via PyMuPDF + python-docx.
+    Renders non-text graphics/shading/images at 200 DPI behind text and overlays
+    editable DrawingML floating text boxes at exact PDF line coordinates (EMUs).
+    """
+    import fitz  # PyMuPDF
+    from docx.enum.section import WD_ORIENT
+    from docx.enum.text import WD_BREAK, WD_LINE_SPACING
+    from docx.shared import Inches, Pt
 
-    out_dir = os.path.dirname(output_path)
-    cmd = [
-        soffice,
-        "--headless",
-        "--norestore",
-        "--infilter=writer_pdf_import",
-        "--convert-to",
-        "docx",
-        "--outdir",
-        out_dir,
-        input_path,
-    ]
+    EMU_PER_PT = 12700
+
+    doc = DocxDocument()
+    # Keep base Normal paragraph height minimal so anchor paragraphs never cause page overflow
+    normal_style = doc.styles["Normal"]
+    normal_style.paragraph_format.space_before = Pt(0)
+    normal_style.paragraph_format.space_after = Pt(0)
+    normal_style.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    normal_style.paragraph_format.line_spacing = Pt(1)
+    normal_style.font.size = Pt(1)
+
+    pdf_doc = fitz.open(input_path)
+    doc_pr_id = 10
+
     try:
-        subprocess.run(
-            cmd,
-            capture_output=True,
-            check=True,
-            timeout=timeout_seconds,
-        )
-    except subprocess.TimeoutExpired:
-        raise ProcessingTimeoutError(f"LibreOffice PDF to Word timed out after {timeout_seconds}s.")
-    except subprocess.CalledProcessError as exc:
-        stderr_snippet = (exc.stderr or b"").decode("utf-8", errors="ignore")[:300]
-        logger.warning("pdf_to_word [Tier 3 LibreOffice] failed: %s", stderr_snippet)
-        return None
+        total_pages = len(pdf_doc)
+        if total_pages == 0:
+            doc.add_paragraph("(Empty PDF)")
+            doc.save(output_path)
+            return os.path.getsize(output_path)
 
-    base_name = os.path.splitext(os.path.basename(input_path))[0]
-    generated = os.path.join(out_dir, f"{base_name}.docx")
-    if os.path.exists(generated) and generated != output_path:
-        os.replace(generated, output_path)
+        prev_dims: Optional[Tuple[float, float]] = None
 
+        for page_idx in range(total_pages):
+            if cancel_event is not None and cancel_event.is_set():
+                raise ProcessingTimeoutError("PDF to Word conversion timed out.")
+            if deadline is not None and time.monotonic() > deadline:
+                raise ProcessingTimeoutError("PDF to Word conversion timed out.")
+            if progress_callback is not None:
+                try:
+                    progress_callback(35 + int((page_idx / max(total_pages, 1)) * 50))
+                except Exception:
+                    pass
+
+            page = pdf_doc[page_idx]
+            origin_x = float(page.rect.x0 or 0.0)
+            origin_y = float(page.rect.y0 or 0.0)
+            page_w_pt = float(page.rect.width or 595.28)
+            page_h_pt = float(page.rect.height or 841.89)
+
+            if page_idx == 0:
+                section = doc.sections[0]
+                section.orientation = WD_ORIENT.LANDSCAPE if page_w_pt > page_h_pt else WD_ORIENT.PORTRAIT
+                section.page_width = Inches(page_w_pt / 72.0)
+                section.page_height = Inches(page_h_pt / 72.0)
+                section.left_margin = Pt(0)
+                section.right_margin = Pt(0)
+                section.top_margin = Pt(0)
+                section.bottom_margin = Pt(0)
+                section.header_distance = Pt(0)
+                section.footer_distance = Pt(0)
+                anchor_para = doc.add_paragraph()
+            elif prev_dims is not None and (
+                abs(page_w_pt - prev_dims[0]) > 2.0 or abs(page_h_pt - prev_dims[1]) > 2.0
+            ):
+                section = doc.add_section()
+                section.orientation = WD_ORIENT.LANDSCAPE if page_w_pt > page_h_pt else WD_ORIENT.PORTRAIT
+                section.page_width = Inches(page_w_pt / 72.0)
+                section.page_height = Inches(page_h_pt / 72.0)
+                section.left_margin = Pt(0)
+                section.right_margin = Pt(0)
+                section.top_margin = Pt(0)
+                section.bottom_margin = Pt(0)
+                section.header_distance = Pt(0)
+                section.footer_distance = Pt(0)
+                anchor_para = doc.add_paragraph()
+            else:
+                # Same page dimensions: previous page ended with a page break, so this
+                # anchor_para begins cleanly at the top of the new page.
+                anchor_para = doc.add_paragraph()
+
+            prev_dims = (page_w_pt, page_h_pt)
+            anchor_para.paragraph_format.space_before = Pt(0)
+            anchor_para.paragraph_format.space_after = Pt(0)
+            anchor_para.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+            anchor_para.paragraph_format.line_spacing = Pt(1)
+
+            text_dict = page.get_text("dict")
+            blocks = [b for b in text_dict.get("blocks", []) if b.get("type") == 0]
+            has_text = any(
+                (sp.get("text") or "").strip()
+                for blk in blocks
+                for ln in blk.get("lines", [])
+                for sp in ln.get("spans", [])
+            )
+            if not has_text and ocr:
+                try:
+                    tp = page.get_textpage_ocr()
+                    text_dict = page.get_text("dict", textpage=tp)
+                    blocks = [b for b in text_dict.get("blocks", []) if b.get("type") == 0]
+                except Exception as ocr_exc:
+                    logger.warning("[Engine: PurePython-Exact] OCR textpage fallback skipped on page %d: %s", page_idx + 1, ocr_exc)
+
+            # Build clean background graphics on a temporary 1-page copy by redacting text spans
+            bg_doc = fitz.open()
+            try:
+                bg_doc.insert_pdf(pdf_doc, from_page=page_idx, to_page=page_idx)
+                bg_page = bg_doc[0]
+                for blk in blocks:
+                    for ln in blk.get("lines", []):
+                        for sp in ln.get("spans", []):
+                            if (sp.get("text") or "").strip():
+                                bbox = sp.get("bbox")
+                                if bbox:
+                                    bg_page.add_redact_annot(fitz.Rect(bbox), fill=None)
+                bg_page.apply_redactions(
+                    images=fitz.PDF_REDACT_IMAGE_NONE,
+                    graphics=fitz.PDF_REDACT_LINE_ART_NONE,
+                )
+                pix = bg_page.get_pixmap(dpi=200, alpha=False)
+                bg_buf = io.BytesIO(pix.tobytes("png"))
+            finally:
+                bg_doc.close()
+
+            doc_pr_id += 1
+            _add_behind_text_image(
+                anchor_para,
+                bg_buf,
+                int(round(page_w_pt * EMU_PER_PT)),
+                int(round(page_h_pt * EMU_PER_PT)),
+                doc_pr_id,
+            )
+
+            # Place one floating text box per PDF line at its exact (lx0, ly0) coordinates
+            # so multi-line tables/columns never suffer vertical line-spacing drift.
+            for blk in blocks:
+                for ln in blk.get("lines", []):
+                    spans = ln.get("spans", [])
+                    if not any((sp.get("text") or "").strip() for sp in spans):
+                        continue
+                    lx0, ly0, lx1, ly1 = [float(v) for v in ln.get("bbox", (0, 0, 100, 14))]
+                    rel_x0 = max(0.0, lx0 - origin_x)
+                    rel_y0 = max(0.0, ly0 - origin_y)
+                    lw = max(8.0, (lx1 - lx0) * 1.05 + 6.0)
+                    lh = max(8.0, (ly1 - ly0) + 2.0)
+                    # Clamp bottom within page height
+                    if rel_y0 + lh > page_h_pt:
+                        rel_y0 = max(0.0, page_h_pt - lh)
+                    doc_pr_id += 1
+                    _add_floating_textbox(
+                        anchor_para,
+                        int(round(rel_x0 * EMU_PER_PT)),
+                        int(round(rel_y0 * EMU_PER_PT)),
+                        int(round(lw * EMU_PER_PT)),
+                        int(round(lh * EMU_PER_PT)),
+                        doc_pr_id,
+                        [ln],
+                    )
+
+            # Put page break at the END of this page's anchor_para (when next page has same size)
+            # so the next page's anchor_para begins on the next page and anchors its drawings there.
+            if page_idx + 1 < total_pages:
+                next_page = pdf_doc[page_idx + 1]
+                next_w = float(next_page.rect.width or 595.28)
+                next_h = float(next_page.rect.height or 841.89)
+                if abs(next_w - page_w_pt) <= 2.0 and abs(next_h - page_h_pt) <= 2.0:
+                    brk_run = anchor_para.add_run()
+                    brk_run.font.size = Pt(1)
+                    brk_run.add_break(WD_BREAK.PAGE)
+    finally:
+        pdf_doc.close()
+
+    doc.save(output_path)
     if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
-        return None
-
-    _normalize_docx_fonts(output_path)
+        raise PdfEngineError("PROCESSING_FAILED", "Exact layout PDF to Word produced empty output.")
     return os.path.getsize(output_path)
 
 
@@ -1020,16 +1305,21 @@ def pdf_to_word(
     output_path: str,
     timeout_seconds: int = 120,
     ocr: bool = False,
+    user_tier: str = "free",
+    layout_mode: str = "flowing",
     progress_callback: Optional[Callable[[int], None]] = None,
     cancel_event: Optional[Any] = None,
+    engine_callback: Optional[Callable[[str], None]] = None,
 ) -> int:
     """
-    Linux-first PDF-to-Word (.docx) conversion chain:
-      Tier 1 (Optional): Adobe PDF Services ExportPDF API (when credentials exist)
-      Tier 2 (Primary Free): pdf2docx with tuned table/layout params + font normalization
-      Tier 3 (Fallback): LibreOffice headless writer_pdf_import -> docx
+    Two-tier PDF-to-Word (.docx) conversion router (pure-Python + optional Adobe Pro):
+      - Pro Tier (user_tier == 'pro'): Adobe PDF Services API (with atomic monthly quota & auto-fallback)
+      - Free/Guest Tier (user_tier == 'free' or fallback):
+          * layout_mode == 'flowing': Tuned pdf2docx + python-docx w:rFonts normalization
+          * layout_mode == 'exact': 1:1 visual clone via PyMuPDF + DrawingML floating text boxes
     """
     from app.core.config import settings
+    from app.services.adobe_quota import release_adobe_slot, reserve_adobe_slot
 
     def _report(pct: int) -> None:
         if progress_callback is not None:
@@ -1038,11 +1328,18 @@ def pdf_to_word(
             except Exception:
                 pass
 
+    def _report_engine(engine_name: str) -> None:
+        if engine_callback is not None:
+            try:
+                engine_callback(engine_name)
+            except Exception:
+                pass
+
     def _check_cancelled() -> None:
         if cancel_event is not None and cancel_event.is_set():
             raise ProcessingTimeoutError(f"PDF to Word conversion timed out after {timeout_seconds}s.")
 
-    # Reject encrypted PDFs cleanly before invoking any tier
+    # Reject encrypted PDFs cleanly before invoking any engine
     try:
         reader = pypdf.PdfReader(input_path)
         if reader.is_encrypted:
@@ -1053,52 +1350,67 @@ def pdf_to_word(
         pass
 
     deadline = time.monotonic() + timeout_seconds if timeout_seconds and timeout_seconds > 0 else None
+    norm_tier = "pro" if str(user_tier).lower() == "pro" else "free"
+    norm_mode = "exact" if str(layout_mode).lower() == "exact" else "flowing"
     _report(25)
 
-    # Tier 1: Optional Adobe PDF Services API
-    client_id = (settings.PDF_SERVICES_CLIENT_ID or os.getenv("PDF_SERVICES_CLIENT_ID") or "").strip()
-    client_secret = (settings.PDF_SERVICES_CLIENT_SECRET or os.getenv("PDF_SERVICES_CLIENT_SECRET") or "").strip()
-    if client_id and client_secret:
-        _check_cancelled()
-        logger.info("pdf_to_word: attempting Tier 1 (Adobe PDF Services API) for %s", os.path.basename(input_path))
-        _report(45)
-        adobe_size = _pdf_to_word_adobe(input_path, output_path, client_id, client_secret)
-        if adobe_size is not None:
-            logger.info("pdf_to_word: completed via Tier 1 (Adobe PDF Services API), %d bytes", adobe_size)
-            _report(90)
-            return adobe_size
-    else:
-        logger.info("pdf_to_word: Adobe credentials not set, skipping Tier 1 -> using Tier 2 (pdf2docx).")
+    # 1. Pro Tier Router: Adobe PDF Services API (atomic quota slot reservation)
+    if norm_tier == "pro":
+        client_id = (settings.PDF_SERVICES_CLIENT_ID or os.getenv("PDF_SERVICES_CLIENT_ID") or "").strip()
+        client_secret = (settings.PDF_SERVICES_CLIENT_SECRET or os.getenv("PDF_SERVICES_CLIENT_SECRET") or "").strip()
+        if not (client_id and client_secret):
+            logger.warning("[Engine: Adobe API] credentials missing; falling back to pure-Python (%s).", norm_mode)
+        else:
+            reserved, slot_num = reserve_adobe_slot()
+            if not reserved:
+                logger.warning(
+                    "[Engine: Adobe API] monthly limit (%d) reached; falling back to pure-Python (%s).",
+                    settings.ADOBE_MONTHLY_LIMIT,
+                    norm_mode,
+                )
+            else:
+                adobe_size: Optional[int] = None
+                try:
+                    _check_cancelled()
+                    _report(60)
+                    adobe_size = _pdf_to_word_adobe(input_path, output_path, client_id, client_secret, ocr=ocr)
+                except Exception:
+                    release_adobe_slot()
+                    raise
+                if adobe_size is not None:
+                    logger.info(
+                        "[Engine: Adobe API] completed (%d bytes, monthly count=%d/%d)",
+                        adobe_size,
+                        slot_num,
+                        settings.ADOBE_MONTHLY_LIMIT,
+                    )
+                    _report_engine("adobe")
+                    _report(90)
+                    return adobe_size
+                release_adobe_slot()
 
-    # Tier 2: Primary Free Linux Engine (pdf2docx + python-docx font normalization)
+    # 2. Free / Guest Pure-Python Engine (also serves as automatic Pro fallback)
     _check_cancelled()
-    try:
-        logger.info("pdf_to_word: running Tier 2 (pdf2docx + font normalization) for %s", os.path.basename(input_path))
-        _report(45)
-        size = _pdf_to_word_pdf2docx(input_path, output_path, ocr=ocr)
-        logger.info("pdf_to_word: completed via Tier 2 (pdf2docx), %d bytes", size)
+    _report(60)
+    if norm_mode == "exact":
+        size = _pdf_to_word_exact(
+            input_path,
+            output_path,
+            ocr=ocr,
+            progress_callback=progress_callback,
+            cancel_event=cancel_event,
+            deadline=deadline,
+        )
+        logger.info("[Engine: PurePython-Exact] completed (%d bytes)", size)
+        _report_engine("pure_python_exact")
         _report(90)
         return size
-    except PdfEngineError:
-        raise
-    except Exception as exc:
-        logger.warning("pdf_to_word [Tier 2 pdf2docx] failed (%s); falling back to Tier 3 (LibreOffice).", exc)
 
-    # Tier 3: LibreOffice Headless Fallback
-    _check_cancelled()
-    remaining_timeout = max(15, int(deadline - time.monotonic())) if deadline is not None else timeout_seconds
-    logger.info("pdf_to_word: running Tier 3 (LibreOffice headless) for %s", os.path.basename(input_path))
-    _report(65)
-    lo_size = _pdf_to_word_libreoffice(input_path, output_path, timeout_seconds=remaining_timeout)
-    if lo_size is not None:
-        logger.info("pdf_to_word: completed via Tier 3 (LibreOffice headless), %d bytes", lo_size)
-        _report(90)
-        return lo_size
-
-    raise PdfEngineError(
-        "PROCESSING_FAILED",
-        "Failed to convert PDF to Word across all available engines.",
-    )
+    size = _pdf_to_word_flowing(input_path, output_path)
+    logger.info("[Engine: PurePython-Flowing] completed (%d bytes)", size)
+    _report_engine("pure_python_flowing")
+    _report(90)
+    return size
 
 
 def pdf_to_powerpoint(

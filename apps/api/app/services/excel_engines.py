@@ -35,6 +35,9 @@ from reportlab.lib.pagesizes import A3, A4, legal, letter, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.pdfmetrics import registerFontFamily
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     Image as RLImage,
     Paragraph,
@@ -209,6 +212,71 @@ def _apply_xlsx_print_settings(wb: openpyxl.Workbook, settings: Dict[str, Any]) 
             ws.print_title_rows = "1:1"
 
 
+_UNICODE_FONTS_REGISTERED: Optional[Tuple[str, str, str, str]] = None
+
+
+def _get_unicode_font_names() -> Tuple[str, str, str, str]:
+    """
+    Registers a Unicode TrueType font family (supporting ₹, €, £, etc.) with ReportLab.
+    Returns (regular, bold, italic, bold_italic) font names, falling back to Helvetica if unavailable.
+    """
+    global _UNICODE_FONTS_REGISTERED
+    if _UNICODE_FONTS_REGISTERED is not None:
+        return _UNICODE_FONTS_REGISTERED
+
+    candidates = [
+        # Linux (fonts-dejavu-core)
+        (
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf",
+        ),
+        # Windows (Arial)
+        (
+            r"C:\Windows\Fonts\arial.ttf",
+            r"C:\Windows\Fonts\arialbd.ttf",
+            r"C:\Windows\Fonts\ariali.ttf",
+            r"C:\Windows\Fonts\arialbi.ttf",
+        ),
+        # Windows (Segoe UI)
+        (
+            r"C:\Windows\Fonts\segoeui.ttf",
+            r"C:\Windows\Fonts\segoeuib.ttf",
+            r"C:\Windows\Fonts\segoeuii.ttf",
+            r"C:\Windows\Fonts\segoeuiz.ttf",
+        ),
+    ]
+
+    for reg_p, bold_p, ital_p, bi_p in candidates:
+        if os.path.exists(reg_p):
+            try:
+                pdfmetrics.registerFont(TTFont("PDFFlowUnicode", reg_p))
+                b_name = "PDFFlowUnicode-Bold" if os.path.exists(bold_p) else "PDFFlowUnicode"
+                if os.path.exists(bold_p):
+                    pdfmetrics.registerFont(TTFont("PDFFlowUnicode-Bold", bold_p))
+                i_name = "PDFFlowUnicode-Italic" if os.path.exists(ital_p) else "PDFFlowUnicode"
+                if os.path.exists(ital_p):
+                    pdfmetrics.registerFont(TTFont("PDFFlowUnicode-Italic", ital_p))
+                bi_name = "PDFFlowUnicode-BoldItalic" if os.path.exists(bi_p) else b_name
+                if os.path.exists(bi_p):
+                    pdfmetrics.registerFont(TTFont("PDFFlowUnicode-BoldItalic", bi_p))
+                registerFontFamily(
+                    "PDFFlowUnicode",
+                    normal="PDFFlowUnicode",
+                    bold=b_name,
+                    italic=i_name,
+                    boldItalic=bi_name,
+                )
+                _UNICODE_FONTS_REGISTERED = ("PDFFlowUnicode", b_name, i_name, bi_name)
+                return _UNICODE_FONTS_REGISTERED
+            except Exception:
+                continue
+
+    _UNICODE_FONTS_REGISTERED = ("Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique")
+    return _UNICODE_FONTS_REGISTERED
+
+
 def _openpyxl_color_to_rl(color_obj: Any) -> Optional[colors.Color]:
     if color_obj is None:
         return None
@@ -222,6 +290,20 @@ def _openpyxl_color_to_rl(color_obj: Any) -> Optional[colors.Color]:
             return colors.Color(r, g, b)
         except ValueError:
             return None
+    # Handle standard indexed colors if rgb is not directly set
+    idx = getattr(color_obj, "indexed", None)
+    if isinstance(idx, int) and 0 <= idx < 64:
+        from openpyxl.styles.colors import COLOR_INDEX
+        if idx < len(COLOR_INDEX):
+            c_hex = str(COLOR_INDEX[idx])[-6:]
+            try:
+                return colors.Color(
+                    int(c_hex[0:2], 16) / 255.0,
+                    int(c_hex[2:4], 16) / 255.0,
+                    int(c_hex[4:6], 16) / 255.0,
+                )
+            except ValueError:
+                return None
     return None
 
 
@@ -403,10 +485,11 @@ def _render_xlsx_with_reportlab(input_path: str, output_path: str, settings: Dic
     page_numbers = bool(settings.get("page_numbers", False))
     avail_width = pagesize[0] - 2 * margin
     styles = getSampleStyleSheet()
+    f_reg, f_bold, f_ital, f_bi = _get_unicode_font_names()
     sheet_title_style = ParagraphStyle(
         "SheetTitle",
         parent=styles["Heading2"],
-        fontName="Helvetica-Bold",
+        fontName=f_bold,
         fontSize=12,
         leading=15,
         textColor=colors.HexColor("#0F172A"),
@@ -501,8 +584,8 @@ def _render_xlsx_with_reportlab(input_path: str, output_path: str, settings: Dic
                 is_bold = bool(xl_font and xl_font.bold)
                 is_italic = bool(xl_font and xl_font.italic)
                 is_underline = bool(xl_font and xl_font.underline)
-                font_name = "Helvetica-BoldOblique" if (is_bold and is_italic) else (
-                    "Helvetica-Bold" if is_bold else ("Helvetica-Oblique" if is_italic else "Helvetica")
+                font_name = f_bi if (is_bold and is_italic) else (
+                    f_bold if is_bold else (f_ital if is_italic else f_reg)
                 )
                 base_pt = float(xl_font.size) if (xl_font and xl_font.size) else 9.0
                 font_pt = max(6.0, min(16.0, base_pt * effective_scale))
@@ -526,6 +609,27 @@ def _render_xlsx_with_reportlab(input_path: str, output_path: str, settings: Dic
                     alignment=rl_align,
                 )
                 row_cells.append(Paragraph(text_xml, p_style))
+
+                # Vertical alignment per cell
+                align_v = (cell.alignment.vertical if cell.alignment else None) or ""
+                if align_v in ("top", "center", "bottom"):
+                    rl_valign = "TOP" if align_v == "top" else ("BOTTOM" if align_v == "bottom" else "MIDDLE")
+                    style_cmds.append(("VALIGN", (c_pos, r_pos), (c_pos, r_pos), rl_valign))
+
+                # Explicit cell borders from openpyxl
+                if cell.border:
+                    border_map = (
+                        ("top", "LINEABOVE"),
+                        ("bottom", "LINEBELOW"),
+                        ("left", "LINEBEFORE"),
+                        ("right", "LINEAFTER"),
+                    )
+                    for side_name, rl_cmd in border_map:
+                        side = getattr(cell.border, side_name, None)
+                        if side and side.style:
+                            b_w = 1.5 if side.style in ("medium", "thick", "double") else 0.6
+                            b_col = _openpyxl_color_to_rl(side.color) or colors.HexColor("#334155")
+                            style_cmds.append((rl_cmd, (c_pos, r_pos), (c_pos, r_pos), b_w, b_col))
 
                 # Background fill
                 if cell.fill and cell.fill.fill_type == "solid":
@@ -581,7 +685,7 @@ def _render_xlsx_with_reportlab(input_path: str, output_path: str, settings: Dic
     def _draw_page_num(canvas_obj, doc_obj):
         if page_numbers:
             canvas_obj.saveState()
-            canvas_obj.setFont("Helvetica", 8)
+            canvas_obj.setFont(f_reg, 8)
             canvas_obj.setFillColor(colors.HexColor("#64748B"))
             canvas_obj.drawCentredString(pagesize[0] / 2.0, 0.22 * inch, f"Page {doc_obj.page}")
             canvas_obj.restoreState()
@@ -607,9 +711,11 @@ def _render_xlsx_with_reportlab(input_path: str, output_path: str, settings: Dic
 
 _CURR_LEFT_RE = re.compile(r"^\s*([\$€£₹])\s*(-?[\d,]+(?:\.\d+)?)\s*$")
 _CURR_RIGHT_RE = re.compile(r"^\s*(-?[\d,]+(?:\.\d+)?)\s*([\$€£₹])\s*$")
+_CURR_ACCT_RE = re.compile(r"^\s*\(\s*([\$€£₹])\s*([\d,]+(?:\.\d+)?)\s*\)\s*$")
 _PCT_RE = re.compile(r"^\s*(-?[\d,]+(?:\.\d+)?)\s*%\s*$")
 _NUM_RE = re.compile(r"^\s*(-?[\d,]+(?:\.\d+)?)\s*$")
 _ISO_DATE_RE = re.compile(r"^\s*(\d{4})-(\d{2})-(\d{2})\s*$")
+_DMY_DATE_RE = re.compile(r"^\s*(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\s*$")
 
 
 def _parse_excel_cell(raw: str) -> Tuple[Any, Optional[str]]:
@@ -617,6 +723,16 @@ def _parse_excel_cell(raw: str) -> Tuple[Any, Optional[str]]:
     text = (raw or "").strip()
     if not text:
         return "", None
+
+    m_acct = _CURR_ACCT_RE.match(text)
+    if m_acct:
+        sym, num_str = m_acct.group(1), m_acct.group(2)
+        try:
+            val = -float(num_str.replace(",", ""))
+            fmt = f"{sym}#,##0.00;({sym}#,##0.00)" if "." in num_str else f"{sym}#,##0;({sym}#,##0)"
+            return val, fmt
+        except ValueError:
+            return text, None
 
     m_curr = _CURR_LEFT_RE.match(text) or _CURR_RIGHT_RE.match(text)
     if m_curr:
@@ -643,6 +759,19 @@ def _parse_excel_cell(raw: str) -> Tuple[Any, Optional[str]]:
         try:
             d = date(int(m_date.group(1)), int(m_date.group(2)), int(m_date.group(3)))
             return d, "yyyy-mm-dd"
+        except ValueError:
+            return text, None
+
+    m_dmy = _DMY_DATE_RE.match(text)
+    if m_dmy:
+        try:
+            p1, p2, yr = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
+            if p1 > 12:
+                d = date(yr, p2, p1)
+                return d, "dd-mm-yyyy"
+            if p2 > 12:
+                d = date(yr, p1, p2)
+                return d, "mm-dd-yyyy"
         except ValueError:
             return text, None
 
@@ -788,16 +917,20 @@ def _ocr_page_to_table(input_path: str, page_index: int) -> Tuple[List[List[str]
 
 
 def _write_table_to_sheet(ws: openpyxl.worksheet.worksheet.Worksheet, rows: List[List[str]], start_row: int = 1) -> int:
-    header_fill = XLPatternFill("solid", fgColor="ECFDF5")
+    header_fill = XLPatternFill("solid", fgColor="EFF6FF")
+    zebra_fill = XLPatternFill("solid", fgColor="F8FAFC")
     header_font = XLFont(bold=True, color="0F172A", size=10)
     data_font = XLFont(color="0F172A", size=10)
     thin_side = XLSide(style="thin", color="CBD5E1")
+    header_bottom = XLSide(style="medium", color="93C5FD")
     cell_border = XLBorder(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+    header_border = XLBorder(left=thin_side, right=thin_side, top=thin_side, bottom=header_bottom)
 
     max_cols = max((len(r) for r in rows), default=1)
     for r_offset, row in enumerate(rows):
         r_num = start_row + r_offset
         is_header = r_offset == 0
+        max_lines_in_row = 1
         for c_idx in range(1, max_cols + 1):
             raw = row[c_idx - 1] if (c_idx - 1) < len(row) else ""
             if is_header:
@@ -806,30 +939,41 @@ def _write_table_to_sheet(ws: openpyxl.worksheet.worksheet.Worksheet, rows: List
                 val, num_fmt = _parse_excel_cell(raw)
 
             cell = ws.cell(row=r_num, column=c_idx, value=val)
-            cell.border = cell_border
             if is_header:
+                cell.border = header_border
                 cell.font = header_font
                 cell.fill = header_fill
                 cell.alignment = XLAlignment(horizontal="left", vertical="center", wrap_text=True)
             else:
+                cell.border = cell_border
                 cell.font = data_font
+                if r_offset % 2 == 0:
+                    cell.fill = zebra_fill
                 if num_fmt:
                     cell.number_format = num_fmt
                 h_align = "right" if isinstance(val, (int, float)) and not isinstance(val, bool) else "left"
-                cell.alignment = XLAlignment(horizontal=h_align, vertical="center")
+                has_newlines = isinstance(val, str) and "\n" in val
+                if has_newlines:
+                    max_lines_in_row = max(max_lines_in_row, val.count("\n") + 1)
+                cell.alignment = XLAlignment(horizontal=h_align, vertical="center", wrap_text=has_newlines)
+
+        ws.row_dimensions[r_num].height = max(22 if is_header else 18, max_lines_in_row * 15)
 
     if start_row == 1 and len(rows) > 1:
         ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:{get_column_letter(max_cols)}{len(rows)}"
 
-    # Auto-fit column widths sensibly
+    # Auto-fit column widths sensibly (including formatted numeric display lengths)
     for c_idx in range(1, max_cols + 1):
         col_letter = get_column_letter(c_idx)
         existing_w = ws.column_dimensions[col_letter].width or 0
-        max_len = max(
-            [len(str(ws.cell(r, c_idx).value or "")) for r in range(start_row, start_row + len(rows))],
-            default=8,
-        )
-        ws.column_dimensions[col_letter].width = max(existing_w, min(48, max(10, max_len + 3)))
+        max_len = 8
+        for r in range(start_row, start_row + len(rows)):
+            cell_obj = ws.cell(r, c_idx)
+            disp = _format_cell_display(cell_obj.value, cell_obj.number_format) if cell_obj.value is not None else ""
+            for part in disp.splitlines() or [""]:
+                max_len = max(max_len, len(part))
+        ws.column_dimensions[col_letter].width = max(existing_w, min(52, max(10, max_len + 4)))
 
     return start_row + len(rows)
 
@@ -866,7 +1010,10 @@ def pdf_to_excel(
                     raw_tables = page.extract_tables() or []
                     for tbl in raw_tables:
                         clean = [
-                            [("" if cell is None else str(cell).strip()) for cell in row]
+                            [
+                                ("" if cell is None else "\n".join(ln.strip() for ln in str(cell).splitlines() if ln.strip()))
+                                for cell in row
+                            ]
                             for row in tbl
                             if row and any(cell is not None and str(cell).strip() != "" for cell in row)
                         ]
@@ -915,21 +1062,24 @@ def pdf_to_excel(
 
         if extracted_tables:
             # Stitch consecutive single-table-per-page continuations sharing identical headers
-            stitched_tables: List[Tuple[int, int, List[List[str]]]] = []
+            # Track (first_page, last_page, t_idx, rows) so 3+ page tables stitch into one sheet.
+            stitched_records: List[List[Any]] = []
             for page_idx, t_idx, rows in extracted_tables:
                 if (
-                    sheet_mode == "per_table"
-                    and stitched_tables
+                    sheet_mode in ("per_table", "single")
+                    and stitched_records
                     and t_idx == 1
                     and len(rows) >= 2
-                    and stitched_tables[-1][0] == page_idx - 1
-                    and len(stitched_tables[-1][2]) >= 2
-                    and len(stitched_tables[-1][2][0]) == len(rows[0])
-                    and [c.strip().lower() for c in stitched_tables[-1][2][0]] == [c.strip().lower() for c in rows[0]]
+                    and stitched_records[-1][1] == page_idx - 1
+                    and len(stitched_records[-1][3]) >= 2
+                    and len(stitched_records[-1][3][0]) == len(rows[0])
+                    and [c.strip().lower() for c in stitched_records[-1][3][0]] == [c.strip().lower() for c in rows[0]]
                 ):
-                    stitched_tables[-1][2].extend(rows[1:])
+                    stitched_records[-1][3].extend(rows[1:])
+                    stitched_records[-1][1] = page_idx
                 else:
-                    stitched_tables.append((page_idx, t_idx, list(rows)))
+                    stitched_records.append([page_idx, page_idx, t_idx, list(rows)])
+            stitched_tables = [(rec[0], rec[2], rec[3]) for rec in stitched_records]
 
             if sheet_mode == "single":
                 ws = wb.create_sheet(title="Extracted_Data")

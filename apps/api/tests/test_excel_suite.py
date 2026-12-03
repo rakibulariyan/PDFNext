@@ -76,6 +76,25 @@ def test_excel_to_pdf_rich_formatting_hidden_rows_and_settings(tmp_path):
     assert "Internal Notes Sheet" not in text
 
 
+def test_excel_to_pdf_rupee_unicode_symbol_preserved(tmp_path):
+    xlsx_path = tmp_path / "rupee.xlsx"
+    out_pdf = tmp_path / "rupee.pdf"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Price List"
+    ws.append(["Test Name", "Price (₹)"])
+    ws.append(["A/G Ratio", 150.0])
+    ws["B2"].number_format = "₹#,##0.00"
+    wb.save(xlsx_path)
+
+    size = excel_to_pdf(str(xlsx_path), str(out_pdf))
+    assert size > 0
+    with pdfplumber.open(str(out_pdf)) as pdf:
+        text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+    assert "₹" in text
+    assert "₹150.00" in text
+
+
 def test_excel_to_pdf_csv_and_encrypted_rejection(tmp_path):
     csv_path = tmp_path / "sales.csv"
     csv_path.write_text("Region,Revenue,Growth\nAPAC,$4500.00,18.5%\nEMEA,$3200.00,12.0%\n", encoding="utf-8")
