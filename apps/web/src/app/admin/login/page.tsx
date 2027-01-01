@@ -24,7 +24,7 @@ export default function AdminLoginPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/v1/auth/login", {
+      const res = await fetch("/api/v1/admin/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -38,7 +38,7 @@ export default function AdminLoginPage() {
 
       const user = await res.json();
       if (user?.role !== "admin") {
-        await fetch("/api/v1/auth/logout", {
+        await fetch("/api/v1/admin/auth/logout", {
           method: "POST",
           credentials: "include",
         }).catch(() => null);

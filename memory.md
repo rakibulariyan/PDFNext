@@ -446,3 +446,9 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Updated `Navbar.tsx` and `Footer.tsx` (Product, PDF Tools, Resources, Company columns + `"Developed with 🫀 by Barak Websoft"` linking to `https://barakwebsoft.com`).
   - Enhanced Homepage and Tool Page SEO (`seo.ts`, `tools/[slug]/page.tsx`, `ToolSeoContent.tsx`), added `/resources` + 8 SSG guides (`/resources/[slug]`) with `Article` + `BreadcrumbList` JSON-LD, updated `sitemap.ts`, and added `apps/web/scripts/test-seo.mjs`.
   - Documented in `docs/BRANDING.md`, `docs/SEO.md`, `docs/DECISIONS.md`, `README.md`, and `AGENTS.md`.
+- [2027-01-01] Production-Ready User Authentication System (`feature/user-authentication`):
+  - Extended existing auth models (zero duplicate auth systems) and added Alembic migration `d9a4c7e1b2f0_expand_user_auth_system.py` with `user_auth_accounts`, `email_verification_tokens`, `password_reset_tokens`, `auth_login_activity`, and `oauth_states`.
+  - Implemented Google OAuth 2.0 / OIDC with PKCE (S256), `state`, and `nonce` validation requesting only `openid email profile` (Drive permissions remain strictly separate).
+  - Separated admin session boundary (`pdfflow_admin_session`, `auth_scope="admin"`, `/api/v1/admin/auth/login|logout|me`) from public user sessions (`pdfflow_session`) and removed admin links from public navigation.
+  - Added global lazy-loaded `AuthModal`, `AuthProvider`, `UserMenu` avatar dropdown, upgraded `/account` with full settings (profile, verification resend, change/set password, connected Google account with last-auth-method guard, active sessions, sign out all devices, account deletion), `/verify-email`, `/reset-password` (`noindex`), and admin auth stats + session revocation.
+  - Verified: `pytest tests/test_auth.py tests/test_auth_full.py tests/test_admin.py tests/test_security_audit.py` (30/30 passed) and `tsc --noEmit` (0 errors). Documented in `docs/AUTHENTICATION.md` and `.env.example`.

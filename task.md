@@ -367,6 +367,17 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] Added `/resources` and 8 static-generated guides at `/resources/[slug]` with `Article` + `BreadcrumbList` JSON-LD and `sitemap.ts` integration.
   - [x] Added `apps/web/scripts/test-seo.mjs` (`npm run test:seo`) and documentation (`docs/BRANDING.md`, `docs/SEO.md`, `docs/DECISIONS.md`).
 
+- [x] User Authentication System Upgrade (`feature/user-authentication`):
+  - [x] Extended DB schema & Alembic migration `d9a4c7e1b2f0_expand_user_auth_system.py` (`user_auth_accounts`, `email_verification_tokens`, `password_reset_tokens`, `auth_login_activity`, `oauth_states`, plus nullable columns on `users` & `user_sessions`).
+  - [x] Argon2id hashing, SHA-256 token storage, Origin CSRF protection, sliding-window rate limiting, session rotation, and `last_auth_method` guard.
+  - [x] Google OAuth 2.0 / OIDC with PKCE (`S256`), `state`, `nonce`, issuer/audience/expiry validation, and basic scopes ONLY (`openid email profile`, zero Drive permissions during sign-in).
+  - [x] Branded SMTP verification, password reset, and password-changed email templates (`auth_emails.py`) via existing `dispatch_smtp_email`.
+  - [x] Isolated admin authentication boundary (`/api/v1/admin/auth/login|logout|me` using `pdfflow_admin_session` and `auth_scope="admin"`).
+  - [x] Admin panel user auth statistics (`/api/v1/admin/users/stats`, `/users/details`, `/users/{id}/revoke-sessions`) integrated into `UsersPanel`.
+  - [x] Lazy-loaded global `AuthModal` (Sign In, Sign Up, Forgot Password, Reset Password, Verify Email), `AuthProvider`, `UserMenu` avatar dropdown, upgraded `/account` tabs & settings, `/verify-email`, `/reset-password` (`noindex`), and removed public admin nav links.
+  - [x] Backend tests: `pytest tests/test_auth.py tests/test_auth_full.py tests/test_admin.py tests/test_security_audit.py` (30/30 passed).
+  - [x] Frontend checks: `tsc --noEmit` (0 errors).
+
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.
 - Production-ready for deployment on Ubuntu 24.04 LTS (aaPanel / Supervisor / Nginx).

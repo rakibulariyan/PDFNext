@@ -3,12 +3,24 @@ import shutil
 import uuid
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
 from app.core.config import settings
+from app.core.auth_security import (
+    ADMIN_COOKIE_NAME,
+    check_rate_limit,
+    create_user_session,
+    get_admin_user_and_session,
+    get_client_ip_hash,
+    log_auth_activity,
+    normalize_email,
+    revoke_all_user_sessions,
+    verify_password,
+)
 from app.db.session import get_db
 from app.models.user import User
+from app.models.auth_extensions import AuthLoginActivity, UserAuthAccount
 from app.models.job import Job
 from app.models.tool import Tool
 from app.models.plan import Plan
@@ -23,10 +35,12 @@ from app.core.admin_security import (
     verify_totp_code,
     log_admin_action,
 )
-from app.schemas.auth import UserResponse
+from app.schemas.auth import UserLoginRequest, UserResponse, MessageResponse
 from app.schemas.billing import SubscriptionResponse, PaymentResponse
 from app.schemas.admin import (
     AdminDashboardStats,
+    AdminAuthStatsResponse,
+    AdminUserDetailItem,
     UpdateUserRequest,
     UpdateToolRequest,
     ToolResponse,
@@ -42,6 +56,232 @@ from app.schemas.admin import (
 )
 
 router = APIRouter()
+
+
+@router.post("/auth/login", response_model=UserResponse)
+def admin_login(
+    req: UserLoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """
+    Dedicated admin authentication endpoint.
+    Issues isolated pdfflow_admin_session cookie with auth_scope='admin'.
+    """
+    ip_key = get_client_ip_hash(request) or "anon"
+    email_clean = normalize_email(str(req.email))
+    check_rate_limit(f"admin_login:{ip_key}", max_requests=8, window_seconds=300)
+
+    user = db.query(User).filter(User.email == email_clean).first()
+    if not user or not user.password_hash or getattr(user, "deleted_at", None) is not None:
+        log_auth_activity(
+            db,
+            event_type="admin_login_failed",
+            provider="email",
+            email=email_clean,
+            failure_reason="invalid_credentials",
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"error": {"code": "INVALID_CREDENTIALS", "message": "Invalid administrator credentials."}},
+        )
+
+    if user.role != "admin":
+        log_auth_activity(
+            db,
+            event_type="admin_login_failed",
+            provider="email",
+            user_id=user.id,
+            email=email_clean,
+            failure_reason="not_admin",
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"error": {"code": "FORBIDDEN", "message": "Administrative privileges are required to access this portal."}},
+        )
+
+    if user.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"error": {"code": "ACCOUNT_INACTIVE", "message": "This administrator account is suspended."}},
+        )
+
+    if not verify_password(req.password, user.password_hash):
+        log_auth_activity(
+            db,
+            event_type="admin_login_failed",
+            provider="email",
+            user_id=user.id,
+            email=email_clean,
+            failure_reason="wrong_password",
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"error": {"code": "INVALID_CREDENTIALS", "message": "Invalid administrator credentials."}},
+        )
+
+    user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+    create_user_session(db, user.id, request, response, remember_me=False, auth_scope="admin")
+    log_auth_activity(
+        db,
+        event_type="admin_login_success",
+        provider="email",
+        user_id=user.id,
+        email=email_clean,
+        request=request,
+    )
+    return user
+
+
+@router.post("/auth/logout", response_model=MessageResponse)
+def admin_logout(
+    response: Response,
+    auth_data=Depends(get_admin_user_and_session),
+    db: Session = Depends(get_db),
+):
+    """Revokes the isolated admin session cookie."""
+    _, session = auth_data
+    session.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    response.delete_cookie(key=ADMIN_COOKIE_NAME, path="/")
+    return MessageResponse(message="Admin signed out successfully")
+
+
+@router.get("/auth/me", response_model=UserResponse)
+def admin_me(admin: User = Depends(require_admin)):
+    """Returns the currently authenticated administrator."""
+    return admin
+
+
+@router.get("/users/stats", response_model=AdminAuthStatsResponse)
+def get_user_auth_stats(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns aggregated registration, verification, and authentication failure statistics."""
+    base_q = db.query(User).filter(User.deleted_at.is_(None))
+    total_users = base_q.count()
+    email_registrations = base_q.filter(User.auth_provider == "email").count()
+    google_registrations = base_q.filter(User.auth_provider == "google").count()
+    verified_users = base_q.filter(User.email_verified_at.is_not(None)).count()
+    unverified_users = max(0, total_users - verified_users)
+    active_users = base_q.filter(User.status == "active").count()
+    suspended_users = base_q.filter(User.status == "suspended").count()
+
+    since_24h = datetime.now(timezone.utc) - timedelta(hours=24)
+    failed_events = ("login_failed", "admin_login_failed")
+    failed_logins_total = (
+        db.query(AuthLoginActivity)
+        .filter(AuthLoginActivity.event_type.in_(failed_events))
+        .count()
+    )
+    failed_logins_24h = (
+        db.query(AuthLoginActivity)
+        .filter(
+            AuthLoginActivity.event_type.in_(failed_events),
+            AuthLoginActivity.created_at >= since_24h,
+        )
+        .count()
+    )
+
+    return AdminAuthStatsResponse(
+        total_users=total_users,
+        email_registrations=email_registrations,
+        google_registrations=google_registrations,
+        verified_users=verified_users,
+        unverified_users=unverified_users,
+        active_users=active_users,
+        suspended_users=suspended_users,
+        failed_logins_24h=failed_logins_24h,
+        failed_logins_total=failed_logins_total,
+    )
+
+
+@router.get("/users/details", response_model=List[AdminUserDetailItem])
+def list_users_detailed(
+    skip: int = 0,
+    limit: int = 50,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns enriched user directory for administrators without exposing secrets or tokens."""
+    users = (
+        db.query(User)
+        .filter(User.deleted_at.is_(None))
+        .order_by(User.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    if not users:
+        return []
+
+    user_ids = [u.id for u in users]
+    job_counts = dict(
+        db.query(Job.user_id, func.count(Job.id))
+        .filter(Job.user_id.in_(user_ids))
+        .group_by(Job.user_id)
+        .all()
+    )
+    active_subs = {
+        s.user_id: s.status
+        for s in db.query(Subscription)
+        .filter(Subscription.user_id.in_(user_ids), Subscription.status == "active")
+        .all()
+    }
+
+    return [
+        AdminUserDetailItem(
+            id=u.id,
+            email=u.email,
+            name=u.name,
+            avatar_url=getattr(u, "avatar_url", None),
+            auth_provider=u.auth_provider,
+            email_verified=u.email_verified_at is not None,
+            role=u.role,
+            status=u.status,
+            totp_enabled=bool(u.totp_enabled),
+            subscription_status=active_subs.get(u.id, "free"),
+            jobs_count=int(job_counts.get(u.id, 0)),
+            last_login_at=getattr(u, "last_login_at", None),
+            created_at=u.created_at,
+        )
+        for u in users
+    ]
+
+
+@router.post("/users/{user_id}/revoke-sessions", response_model=MessageResponse)
+def admin_revoke_user_sessions(
+    user_id: uuid.UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Revokes all active sessions for the specified user and logs the admin action."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": {"code": "USER_NOT_FOUND", "message": "User not found."}},
+        )
+    revoked_count = revoke_all_user_sessions(db, user.id)
+    log_admin_action(
+        db=db,
+        admin_user=admin,
+        action="revoke_user_sessions",
+        target_entity="user",
+        target_id=str(user.id),
+        changes={"revoked_sessions": revoked_count},
+        request=request,
+    )
+    return MessageResponse(
+        message=f"Revoked {revoked_count} active session{'s' if revoked_count != 1 else ''} for {user.email}."
+    )
 
 @router.get("/dashboard", response_model=AdminDashboardStats)
 def get_dashboard_stats(
@@ -162,6 +402,8 @@ def update_user(
     if req.status and req.status in ("active", "suspended"):
         changes["status"] = {"old": user.status, "new": req.status}
         user.status = req.status
+        if req.status == "suspended":
+            revoke_all_user_sessions(db, user.id)
 
     db.commit()
     db.refresh(user)

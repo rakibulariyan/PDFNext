@@ -112,3 +112,31 @@ class AdminSystemHealthResponse(BaseModel):
     environment: str
     version: str
     checked_at: datetime
+
+
+class AdminAuthStatsResponse(BaseModel):
+    total_users: int
+    email_registrations: int
+    google_registrations: int
+    verified_users: int
+    unverified_users: int
+    active_users: int
+    suspended_users: int
+    failed_logins_24h: int
+    failed_logins_total: int
+
+
+class AdminUserDetailItem(BaseModel):
+    id: uuid.UUID
+    email: str
+    name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    auth_provider: str
+    email_verified: bool
+    role: str
+    status: str
+    totp_enabled: bool = False
+    subscription_status: str = "free"
+    jobs_count: int = 0
+    last_login_at: Optional[datetime] = None
+    created_at: datetime

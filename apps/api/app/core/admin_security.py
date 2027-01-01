@@ -1,16 +1,17 @@
 import pyotp
-import uuid
 from typing import Optional, Dict, Any
 from fastapi import Request, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.security import hash_string
-from app.core.auth_security import get_current_user
+from app.core.auth_security import get_admin_user_and_session
 from app.models.user import User
 from app.models.admin_audit_log import AdminAuditLog
+
 
 def generate_totp_secret() -> str:
     """Generates a random base32 TOTP secret."""
     return pyotp.random_base32()
+
 
 def get_totp_uri(secret: str, user_email: str) -> str:
     """Returns the otpauth:// URI for QR code configuration."""
@@ -19,6 +20,7 @@ def get_totp_uri(secret: str, user_email: str) -> str:
         issuer_name="PDFNext Admin",
     )
 
+
 def verify_totp_code(secret: str, code: str) -> bool:
     """Verifies a 6-digit TOTP token allowing a 1-step clock skew."""
     if not secret or not code:
@@ -26,19 +28,22 @@ def verify_totp_code(secret: str, code: str) -> bool:
     totp = pyotp.totp.TOTP(secret)
     return totp.verify(code.strip(), valid_window=1)
 
+
 def require_admin(
-    current_user: User = Depends(get_current_user),
+    auth_data=Depends(get_admin_user_and_session),
 ) -> User:
     """
-    Enforces server-side admin role check.
+    Enforces server-side admin role check on isolated admin session boundary.
     Raises 403 Forbidden if current user is not an admin.
     """
+    current_user, _ = auth_data
     if current_user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"error": {"code": "FORBIDDEN", "message": "Admin access required."}},
         )
     return current_user
+
 
 def log_admin_action(
     db: Session,
@@ -54,7 +59,9 @@ def log_admin_action(
     """
     ip_hash = None
     if request:
-        ip_header = request.headers.get("x-forwarded-for") or (request.client.host if request.client else "127.0.0.1")
+        ip_header = request.headers.get("x-forwarded-for") or (
+            request.client.host if request.client else "127.0.0.1"
+        )
         ip_hash = hash_string(ip_header.split(",")[0].strip()) if ip_header else None
 
     audit_entry = AdminAuditLog(

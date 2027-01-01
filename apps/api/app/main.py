@@ -51,6 +51,28 @@ def on_startup():
             if "engine_used" not in cols:
                 with engine.begin() as conn:
                     conn.execute(text("ALTER TABLE jobs ADD COLUMN engine_used VARCHAR(40)"))
+        if "users" in insp.get_table_names():
+            user_cols = {c["name"] for c in insp.get_columns("users")}
+            with engine.begin() as conn:
+                if "avatar_url" not in user_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500)"))
+                if "preferences" not in user_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN preferences JSON"))
+                if "last_login_at" not in user_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN last_login_at DATETIME"))
+                if "deleted_at" not in user_cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN deleted_at DATETIME"))
+        if "user_sessions" in insp.get_table_names():
+            sess_cols = {c["name"] for c in insp.get_columns("user_sessions")}
+            with engine.begin() as conn:
+                if "device_label" not in sess_cols:
+                    conn.execute(text("ALTER TABLE user_sessions ADD COLUMN device_label VARCHAR(150)"))
+                if "auth_scope" not in sess_cols:
+                    conn.execute(text("ALTER TABLE user_sessions ADD COLUMN auth_scope VARCHAR(20) NOT NULL DEFAULT 'user'"))
+                if "remember_me" not in sess_cols:
+                    conn.execute(text("ALTER TABLE user_sessions ADD COLUMN remember_me BOOLEAN NOT NULL DEFAULT 0"))
+                if "last_active_at" not in sess_cols:
+                    conn.execute(text("ALTER TABLE user_sessions ADD COLUMN last_active_at DATETIME"))
 
     # Ensure storage root exists
     os.makedirs(settings.STORAGE_ROOT, exist_ok=True)
