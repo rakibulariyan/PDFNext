@@ -202,7 +202,7 @@ export function AdminShell({
       </div>
 
       {/* Navigation Groups */}
-      <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto pr-1 flex flex-col gap-4">
+      <nav aria-label="Admin navigation" className="admin-sidebar-scroll flex-1 overflow-y-auto pr-1.5 flex flex-col gap-4">
         {navGroups.map((group) => (
           <div key={group.group} className="flex flex-col gap-1">
             {!isCollapsed && (

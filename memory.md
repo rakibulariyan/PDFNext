@@ -490,3 +490,13 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
 - [2027-01-01] Marketing Campaign, Claim & Discount Automation Fix completed:
   - Root causes: (1) first-time guests had no `guest_session` cookie so `POST /coupons/claim` returned 401 and claims stayed 0; (2) `discount_label` was not derived from the linked coupon (20% vs 80% mismatch); (3) `/pricing` only pre-filled the input box without auto-validating; (4) `finalize_captured_payment` didn't emit attributed `purchase` events; (5) Admin campaigns tab lacked Edit/Pause/Resume/Duplicate/Archive controls and coupon linking.
   - Added `/api/v1/marketing/campaigns/{id}/claim` + `/preview`, canonical coupon badge derivation, idempotent purchase attribution, and full Admin Campaign Manager UI.
+
+
+- [2027-01-01] Advanced Coupons & Discounts Management System completed:
+  - Zero new DB migrations needed (reused `coupons`, `coupon_claims`, `coupon_redemptions`, `payments`).
+  - Added computed coupon status, revenue/discount aggregates, redemption history endpoint, duplicate endpoint, safe delete endpoint, and redesigned Coupons & Discounts modal/table/KPIs in `MonetizationPanel.tsx`.
+
+
+- [2027-01-01] Advanced User Management & Customer 360 completed:
+  - Zero new DB migrations needed (reused `users`, `subscriptions`, `payments`, `jobs`, `user_sessions`, `auth_login_activity`, `coupon_redemptions`, `contact_messages`).
+  - Added final-admin protection (`LAST_ADMIN_PROTECTED`), Customer 360 APIs, subtle dark-theme sidebar scrollbar (`.admin-sidebar-scroll`), and redesigned `UsersPanel` with filters, CSV export, and tabbed Customer 360 modal.

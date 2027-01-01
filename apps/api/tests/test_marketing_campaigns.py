@@ -129,3 +129,56 @@ def test_paused_or_expired_campaign_rejected_on_claim(client: TestClient, db):
     res = client.post(f"/api/v1/marketing/campaigns/{camp.id}/claim")
     assert res.status_code == 400
     assert res.json()["detail"]["error"]["code"] == "CAMPAIGN_INACTIVE"
+
+
+
+def test_admin_coupon_lifecycle_duplicate_redemptions_and_safe_delete(client: TestClient, db):
+    client.post("/api/v1/auth/register", json={"email": "coupon_adm@example.com", "password": "StrongPassword123!"})
+    admin = db.query(User).filter(User.email == "coupon_adm@example.com").first()
+    admin.role = "admin"
+    db.commit()
+    client.post("/api/v1/auth/login", json={"email": "coupon_adm@example.com", "password": "StrongPassword123!"})
+
+    # Create coupon
+    c_res = client.post(
+        "/api/v1/admin/coupons",
+        json={
+            "name": "Unused Test",
+            "code": "UNUSED15",
+            "discount_type": "percentage",
+            "discount_value": 15,
+            "currency": "INR",
+            "per_user_redemption_limit": 1,
+        },
+    )
+    assert c_res.status_code == 201
+    cid = c_res.json()["id"]
+
+    # Duplicate coupon
+    dup_res = client.post(f"/api/v1/admin/coupons/{cid}/duplicate")
+    assert dup_res.status_code == 201
+    dup_id = dup_res.json()["id"]
+
+    # List includes computed status
+    list_res = client.get("/api/v1/admin/coupons")
+    assert list_res.status_code == 200
+    items = {c["id"]: c for c in list_res.json()}
+    assert items[cid]["status"] == "active"
+    assert items[dup_id]["status"] == "inactive"
+
+    # Redemption history returns empty list cleanly
+    hist_res = client.get(f"/api/v1/admin/coupons/{cid}/redemptions")
+    assert hist_res.status_code == 200
+    assert hist_res.json() == []
+
+    # Delete unused duplicate succeeds
+    del_ok = client.delete(f"/api/v1/admin/coupons/{dup_id}")
+    assert del_ok.status_code == 200
+
+    # Simulate redemption count > 0 -> safe delete must refuse with 409
+    coupon = db.query(Coupon).filter(Coupon.code == "UNUSED15").first()
+    coupon.redemption_count = 1
+    db.commit()
+    del_blocked = client.delete(f"/api/v1/admin/coupons/{cid}")
+    assert del_blocked.status_code == 409
+    assert del_blocked.json()["detail"]["error"]["code"] == "COUPON_HAS_REDEMPTIONS"

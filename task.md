@@ -435,3 +435,15 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] Added automatic campaign/coupon validation & price application on `/pricing?campaign=<id>`.
   - [x] Attributed verified captured payments back to originating `CouponClaim.campaign_id` inside `finalize_captured_payment()` (idempotent `CampaignEvent(event_type="purchase")`).
   - [x] Added `POST /api/v1/admin/campaigns/{id}/duplicate` and soft-archive `DELETE /api/v1/admin/campaigns/{id}`, expanded `PATCH` fields, and redesigned `MonetizationPanel` campaigns tab (7 KPI cards, full Create/Edit form, linked coupon selector, Pause/Resume/Duplicate/Archive controls).
+
+
+- [x] Phase Coupons-Management Redesign — Full Coupons & Discounts Console:
+  - [x] Enhanced `admin_monetization.py`: computed `status` (`active | scheduled | inactive | expired | exhausted`), per-coupon revenue/discount/unique-customer aggregates, `GET /admin/coupons/{id}/redemptions`, `POST /admin/coupons/{id}/duplicate`, safe `DELETE /admin/coupons/{id}` (blocks deleting coupons with historical redemptions/payments with `409 COUPON_HAS_REDEMPTIONS`), and expanded `PATCH` fields.
+  - [x] Redesigned `MonetizationPanel.tsx` Coupons tab: 7 KPI cards, search & status filter, Copy Code, Create/Edit Coupon Modal (auto-generate code, live ₹499 discount preview, unlimited high-value warning, segment/duration/schedule fields), Redemption History Modal with CSV export, Duplicate, Enable/Disable, and safe Delete.
+
+
+- [x] Phase User-Management Redesign — Customer 360, Final Admin Protection & Subtle Sidebar Scrollbar:
+  - [x] Added `.admin-sidebar-scroll` subtle theme-compatible scrollbar in `globals.css` and applied in `AdminShell.tsx`.
+  - [x] Added final active administrator protection (`400 LAST_ADMIN_PROTECTED`) in `PATCH /api/v1/admin/users/{id}`.
+  - [x] Added `GET /api/v1/admin/customers/summary` (admins separated from customer KPIs), `GET /api/v1/admin/customers` (search by name/email/UUID + plan/status/verified/provider filters, no N+1), and `GET /api/v1/admin/customers/{id}/details` (Customer 360 with Billing, Usage, Security, Support — zero secrets/private PDFs exposed).
+  - [x] Redesigned `UsersPanel` in `UsersAndRolesPanels.tsx` with 6 summary cards, combined filters, CSV export, customer avatars, and 5-tab Customer 360 modal with inline Grant Complimentary Pro (`7–365d`), Revoke Sessions, and Suspend/Restore actions.

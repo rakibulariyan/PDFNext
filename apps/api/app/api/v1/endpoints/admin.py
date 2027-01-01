@@ -782,6 +782,26 @@ def update_user(
             detail={"error": {"code": "USER_NOT_FOUND", "message": "User not found."}},
         )
 
+    # Final administrator protection — never allow removing or suspending the last active admin
+    if user.role == "admin":
+        active_admin_count = (
+            db.query(User)
+            .filter(User.role == "admin", User.status == "active", User.deleted_at.is_(None))
+            .count()
+        )
+        demoting_last = req.role == "user" and active_admin_count <= 1
+        suspending_last = req.status == "suspended" and active_admin_count <= 1
+        if demoting_last or suspending_last:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "error": {
+                        "code": "LAST_ADMIN_PROTECTED",
+                        "message": "Cannot demote or suspend the final active administrator account.",
+                    }
+                },
+            )
+
     changes = {}
     if req.role and req.role in ("user", "admin"):
         changes["role"] = {"old": user.role, "new": req.role}
@@ -1152,6 +1172,395 @@ def get_admin_billing_summary(
     return compute_billing_summary(db)
 
 
+@router.get("/customers/summary")
+def get_admin_customers_summary(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns customer-only KPIs separated from administrator accounts and security stats."""
+    now = datetime.now(timezone.utc)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    since_30d = now - timedelta(days=30)
+    since_24h = now - timedelta(hours=24)
+
+    customers = (
+        db.query(User)
+        .filter(User.role != "admin", User.deleted_at.is_(None))
+        .all()
+    )
+    admin_count = db.query(User).filter(User.role == "admin", User.deleted_at.is_(None)).count()
+    subs = db.query(Subscription).order_by(Subscription.created_at.desc()).all()
+
+    sub_by_user = {}
+    for s in subs:
+        if s.user_id not in sub_by_user:
+            sub_by_user[s.user_id] = s
+
+    free_cnt = 0
+    active_pro_cnt = 0
+    expired_pro_cnt = 0
+    comp_cnt = 0
+    verified_cnt = 0
+    unverified_cnt = 0
+    suspended_cnt = 0
+    new_today = 0
+    new_month = 0
+    active_30d = 0
+
+    for u in customers:
+        if u.email_verified_at is not None:
+            verified_cnt += 1
+        else:
+            unverified_cnt += 1
+        if u.status == "suspended":
+            suspended_cnt += 1
+
+        created = u.created_at if (u.created_at and u.created_at.tzinfo) else (u.created_at.replace(tzinfo=timezone.utc) if u.created_at else None)
+        if created:
+            if created >= today_start:
+                new_today += 1
+            if created >= month_start:
+                new_month += 1
+
+        last_login = u.last_login_at if (u.last_login_at and u.last_login_at.tzinfo) else (u.last_login_at.replace(tzinfo=timezone.utc) if u.last_login_at else None)
+        if last_login and last_login >= since_30d:
+            active_30d += 1
+
+        sub = sub_by_user.get(u.id)
+        if not sub:
+            free_cnt += 1
+        else:
+            end_dt = sub.current_period_end
+            if end_dt and not end_dt.tzinfo:
+                end_dt = end_dt.replace(tzinfo=timezone.utc)
+            is_expired = bool(end_dt and end_dt <= now) or sub.status == "expired"
+            is_comp = (sub.source_type or "") in ("complimentary", "coupon") or sub.provider in ("complimentary", "admin_grant", "coupon")
+            if sub.status in ("active", "authenticated", "complimentary") and not is_expired:
+                if is_comp:
+                    comp_cnt += 1
+                else:
+                    active_pro_cnt += 1
+            elif is_expired or sub.status in ("cancelled", "revoked"):
+                expired_pro_cnt += 1
+            else:
+                free_cnt += 1
+
+    failed_logins_24h = (
+        db.query(AuthLoginActivity)
+        .filter(
+            AuthLoginActivity.event_type.in_(("login_failed", "admin_login_failed")),
+            AuthLoginActivity.created_at >= since_24h,
+        )
+        .count()
+    )
+
+    return {
+        "total_customers": len(customers),
+        "admin_count": admin_count,
+        "free_customers": free_cnt,
+        "active_pro_customers": active_pro_cnt,
+        "expired_pro_customers": expired_pro_cnt,
+        "complimentary_customers": comp_cnt,
+        "verified_customers": verified_cnt,
+        "unverified_customers": unverified_cnt,
+        "suspended_customers": suspended_cnt,
+        "new_today": new_today,
+        "new_this_month": new_month,
+        "active_30d": active_30d,
+        "failed_logins_24h": failed_logins_24h,
+    }
+
+
+@router.get("/customers")
+def list_admin_customers(
+    q: str = "",
+    plan_filter: str = "all",
+    status_filter: str = "all",
+    verified_filter: str = "all",
+    provider_filter: str = "all",
+    limit: int = 100,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns enriched customer rows with subscription, usage, and login metadata (no N+1)."""
+    now = datetime.now(timezone.utc)
+    safe_limit = max(1, min(limit, 500))
+    query = db.query(User).filter(User.role != "admin", User.deleted_at.is_(None))
+    if q.strip():
+        term = q.strip()
+        like = f"%{term}%"
+        try:
+            uid = uuid.UUID(term)
+            query = query.filter((User.id == uid) | (User.email.ilike(like)) | (User.name.ilike(like)))
+        except ValueError:
+            query = query.filter((User.email.ilike(like)) | (User.name.ilike(like)))
+    if status_filter in ("active", "suspended"):
+        query = query.filter(User.status == status_filter)
+    if verified_filter == "verified":
+        query = query.filter(User.email_verified_at.is_not(None))
+    elif verified_filter == "unverified":
+        query = query.filter(User.email_verified_at.is_(None))
+    if provider_filter in ("email", "google"):
+        query = query.filter(User.auth_provider == provider_filter)
+
+    users = query.order_by(User.created_at.desc()).limit(safe_limit).all()
+    if not users:
+        return []
+
+    user_ids = [u.id for u in users]
+    sub_rows = (
+        db.query(Subscription, Plan)
+        .join(Plan, Subscription.plan_id == Plan.id)
+        .filter(Subscription.user_id.in_(user_ids))
+        .order_by(Subscription.created_at.desc())
+        .all()
+    )
+    sub_map = {}
+    for s, p in sub_rows:
+        if s.user_id not in sub_map:
+            sub_map[s.user_id] = (s, p)
+
+    job_counts = dict(
+        db.query(Job.user_id, func.count(Job.id))
+        .filter(Job.user_id.in_(user_ids))
+        .group_by(Job.user_id)
+        .all()
+    )
+
+    output = []
+    for u in users:
+        sub_pair = sub_map.get(u.id)
+        plan_name = "Free Plan"
+        sub_status = "free"
+        sub_source = "free"
+        sub_expiry = None
+        if sub_pair:
+            s, p = sub_pair
+            end_dt = s.current_period_end
+            if end_dt and not end_dt.tzinfo:
+                end_dt = end_dt.replace(tzinfo=timezone.utc)
+            is_expired = bool(end_dt and end_dt <= now) or s.status == "expired"
+            is_comp = (s.source_type or "") in ("complimentary", "coupon") or s.provider in ("complimentary", "admin_grant", "coupon")
+            plan_name = p.name
+            sub_source = "complimentary" if is_comp else (s.source_type or "razorpay_order")
+            sub_expiry = end_dt.isoformat() if end_dt else None
+            if s.status in ("active", "authenticated", "complimentary") and not is_expired:
+                sub_status = "complimentary" if is_comp else "active"
+            elif is_expired:
+                sub_status = "expired"
+            else:
+                sub_status = s.status
+
+        if plan_filter == "free" and sub_status not in ("free", "created"):
+            continue
+        if plan_filter == "pro_active" and sub_status != "active":
+            continue
+        if plan_filter == "complimentary" and sub_status != "complimentary":
+            continue
+        if plan_filter == "expired" and sub_status != "expired":
+            continue
+
+        output.append(
+            {
+                "id": str(u.id),
+                "name": u.name,
+                "email": u.email,
+                "avatar_url": u.avatar_url,
+                "auth_provider": u.auth_provider,
+                "email_verified": u.email_verified_at is not None,
+                "role": u.role,
+                "status": u.status,
+                "plan_name": plan_name,
+                "subscription_status": sub_status,
+                "subscription_source": sub_source,
+                "subscription_expiry": sub_expiry,
+                "jobs_count": int(job_counts.get(u.id, 0)),
+                "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+                "created_at": u.created_at.isoformat(),
+            }
+        )
+    return output
+
+
+@router.get("/customers/{user_id}/details")
+def get_admin_customer_details(
+    user_id: uuid.UUID,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """
+    Complete Customer 360 operational view (zero passwords, tokens, or private PDF contents exposed).
+    """
+    from app.models.user_session import UserSession
+    from app.models.monetization import CouponRedemption
+    from app.models.contact_message import ContactMessage
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail={"error": {"code": "USER_NOT_FOUND", "message": "Customer not found."}})
+
+    subs = (
+        db.query(Subscription, Plan)
+        .join(Plan, Subscription.plan_id == Plan.id)
+        .filter(Subscription.user_id == user_id)
+        .order_by(Subscription.created_at.desc())
+        .all()
+    )
+    payments = (
+        db.query(Payment)
+        .filter(Payment.user_id == user_id)
+        .order_by(Payment.created_at.desc())
+        .all()
+    )
+    jobs = (
+        db.query(Job, Tool.name, Tool.slug)
+        .join(Tool, Job.tool_id == Tool.id)
+        .filter(Job.user_id == user_id)
+        .order_by(Job.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    sessions = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+        .order_by(UserSession.created_at.desc())
+        .all()
+    )
+    activities = (
+        db.query(AuthLoginActivity)
+        .filter(AuthLoginActivity.user_id == user_id)
+        .order_by(AuthLoginActivity.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    redemptions = (
+        db.query(CouponRedemption)
+        .filter(CouponRedemption.user_id == user_id)
+        .order_by(CouponRedemption.redeemed_at.desc())
+        .all()
+    )
+    tickets = (
+        db.query(ContactMessage)
+        .filter(ContactMessage.email == user.email)
+        .order_by(ContactMessage.created_at.desc())
+        .limit(20)
+        .all()
+    )
+
+    ltv_minor = sum(int(p.amount_minor or 0) for p in payments if p.status == "captured")
+    total_jobs = len(jobs)
+    success_jobs = sum(1 for j, _, _ in jobs if j.status == "completed")
+    failed_jobs = sum(1 for j, _, _ in jobs if j.status == "failed")
+    tool_counts: dict[str, int] = {}
+    for _, tname, _ in jobs:
+        tool_counts[tname] = tool_counts.get(tname, 0) + 1
+    top_tools = sorted(tool_counts.items(), key=lambda x: x[1], reverse=True)[:5]
+
+    return {
+        "profile": {
+            "id": str(user.id),
+            "name": user.name,
+            "email": user.email,
+            "avatar_url": user.avatar_url,
+            "auth_provider": user.auth_provider,
+            "email_verified": user.email_verified_at is not None,
+            "email_verified_at": user.email_verified_at.isoformat() if user.email_verified_at else None,
+            "role": user.role,
+            "status": user.status,
+            "totp_enabled": bool(user.totp_enabled),
+            "created_at": user.created_at.isoformat(),
+            "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
+            "lifetime_value_minor": ltv_minor,
+            "verified_payments_count": sum(1 for p in payments if p.status == "captured"),
+        },
+        "subscriptions": [
+            {
+                "id": str(s.id),
+                "plan_name": p.name,
+                "plan_code": p.code,
+                "status": s.status,
+                "source_type": s.source_type or s.provider,
+                "auto_renew": bool(s.auto_renew),
+                "billing_interval": s.billing_interval,
+                "original_amount_minor": s.original_amount_minor if s.original_amount_minor is not None else p.amount_minor,
+                "discount_minor": int(s.discount_minor or 0),
+                "paid_amount_minor": s.paid_amount_minor,
+                "coupon_code": s.coupon_code,
+                "current_period_start": s.current_period_start.isoformat() if s.current_period_start else None,
+                "current_period_end": s.current_period_end.isoformat() if s.current_period_end else None,
+                "provider_subscription_id": s.provider_subscription_id,
+            }
+            for s, p in subs
+        ],
+        "payments": [
+            {
+                "id": str(p.id),
+                "provider_order_id": p.provider_order_id,
+                "provider_payment_id": p.provider_payment_id,
+                "original_amount_minor": p.original_amount_minor if p.original_amount_minor is not None else p.amount_minor,
+                "discount_minor": int(p.discount_minor or 0),
+                "amount_minor": p.amount_minor,
+                "currency": p.currency,
+                "coupon_code": p.coupon_code,
+                "payment_method": p.payment_method,
+                "status": p.status,
+                "refund_amount_minor": int(p.refund_amount_minor or 0),
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in payments
+        ],
+        "usage": {
+            "total_operations": total_jobs,
+            "successful_operations": success_jobs,
+            "failed_operations": failed_jobs,
+            "top_tools": [{"name": k, "count": v} for k, v in top_tools],
+            "recent_jobs": [
+                {
+                    "id": str(j.id),
+                    "tool_name": tname,
+                    "status": j.status,
+                    "created_at": j.created_at.isoformat() if j.created_at else None,
+                }
+                for j, tname, _ in jobs[:20]
+            ],
+        },
+        "security": {
+            "active_sessions_count": len(sessions),
+            "sessions": [
+                {
+                    "id": str(sess.id),
+                    "device_label": sess.device_label or "Unknown device",
+                    "auth_scope": sess.auth_scope,
+                    "created_at": sess.created_at.isoformat(),
+                    "expires_at": sess.expires_at.isoformat(),
+                }
+                for sess in sessions
+            ],
+            "recent_activity": [
+                {
+                    "id": str(ev.id),
+                    "event_type": ev.event_type,
+                    "provider": ev.provider,
+                    "failure_reason": ev.failure_reason,
+                    "created_at": ev.created_at.isoformat(),
+                }
+                for ev in activities
+            ],
+        },
+        "coupon_redemptions_count": len(redemptions),
+        "support_tickets": [
+            {
+                "id": str(t.id),
+                "subject": t.subject,
+                "status": t.status,
+                "created_at": t.created_at.isoformat() if t.created_at else None,
+            }
+            for t in tickets
+        ],
+    }
+
+
 @router.get("/customers/search")
 def search_admin_customers(
     q: str = "",
@@ -1401,8 +1810,8 @@ def get_admin_system_health(
 
     redis_status = "unavailable"
     try:
-        from app.queue.redis import redis_conn
-        if redis_conn.ping():
+        from app.queue.redis import get_redis_connection
+        if get_redis_connection().ping():
             redis_status = "healthy"
     except Exception:
         redis_status = "unavailable"

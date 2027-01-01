@@ -39,13 +39,47 @@ interface CouponRow {
   id: string;
   name: string;
   code: string;
+  internal_description?: string | null;
+  public_description?: string | null;
   discount_type: string;
   discount_value: number;
   currency: string;
+  applicable_plans?: string[];
+  applicable_intervals?: string[];
+  min_purchase_minor?: number;
+  max_discount_minor?: number | null;
   redemption_count: number;
+  verified_redemptions?: number;
+  unique_customers?: number;
+  total_discount_minor?: number;
+  total_revenue_minor?: number;
   total_redemption_limit: number | null;
+  per_user_redemption_limit?: number;
+  eligible_segment?: string;
+  duration?: string;
+  is_stackable?: boolean;
   is_active: boolean;
+  status?: string;
+  starts_at?: string | null;
   expires_at: string | null;
+}
+
+interface CouponRedemptionRow {
+  id: string;
+  coupon_code: string;
+  customer_name?: string | null;
+  customer_email: string;
+  plan_name?: string | null;
+  billing_interval?: string | null;
+  original_minor: number;
+  discount_minor: number;
+  final_minor: number;
+  currency: string;
+  provider_order_id?: string | null;
+  provider_payment_id?: string | null;
+  payment_status: string;
+  subscription_expiry?: string | null;
+  redeemed_at: string;
 }
 
 interface CampaignRow {
@@ -115,12 +149,31 @@ export function MonetizationPanel({ initialTab = "tool-limits" }: { initialTab?:
   const [analyticsDays, setAnalyticsDays] = useState<number | null>(null);
   const [settings, setSettings] = useState<BillingSettingsData | null>(null);
 
-  // Create coupon state
+  // Create / Edit coupon modal state
+  const [couponModalOpen, setCouponModalOpen] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
+  const [couponSearch, setCouponSearch] = useState("");
+  const [couponStatusFilter, setCouponStatusFilter] = useState("all");
   const [newCouponName, setNewCouponName] = useState("");
   const [newCouponCode, setNewCouponCode] = useState("");
+  const [newCouponInternalDesc, setNewCouponInternalDesc] = useState("");
+  const [newCouponPublicDesc, setNewCouponPublicDesc] = useState("");
   const [newCouponType, setNewCouponType] = useState("percentage");
   const [newCouponValue, setNewCouponValue] = useState("20");
+  const [newCouponMinPurchase, setNewCouponMinPurchase] = useState("0");
+  const [newCouponMaxDiscount, setNewCouponMaxDiscount] = useState("");
+  const [newCouponTotalLimit, setNewCouponTotalLimit] = useState("");
+  const [newCouponPerUserLimit, setNewCouponPerUserLimit] = useState("1");
+  const [newCouponSegment, setNewCouponSegment] = useState("all");
+  const [newCouponDuration, setNewCouponDuration] = useState("first_payment");
+  const [newCouponStarts, setNewCouponStarts] = useState("");
+  const [newCouponExpires, setNewCouponExpires] = useState("");
   const [creatingCoupon, setCreatingCoupon] = useState(false);
+
+  // Redemption history modal state
+  const [redemptionCoupon, setRedemptionCoupon] = useState<CouponRow | null>(null);
+  const [redemptions, setRedemptions] = useState<CouponRedemptionRow[]>([]);
+  const [loadingRedemptions, setLoadingRedemptions] = useState(false);
 
   // Create / Edit campaign state
   const [editingCampId, setEditingCampId] = useState<string | null>(null);
@@ -187,31 +240,94 @@ export function MonetizationPanel({ initialTab = "tool-limits" }: { initialTab?:
     }
   };
 
-  const handleCreateCoupon = async (e: React.FormEvent) => {
+  const resetCouponForm = () => {
+    setEditingCouponId(null);
+    setNewCouponName("");
+    setNewCouponCode("");
+    setNewCouponInternalDesc("");
+    setNewCouponPublicDesc("");
+    setNewCouponType("percentage");
+    setNewCouponValue("20");
+    setNewCouponMinPurchase("0");
+    setNewCouponMaxDiscount("");
+    setNewCouponTotalLimit("");
+    setNewCouponPerUserLimit("1");
+    setNewCouponSegment("all");
+    setNewCouponDuration("first_payment");
+    setNewCouponStarts("");
+    setNewCouponExpires("");
+  };
+
+  const openEditCoupon = (c: CouponRow) => {
+    setEditingCouponId(c.id);
+    setNewCouponName(c.name);
+    setNewCouponCode(c.code);
+    setNewCouponInternalDesc(c.internal_description || "");
+    setNewCouponPublicDesc(c.public_description || "");
+    setNewCouponType(c.discount_type);
+    setNewCouponValue(
+      c.discount_type === "fixed" ? String((c.discount_value / 100).toFixed(0)) : String(c.discount_value)
+    );
+    setNewCouponMinPurchase(String(((c.min_purchase_minor || 0) / 100).toFixed(0)));
+    setNewCouponMaxDiscount(c.max_discount_minor != null ? String((c.max_discount_minor / 100).toFixed(0)) : "");
+    setNewCouponTotalLimit(c.total_redemption_limit != null ? String(c.total_redemption_limit) : "");
+    setNewCouponPerUserLimit(String(c.per_user_redemption_limit ?? 1));
+    setNewCouponSegment(c.eligible_segment || "all");
+    setNewCouponDuration(c.duration || "first_payment");
+    setNewCouponStarts(c.starts_at ? c.starts_at.slice(0, 16) : "");
+    setNewCouponExpires(c.expires_at ? c.expires_at.slice(0, 16) : "");
+    setCouponModalOpen(true);
+  };
+
+  const handleGenerateCouponCode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "PDF";
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    setNewCouponCode(code);
+  };
+
+  const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
+    const val = Number(newCouponValue) || 0;
+    if (!newCouponTotalLimit && ((newCouponType === "percentage" && val >= 50) || newCouponType === "free_access")) {
+      if (!window.confirm("This high-value coupon has UNLIMITED total redemptions. Continue?")) {
+        return;
+      }
+    }
     setCreatingCoupon(true);
     try {
-      const val = Number(newCouponValue);
-      const res = await fetch("/api/v1/admin/coupons", {
-        method: "POST",
+      const payload = {
+        name: newCouponName.trim(),
+        code: newCouponCode.trim().toUpperCase(),
+        internal_description: newCouponInternalDesc.trim() || null,
+        public_description: newCouponPublicDesc.trim() || null,
+        discount_type: newCouponType,
+        discount_value: newCouponType === "fixed" ? Math.round(val * 100) : newCouponType === "free_access" ? 100 : Math.round(val),
+        currency: "INR",
+        min_purchase_minor: Math.max(0, Math.round((Number(newCouponMinPurchase) || 0) * 100)),
+        max_discount_minor: newCouponMaxDiscount ? Math.round(Number(newCouponMaxDiscount) * 100) : null,
+        total_redemption_limit: newCouponTotalLimit ? Math.max(1, Number(newCouponTotalLimit)) : null,
+        per_user_redemption_limit: Math.max(1, Number(newCouponPerUserLimit) || 1),
+        eligible_segment: newCouponSegment,
+        duration: newCouponDuration,
+        starts_at: newCouponStarts ? new Date(newCouponStarts).toISOString() : null,
+        expires_at: newCouponExpires ? new Date(newCouponExpires).toISOString() : null,
+      };
+      const url = editingCouponId ? `/api/v1/admin/coupons/${editingCouponId}` : "/api/v1/admin/coupons";
+      const res = await fetch(url, {
+        method: editingCouponId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          name: newCouponName.trim(),
-          code: newCouponCode.trim().toUpperCase(),
-          discount_type: newCouponType,
-          discount_value: newCouponType === "fixed" ? Math.round(val * 100) : Math.round(val),
-          currency: "INR",
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail?.error?.message || "Could not create coupon.");
-      toast.success(`Coupon ${data.code} created.`);
-      setNewCouponName("");
-      setNewCouponCode("");
+      if (!res.ok) throw new Error(data.detail?.error?.message || "Could not save coupon.");
+      toast.success(editingCouponId ? "Coupon updated." : `Coupon ${data.code} created.`);
+      setCouponModalOpen(false);
+      resetCouponForm();
       loadAll();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Coupon creation failed.");
+      toast.error(err instanceof Error ? err.message : "Coupon save failed.");
     } finally {
       setCreatingCoupon(false);
     }
@@ -228,6 +344,71 @@ export function MonetizationPanel({ initialTab = "tool-limits" }: { initialTab?:
       toast.success(`Coupon ${c.code} ${!c.is_active ? "activated" : "deactivated"}.`);
       loadAll();
     }
+  };
+
+  const handleDuplicateCoupon = async (c: CouponRow) => {
+    const res = await fetch(`/api/v1/admin/coupons/${c.id}/duplicate`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (res.ok) {
+      toast.success(`Duplicated ${c.code} (paused for review).`);
+      loadAll();
+    } else {
+      toast.error("Failed to duplicate coupon.");
+    }
+  };
+
+  const handleDeleteCoupon = async (c: CouponRow) => {
+    if (!window.confirm(`Delete unused coupon "${c.code}"?`)) return;
+    const res = await fetch(`/api/v1/admin/coupons/${c.id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success(`Coupon ${c.code} deleted.`);
+      loadAll();
+    } else {
+      toast.error(data.detail?.error?.message || "Cannot delete coupon.");
+    }
+  };
+
+  const handleViewRedemptions = async (c: CouponRow) => {
+    setRedemptionCoupon(c);
+    setLoadingRedemptions(true);
+    setRedemptions([]);
+    try {
+      const res = await fetch(`/api/v1/admin/coupons/${c.id}/redemptions`, { credentials: "include" });
+      if (res.ok) setRedemptions(await res.json());
+    } finally {
+      setLoadingRedemptions(false);
+    }
+  };
+
+  const handleExportRedemptionsCsv = () => {
+    if (!redemptionCoupon) return;
+    const headers = ["Customer", "Email", "Plan", "Original", "Discount", "Paid", "Order ID", "Payment ID", "Status", "Date"];
+    const rows = redemptions.map((r) => [
+      r.customer_name || "",
+      r.customer_email,
+      r.plan_name || "",
+      (r.original_minor / 100).toFixed(2),
+      (r.discount_minor / 100).toFixed(2),
+      (r.final_minor / 100).toFixed(2),
+      r.provider_order_id || "",
+      r.provider_payment_id || "",
+      r.payment_status,
+      r.redeemed_at,
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `coupon-${redemptionCoupon.code}-redemptions.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const resetCampForm = () => {
@@ -457,83 +638,397 @@ export function MonetizationPanel({ initialTab = "tool-limits" }: { initialTab?:
             </div>
           )}
 
-          {tab === "coupons" && (
-            <div className="space-y-5">
-              <form onSubmit={handleCreateCoupon} className="glass-surface rounded-[20px] p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Coupon Name</Label>
-                  <Input value={newCouponName} onChange={(e) => setNewCouponName(e.target.value)} placeholder="Launch Promo" required className="h-9 text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Code</Label>
-                  <Input value={newCouponCode} onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())} placeholder="SAVE20" required className="h-9 text-xs font-mono uppercase" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Type</Label>
-                  <select
-                    value={newCouponType}
-                    onChange={(e) => setNewCouponType(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-                  >
-                    <option value="percentage">Percentage (%)</option>
-                    <option value="fixed">Fixed (INR)</option>
-                    <option value="free_access">Free Access (100%)</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Value</Label>
-                  <Input type="number" min="0" value={newCouponValue} onChange={(e) => setNewCouponValue(e.target.value)} required className="h-9 text-xs" />
-                </div>
-                <Button type="submit" size="sm" disabled={creatingCoupon} className="h-9 text-xs gap-1">
-                  <Plus className="size-3.5" />
-                  Create Coupon
-                </Button>
-              </form>
+          {tab === "coupons" && (() => {
+            const activeCnt = coupons.filter((c) => (c.status || (c.is_active ? "active" : "inactive")) === "active").length;
+            const schedCnt = coupons.filter((c) => c.status === "scheduled").length;
+            const expCnt = coupons.filter((c) => c.status === "expired").length;
+            const totalRed = coupons.reduce((s, c) => s + (c.redemption_count || 0), 0);
+            const totalDisc = coupons.reduce((s, c) => s + (c.total_discount_minor || 0), 0);
+            const totalRev = coupons.reduce((s, c) => s + (c.total_revenue_minor || 0), 0);
+            const filtered = coupons.filter((c) => {
+              const eff = c.status || (c.is_active ? "active" : "inactive");
+              if (couponStatusFilter !== "all" && eff !== couponStatusFilter) return false;
+              if (couponSearch.trim()) {
+                const q = couponSearch.trim().toLowerCase();
+                if (!`${c.code} ${c.name}`.toLowerCase().includes(q)) return false;
+              }
+              return true;
+            });
 
-              <div className="glass-surface rounded-[20px] p-5 overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="border-b border-border text-left text-muted-foreground">
-                    <tr>
-                      <th className="py-2 pr-3">Code</th>
-                      <th className="py-2 px-2">Name</th>
-                      <th className="py-2 px-2">Discount</th>
-                      <th className="py-2 px-2">Redemptions</th>
-                      <th className="py-2 px-2">Status</th>
-                      <th className="py-2 pl-2">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {coupons.map((c) => (
-                      <tr key={c.id}>
-                        <td className="py-2.5 pr-3 font-mono font-semibold">{c.code}</td>
-                        <td className="py-2 px-2">{c.name}</td>
-                        <td className="py-2 px-2 tabular-nums">
-                          {c.discount_type === "percentage"
-                            ? `${c.discount_value}%`
-                            : c.discount_type === "fixed"
-                            ? formatCurrency(c.discount_value, c.currency)
-                            : c.discount_type}
-                        </td>
-                        <td className="py-2 px-2 tabular-nums">
-                          {c.redemption_count} / {c.total_redemption_limit ?? "∞"}
-                        </td>
-                        <td className="py-2 px-2">
-                          <Badge variant={c.is_active ? "default" : "secondary"} className="text-[10px]">
-                            {c.is_active ? "Active" : "Inactive"}
-                          </Badge>
-                        </td>
-                        <td className="py-2 pl-2">
-                          <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => handleToggleCoupon(c)}>
-                            {c.is_active ? "Disable" : "Enable"}
+            // Live ₹499 discount preview inside modal
+            const previewOrig = 49900;
+            const pvNum = Number(newCouponValue) || 0;
+            let previewDisc = 0;
+            if (newCouponType === "percentage") previewDisc = Math.floor((previewOrig * Math.max(0, Math.min(100, pvNum))) / 100);
+            else if (newCouponType === "fixed") previewDisc = Math.min(previewOrig, Math.round(pvNum * 100));
+            else if (newCouponType === "free_access") previewDisc = previewOrig;
+            if (newCouponMaxDiscount) previewDisc = Math.min(previewDisc, Math.round(Number(newCouponMaxDiscount) * 100));
+            const previewFinal = Math.max(0, previewOrig - previewDisc);
+
+            return (
+              <div className="space-y-5">
+                {/* 7 Dashboard KPI Cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Total</p>
+                    <p className="text-lg font-bold tabular-nums">{coupons.length}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Active</p>
+                    <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{activeCnt}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Scheduled</p>
+                    <p className="text-lg font-bold tabular-nums text-sky-600 dark:text-sky-400">{schedCnt}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Expired</p>
+                    <p className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">{expCnt}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Redemptions</p>
+                    <p className="text-lg font-bold tabular-nums">{totalRed}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Discounts</p>
+                    <p className="text-lg font-bold tabular-nums text-cyan-600 dark:text-cyan-400">{formatCurrency(totalDisc, "INR")}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Revenue</p>
+                    <p className="text-lg font-bold tabular-nums">{formatCurrency(totalRev, "INR")}</p>
+                  </div>
+                </div>
+
+                {/* Toolbar & Table */}
+                <div className="glass-surface rounded-[20px] p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        value={couponSearch}
+                        onChange={(e) => setCouponSearch(e.target.value)}
+                        placeholder="Search code or name..."
+                        className="h-8 w-52 text-xs"
+                      />
+                      <select
+                        value={couponStatusFilter}
+                        onChange={(e) => setCouponStatusFilter(e.target.value)}
+                        className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="all">All statuses</option>
+                        <option value="active">Active</option>
+                        <option value="scheduled">Scheduled</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="expired">Expired</option>
+                        <option value="exhausted">Exhausted</option>
+                      </select>
+                    </div>
+                    <Button
+                      size="sm"
+                      className="h-8 text-xs gap-1.5"
+                      onClick={() => {
+                        resetCouponForm();
+                        setCouponModalOpen(true);
+                      }}
+                    >
+                      <Plus className="size-3.5" /> Create Coupon
+                    </Button>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="border-b border-border text-left text-muted-foreground">
+                        <tr>
+                          <th className="py-2 pr-3">Code</th>
+                          <th className="py-2 px-2">Name</th>
+                          <th className="py-2 px-2">Discount</th>
+                          <th className="py-2 px-2">Redemptions</th>
+                          <th className="py-2 px-2">Revenue</th>
+                          <th className="py-2 px-2">Expires</th>
+                          <th className="py-2 px-2">Status</th>
+                          <th className="py-2 pl-2 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60">
+                        {filtered.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                              No coupons match your filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          filtered.map((c) => (
+                            <tr key={c.id}>
+                              <td className="py-2.5 pr-3">
+                                <button
+                                  type="button"
+                                  title="Copy code"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(c.code);
+                                    toast.success(`Copied ${c.code}`);
+                                  }}
+                                  className="font-mono font-semibold text-primary hover:underline"
+                                >
+                                  {c.code}
+                                </button>
+                              </td>
+                              <td className="py-2 px-2">{c.name}</td>
+                              <td className="py-2 px-2 tabular-nums">
+                                {c.discount_type === "percentage"
+                                  ? `${c.discount_value}%`
+                                  : c.discount_type === "fixed"
+                                  ? formatCurrency(c.discount_value, c.currency)
+                                  : "100% Free"}
+                              </td>
+                              <td className="py-2 px-2 tabular-nums">
+                                {c.redemption_count} / {c.total_redemption_limit ?? "∞"}
+                              </td>
+                              <td className="py-2 px-2 tabular-nums">
+                                {formatCurrency(c.total_revenue_minor || 0, c.currency)}
+                              </td>
+                              <td className="py-2 px-2 text-[11px] tabular-nums text-muted-foreground">
+                                {c.expires_at ? new Date(c.expires_at).toLocaleDateString() : "Never"}
+                              </td>
+                              <td className="py-2 px-2">
+                                <Badge variant={(c.status || (c.is_active ? "active" : "inactive")) === "active" ? "default" : "secondary"} className="text-[10px] capitalize">
+                                  {c.status || (c.is_active ? "active" : "inactive")}
+                                </Badge>
+                              </td>
+                              <td className="py-2 pl-2 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleViewRedemptions(c)}>
+                                    History
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => openEditCoupon(c)}>
+                                    Edit
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleToggleCoupon(c)}>
+                                    {c.is_active ? "Disable" : "Enable"}
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleDuplicateCoupon(c)}>
+                                    Dup
+                                  </Button>
+                                  {c.redemption_count === 0 && (
+                                    <Button variant="outline" size="sm" className="h-7 px-2 text-[10px] text-red-600 dark:text-red-400" onClick={() => handleDeleteCoupon(c)}>
+                                      Del
+                                    </Button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Create / Edit Coupon Modal */}
+                {couponModalOpen && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+                    <form
+                      onSubmit={handleSaveCoupon}
+                      className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0B1220] text-[#F8FAFC] p-6 shadow-2xl space-y-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-base font-semibold">
+                          {editingCouponId ? "Edit Coupon" : "Create Coupon"}
+                        </h3>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setCouponModalOpen(false)}>
+                          Close
+                        </Button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Coupon Name</Label>
+                          <Input value={newCouponName} onChange={(e) => setNewCouponName(e.target.value)} required className="h-9 text-xs bg-white/5" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Coupon Code</Label>
+                          <div className="flex gap-1.5">
+                            <Input
+                              value={newCouponCode}
+                              onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
+                              disabled={Boolean(editingCouponId)}
+                              required
+                              className="h-9 text-xs font-mono uppercase bg-white/5"
+                            />
+                            {!editingCouponId && (
+                              <Button type="button" variant="outline" size="sm" className="h-9 text-[10px] shrink-0" onClick={handleGenerateCouponCode}>
+                                Auto
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Discount Type</Label>
+                          <select
+                            value={newCouponType}
+                            onChange={(e) => setNewCouponType(e.target.value)}
+                            className="h-9 w-full rounded-md border border-white/15 bg-[#0F172A] px-2 text-xs"
+                          >
+                            <option value="percentage">Percentage (%)</option>
+                            <option value="fixed">Fixed Amount (INR)</option>
+                            <option value="free_access">100% Complimentary</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Discount Value</Label>
+                          <Input
+                            type="number"
+                            min="0"
+                            disabled={newCouponType === "free_access"}
+                            value={newCouponType === "free_access" ? "100" : newCouponValue}
+                            onChange={(e) => setNewCouponValue(e.target.value)}
+                            required
+                            className="h-9 text-xs bg-white/5"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Max Total Redemptions (blank = unlimited)</Label>
+                          <Input type="number" min="1" value={newCouponTotalLimit} onChange={(e) => setNewCouponTotalLimit(e.target.value)} className="h-9 text-xs bg-white/5" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Max Per Customer</Label>
+                          <Input type="number" min="1" value={newCouponPerUserLimit} onChange={(e) => setNewCouponPerUserLimit(e.target.value)} className="h-9 text-xs bg-white/5" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Min Purchase (INR)</Label>
+                          <Input type="number" min="0" value={newCouponMinPurchase} onChange={(e) => setNewCouponMinPurchase(e.target.value)} className="h-9 text-xs bg-white/5" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Max Discount Cap (INR, optional)</Label>
+                          <Input type="number" min="0" value={newCouponMaxDiscount} onChange={(e) => setNewCouponMaxDiscount(e.target.value)} className="h-9 text-xs bg-white/5" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Customer Eligibility</Label>
+                          <select
+                            value={newCouponSegment}
+                            onChange={(e) => setNewCouponSegment(e.target.value)}
+                            className="h-9 w-full rounded-md border border-white/15 bg-[#0F172A] px-2 text-xs"
+                          >
+                            <option value="all">All Eligible Customers</option>
+                            <option value="new_customers">New Customers Only</option>
+                            <option value="existing_customers">Existing Customers Only</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Discount Duration</Label>
+                          <select
+                            value={newCouponDuration}
+                            onChange={(e) => setNewCouponDuration(e.target.value)}
+                            className="h-9 w-full rounded-md border border-white/15 bg-[#0F172A] px-2 text-xs"
+                          >
+                            <option value="first_payment">First Billing Cycle Only</option>
+                            <option value="recurring">Recurring</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Start Date (optional)</Label>
+                          <Input type="datetime-local" value={newCouponStarts} onChange={(e) => setNewCouponStarts(e.target.value)} className="h-9 text-xs bg-white/5" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px]">Expiry Date (optional)</Label>
+                          <Input type="datetime-local" value={newCouponExpires} onChange={(e) => setNewCouponExpires(e.target.value)} className="h-9 text-xs bg-white/5" />
+                        </div>
+                        <div className="space-y-1 sm:col-span-2">
+                          <Label className="text-[11px]">Public Promotional Description</Label>
+                          <Input value={newCouponPublicDesc} onChange={(e) => setNewCouponPublicDesc(e.target.value)} placeholder="Limited-time launch discount" className="h-9 text-xs bg-white/5" />
+                        </div>
+                      </div>
+
+                      {/* Live ₹499 Discount Preview */}
+                      <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                        <span className="text-cyan-200 font-medium">Live preview on ₹499 monthly plan:</span>
+                        <span>
+                          Original {formatCurrency(previewOrig, "INR")} − Discount {formatCurrency(previewDisc, "INR")} ={" "}
+                          <strong className="text-emerald-300">{formatCurrency(previewFinal, "INR")} payable</strong>
+                        </span>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setCouponModalOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button type="submit" size="sm" disabled={creatingCoupon}>
+                          {creatingCoupon && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
+                          {editingCouponId ? "Save Coupon" : "Create Coupon"}
+                        </Button>
+                      </div>
+                    </form>
+                  </div>
+                )}
+
+                {/* Redemption History Modal */}
+                {redemptionCoupon && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0B1220] text-[#F8FAFC] p-6 shadow-2xl space-y-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-base font-semibold">
+                            Redemption History — <span className="font-mono text-cyan-300">{redemptionCoupon.code}</span>
+                          </h3>
+                          <p className="text-xs text-slate-400">
+                            Verified successful redemptions linked to captured payments or complimentary entitlements
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={handleExportRedemptionsCsv} className="h-8 text-xs">
+                            Export CSV
                           </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          <Button variant="secondary" size="sm" onClick={() => setRedemptionCoupon(null)} className="h-8 text-xs">
+                            Close
+                          </Button>
+                        </div>
+                      </div>
+
+                      {loadingRedemptions ? (
+                        <div className="py-10 flex justify-center">
+                          <Loader2 className="size-6 animate-spin text-primary" />
+                        </div>
+                      ) : redemptions.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-slate-400">
+                          No verified redemptions recorded for {redemptionCoupon.code} yet.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead className="border-b border-white/10 text-left text-slate-400">
+                              <tr>
+                                <th className="py-2 pr-3">Customer</th>
+                                <th className="py-2 px-2">Original</th>
+                                <th className="py-2 px-2">Discount</th>
+                                <th className="py-2 px-2">Paid</th>
+                                <th className="py-2 px-2">Payment ID</th>
+                                <th className="py-2 px-2">Status</th>
+                                <th className="py-2 pl-2">Date</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/5 tabular-nums">
+                              {redemptions.map((r) => (
+                                <tr key={r.id}>
+                                  <td className="py-2 pr-3">
+                                    <div className="font-medium">{r.customer_name || "Customer"}</div>
+                                    <div className="text-[11px] text-slate-400">{r.customer_email}</div>
+                                  </td>
+                                  <td className="py-2 px-2">{formatCurrency(r.original_minor, r.currency)}</td>
+                                  <td className="py-2 px-2 text-emerald-400">-{formatCurrency(r.discount_minor, r.currency)}</td>
+                                  <td className="py-2 px-2 font-semibold">{formatCurrency(r.final_minor, r.currency)}</td>
+                                  <td className="py-2 px-2 font-mono text-[10px]">{r.provider_payment_id || "—"}</td>
+                                  <td className="py-2 px-2 capitalize">{r.payment_status}</td>
+                                  <td className="py-2 pl-2 text-[11px] text-slate-400">{new Date(r.redeemed_at).toLocaleString()}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {tab === "campaigns" && (() => {
             const totalActive = analytics.filter((a) => a.status === "active").length;

@@ -7,7 +7,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.admin_security import log_admin_action, require_admin
 from app.db.session import get_db
-from app.models.monetization import BillingSetting, Coupon, MarketingCampaign, UsageEvent
+from app.models.monetization import BillingSetting, Coupon, CouponRedemption, MarketingCampaign, UsageEvent
+from app.models.payment import Payment
 from app.models.plan import Plan
 from app.models.subscription import Subscription
 from app.models.tool import Tool
@@ -306,14 +307,44 @@ def admin_bulk_update_tool_limits(
 
 # -------------------- Coupons --------------------
 
+def _compute_coupon_status(c: Coupon, now: datetime) -> str:
+    if not c.is_active:
+        return "inactive"
+    starts = c.starts_at
+    if starts and not starts.tzinfo:
+        starts = starts.replace(tzinfo=timezone.utc)
+    expires = c.expires_at
+    if expires and not expires.tzinfo:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires and now >= expires:
+        return "expired"
+    if c.total_redemption_limit is not None and c.redemption_count >= c.total_redemption_limit:
+        return "exhausted"
+    if starts and now < starts:
+        return "scheduled"
+    return "active"
+
+
 @router.get("/coupons")
 def admin_list_coupons(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
     coupons = db.query(Coupon).order_by(Coupon.created_at.desc()).all()
+    redemptions = db.query(CouponRedemption).all()
+    stats: Dict[uuid.UUID, Dict[str, Any]] = {}
+    for r in redemptions:
+        st = stats.setdefault(r.coupon_id, {"discount_minor": 0, "revenue_minor": 0, "users": set(), "count": 0})
+        st["discount_minor"] += int(r.discount_minor or 0)
+        st["revenue_minor"] += int(r.final_minor or 0)
+        st["users"].add(r.user_id)
+        st["count"] += 1
+
     return [
         {
             "id": str(c.id),
             "name": c.name,
             "code": c.code,
+            "internal_description": c.internal_description,
+            "public_description": c.public_description,
             "discount_type": c.discount_type,
             "discount_value": int(c.discount_value),
             "currency": c.currency,
@@ -324,14 +355,61 @@ def admin_list_coupons(admin: User = Depends(require_admin), db: Session = Depen
             "total_redemption_limit": c.total_redemption_limit,
             "per_user_redemption_limit": c.per_user_redemption_limit,
             "redemption_count": c.redemption_count,
+            "verified_redemptions": stats.get(c.id, {}).get("count", 0),
+            "unique_customers": len(stats.get(c.id, {}).get("users", set())),
+            "total_discount_minor": stats.get(c.id, {}).get("discount_minor", 0),
+            "total_revenue_minor": stats.get(c.id, {}).get("revenue_minor", 0),
             "eligible_segment": c.eligible_segment,
             "duration": c.duration,
+            "is_stackable": bool(c.is_stackable),
             "is_active": c.is_active,
+            "status": _compute_coupon_status(c, now),
             "starts_at": c.starts_at.isoformat() if c.starts_at else None,
             "expires_at": c.expires_at.isoformat() if c.expires_at else None,
             "created_at": c.created_at.isoformat(),
         }
         for c in coupons
+    ]
+
+
+@router.get("/coupons/{coupon_id}/redemptions")
+def admin_coupon_redemptions(
+    coupon_id: uuid.UUID,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    coupon = db.query(Coupon).filter(Coupon.id == coupon_id).first()
+    if not coupon:
+        raise HTTPException(status_code=404, detail={"error": {"code": "COUPON_NOT_FOUND", "message": "Coupon not found."}})
+    rows = (
+        db.query(CouponRedemption, User.email, User.name, Payment, Subscription, Plan)
+        .join(User, CouponRedemption.user_id == User.id)
+        .outerjoin(Payment, CouponRedemption.payment_id == Payment.id)
+        .outerjoin(Subscription, CouponRedemption.subscription_id == Subscription.id)
+        .outerjoin(Plan, Subscription.plan_id == Plan.id)
+        .filter(CouponRedemption.coupon_id == coupon_id)
+        .order_by(CouponRedemption.redeemed_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id": str(r.id),
+            "coupon_code": coupon.code,
+            "customer_name": name,
+            "customer_email": email,
+            "plan_name": plan.name if plan else None,
+            "billing_interval": (sub.billing_interval if sub else None) or (pay.billing_interval if pay else None),
+            "original_minor": int(r.original_minor or 0),
+            "discount_minor": int(r.discount_minor or 0),
+            "final_minor": int(r.final_minor or 0),
+            "currency": r.currency,
+            "provider_order_id": pay.provider_order_id if pay else None,
+            "provider_payment_id": pay.provider_payment_id if pay else None,
+            "payment_status": pay.status if pay else "complimentary",
+            "subscription_expiry": sub.current_period_end.isoformat() if (sub and sub.current_period_end) else None,
+            "redeemed_at": r.redeemed_at.isoformat(),
+        }
+        for r, email, name, pay, sub, plan in rows
     ]
 
 
@@ -367,15 +445,109 @@ def admin_update_coupon(
     coupon = db.query(Coupon).filter(Coupon.id == coupon_id).first()
     if not coupon:
         raise HTTPException(status_code=404, detail={"error": {"code": "COUPON_NOT_FOUND", "message": "Coupon not found."}})
-    allowed = {"name", "is_active", "public_description", "internal_description", "total_redemption_limit", "per_user_redemption_limit", "expires_at"}
+    allowed = {
+        "name",
+        "internal_description",
+        "public_description",
+        "discount_type",
+        "discount_value",
+        "applicable_plans",
+        "applicable_intervals",
+        "min_purchase_minor",
+        "max_discount_minor",
+        "total_redemption_limit",
+        "per_user_redemption_limit",
+        "eligible_segment",
+        "duration",
+        "is_stackable",
+        "is_active",
+        "starts_at",
+        "expires_at",
+    }
     changes = {}
     for k, v in payload.items():
-        if k in allowed:
-            setattr(coupon, k, v)
-            changes[k] = v
+        if k not in allowed:
+            continue
+        if k in ("starts_at", "expires_at") and isinstance(v, str) and v:
+            v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        elif k in ("starts_at", "expires_at") and v == "":
+            v = None
+        setattr(coupon, k, v)
+        changes[k] = str(v) if isinstance(v, datetime) else v
     db.commit()
     log_admin_action(db, admin, "update_coupon", "coupon", str(coupon.id), changes, request)
     return {"id": str(coupon.id), "status": "updated"}
+
+
+@router.post("/coupons/{coupon_id}/duplicate", status_code=status.HTTP_201_CREATED)
+def admin_duplicate_coupon(
+    coupon_id: uuid.UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    src = db.query(Coupon).filter(Coupon.id == coupon_id).first()
+    if not src:
+        raise HTTPException(status_code=404, detail={"error": {"code": "COUPON_NOT_FOUND", "message": "Coupon not found."}})
+    suffix = uuid.uuid4().hex[:4].upper()
+    copy = Coupon(
+        name=f"{src.name} (Copy)",
+        code=f"{src.code[:55]}_{suffix}",
+        internal_description=src.internal_description,
+        public_description=src.public_description,
+        discount_type=src.discount_type,
+        discount_value=src.discount_value,
+        currency=src.currency,
+        applicable_plans=list(src.applicable_plans or []),
+        applicable_intervals=list(src.applicable_intervals or []),
+        min_purchase_minor=src.min_purchase_minor,
+        max_discount_minor=src.max_discount_minor,
+        total_redemption_limit=src.total_redemption_limit,
+        per_user_redemption_limit=src.per_user_redemption_limit,
+        eligible_segment=src.eligible_segment,
+        duration=src.duration,
+        is_stackable=src.is_stackable,
+        is_active=False,  # starts inactive for review
+        starts_at=src.starts_at,
+        expires_at=src.expires_at,
+    )
+    db.add(copy)
+    db.commit()
+    db.refresh(copy)
+    log_admin_action(db, admin, "duplicate_coupon", "coupon", str(copy.id), {"source_id": str(src.id)}, request)
+    return {"id": str(copy.id), "code": copy.code}
+
+
+@router.delete("/coupons/{coupon_id}")
+def admin_delete_unused_coupon(
+    coupon_id: uuid.UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Only allows deleting unused coupons; coupons with redemptions must be disabled/preserved."""
+    coupon = db.query(Coupon).filter(Coupon.id == coupon_id).first()
+    if not coupon:
+        raise HTTPException(status_code=404, detail={"error": {"code": "COUPON_NOT_FOUND", "message": "Coupon not found."}})
+    has_redemptions = (
+        coupon.redemption_count > 0
+        or db.query(CouponRedemption).filter(CouponRedemption.coupon_id == coupon_id).count() > 0
+        or db.query(Payment).filter(Payment.coupon_id == coupon_id).count() > 0
+    )
+    if has_redemptions:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": {
+                    "code": "COUPON_HAS_REDEMPTIONS",
+                    "message": "This coupon has historical payments or redemptions and cannot be deleted. Disable it instead.",
+                }
+            },
+        )
+    db.delete(coupon)
+    db.commit()
+    log_admin_action(db, admin, "delete_coupon", "coupon", str(coupon_id), {"code": coupon.code}, request)
+    return {"id": str(coupon_id), "status": "deleted"}
 
 
 # -------------------- Campaigns & Analytics --------------------
