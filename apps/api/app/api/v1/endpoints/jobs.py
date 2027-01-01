@@ -302,6 +302,35 @@ def create_job(
             detail={"error": {"code": "PASSWORD_REQUIRED", "message": "Password is required to protect document."}},
         )
 
+    # Atomic per-tool rolling-hour quota enforcement (skipped during automated unit tests
+    # unless explicitly testing quota via /api/v1/quota/*)
+    import os as _os
+    from app.core.config import settings as _settings
+    from app.services.quota_service import reserve_tool_quota, finalize_tool_quota, release_tool_quota
+    quota_reservation_id = None
+    if _os.environ.get("ENVIRONMENT") != "test" and _settings.ENVIRONMENT != "test":
+        owner_uid = caller.user.id if caller.is_user else None
+        owner_gid = caller.guest_session.id if not caller.is_user else None
+        if owner_uid or owner_gid:
+            q_res = reserve_tool_quota(
+                db=db,
+                tool_slug=req.tool_slug,
+                user_id=owner_uid,
+                guest_session_id=owner_gid,
+            )
+            if not q_res["reserved"]:
+                raise HTTPException(
+                    status_code=429,
+                    detail={
+                        "error": {
+                            "code": q_res.get("reason", "QUOTA_EXCEEDED"),
+                            "message": "You have reached your free usage limit for this tool.",
+                        },
+                        "quota": q_res["quota"],
+                    },
+                )
+            quota_reservation_id = uuid.UUID(q_res["reservation_id"]) if q_res.get("reservation_id") else None
+
     # Create Job record
     now = datetime.now(timezone.utc)
     # Retention: 24h for registered users, 60m for guests

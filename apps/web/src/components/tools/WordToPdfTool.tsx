@@ -331,7 +331,7 @@ export function WordToPdfTool() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {item.stage}
-                          {item.error ? ` â€” ${item.error}` : ""}
+                          {item.error ? ` — ${item.error}` : ""}
                         </p>
                       </div>
                       {item.stage === "Completed" && item.downloadUrl ? (
@@ -428,8 +428,8 @@ export function WordToPdfTool() {
                             : "text-muted-foreground"
                         )}
                       >
-                        {item.stage} â€¢ {formatBytes(item.file.size)}
-                        {item.error ? ` â€” ${item.error}` : ""}
+                        {item.stage} • {formatBytes(item.file.size)}
+                        {item.error ? ` — ${item.error}` : ""}
                       </p>
                     </div>
                   </div>
@@ -602,7 +602,7 @@ export function WordToPdfTool() {
                             </span>
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                               <span>{formatBytes(item.file.size)}</span>
-                              <span>â€¢</span>
+                              <span>•</span>
                               <span
                                 className={cn(
                                   "font-medium",
@@ -681,7 +681,7 @@ export function WordToPdfTool() {
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="size-4 text-emerald-600" />
                     <span>
-                      {completedCount} ready{failedItems.length > 0 ? ` â€¢ ${failedItems.length} failed` : ""}
+                      {completedCount} ready{failedItems.length > 0 ? ` • ${failedItems.length} failed` : ""}
                     </span>
                   </div>
 
@@ -760,7 +760,7 @@ export function WordToPdfTool() {
 
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <Shield className="size-3.5 text-emerald-600 shrink-0" />
-                  Isolated server conversion â€¢ 60-minute auto-purge.
+                  Isolated server conversion • 60-minute auto-purge.
                 </span>
               </div>
             </CardContent>

@@ -12,6 +12,18 @@ app = FastAPI(
     redoc_url=f"{settings.API_V1_STR}/redoc",
 )
 
+# Ensure explicit UTF-8 charset on JSON/text responses
+@app.middleware("http")
+async def ensure_utf8_charset(request, call_next):
+    response = await call_next(request)
+    content_type = response.headers.get("content-type", "")
+    if content_type == "application/json":
+        response.headers["content-type"] = "application/json; charset=utf-8"
+    elif content_type.startswith("text/") and "charset=" not in content_type.lower():
+        response.headers["content-type"] = f"{content_type}; charset=utf-8"
+    return response
+
+
 # CORS configuration
 if settings.ALLOWED_ORIGINS:
     app.add_middleware(
@@ -73,6 +85,42 @@ def on_startup():
                     conn.execute(text("ALTER TABLE user_sessions ADD COLUMN remember_me BOOLEAN NOT NULL DEFAULT 0"))
                 if "last_active_at" not in sess_cols:
                     conn.execute(text("ALTER TABLE user_sessions ADD COLUMN last_active_at DATETIME"))
+        if "plans" in insp.get_table_names():
+            p_cols = {c["name"] for c in insp.get_columns("plans")}
+            with engine.begin() as conn:
+                if "description" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN description TEXT"))
+                if "monthly_price_minor" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN monthly_price_minor INTEGER"))
+                if "quarterly_price_minor" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN quarterly_price_minor INTEGER"))
+                if "annual_price_minor" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN annual_price_minor INTEGER"))
+                if "features" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN features JSON"))
+                if "trial_days" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN trial_days INTEGER NOT NULL DEFAULT 0"))
+                if "sort_order" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"))
+                if "is_recommended" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN is_recommended BOOLEAN NOT NULL DEFAULT 0"))
+                if "is_public" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN is_public BOOLEAN NOT NULL DEFAULT 1"))
+                if "is_archived" not in p_cols:
+                    conn.execute(text("ALTER TABLE plans ADD COLUMN is_archived BOOLEAN NOT NULL DEFAULT 0"))
+        if "tools" in insp.get_table_names():
+            t_cols = {c["name"] for c in insp.get_columns("tools")}
+            with engine.begin() as conn:
+                if "free_hourly_limit" not in t_cols:
+                    conn.execute(text("ALTER TABLE tools ADD COLUMN free_hourly_limit INTEGER NOT NULL DEFAULT 4"))
+                if "pro_hourly_limit" not in t_cols:
+                    conn.execute(text("ALTER TABLE tools ADD COLUMN pro_hourly_limit INTEGER"))
+                if "batch_limit" not in t_cols:
+                    conn.execute(text("ALTER TABLE tools ADD COLUMN batch_limit INTEGER NOT NULL DEFAULT 1"))
+                if "concurrent_job_limit" not in t_cols:
+                    conn.execute(text("ALTER TABLE tools ADD COLUMN concurrent_job_limit INTEGER NOT NULL DEFAULT 2"))
+                if "priority" not in t_cols:
+                    conn.execute(text("ALTER TABLE tools ADD COLUMN priority INTEGER NOT NULL DEFAULT 0"))
 
     # Ensure storage root exists
     os.makedirs(settings.STORAGE_ROOT, exist_ok=True)

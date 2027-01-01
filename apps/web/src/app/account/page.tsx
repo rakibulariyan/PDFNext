@@ -31,8 +31,9 @@ import {
 import { useAuth } from "@/components/auth/AuthContext";
 import { GoogleLogo } from "@/components/auth/GoogleLogo";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
+import { AccountUsageSection } from "@/components/quota/AccountUsageSection";
 import type { SessionItem } from "@/components/auth/types";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 interface SubscriptionData {
   id: string;
@@ -503,26 +504,29 @@ function AccountContent() {
 
       {/* Usage & Limits */}
       {activeTab === "usage" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Usage &amp; Limits</CardTitle>
-            <CardDescription className="text-xs">Your current plan limits across browser and server engines</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div className="rounded-lg border border-border p-4 space-y-1">
-              <span className="text-muted-foreground">Max Server Upload</span>
-              <p className="text-xl font-semibold tabular-nums">{isPro ? "200 MB" : "40 MB"}</p>
-            </div>
-            <div className="rounded-lg border border-border p-4 space-y-1">
-              <span className="text-muted-foreground">Temporary Retention</span>
-              <p className="text-xl font-semibold tabular-nums">{isPro ? "24 hrs" : "60 min"}</p>
-            </div>
-            <div className="rounded-lg border border-border p-4 space-y-1">
-              <span className="text-muted-foreground">Priority Processing</span>
-              <p className="text-xl font-semibold">{isPro ? "Enabled" : "Standard"}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Usage &amp; Limits</CardTitle>
+              <CardDescription className="text-xs">Your current plan limits across browser and server engines</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div className="rounded-lg border border-border p-4 space-y-1">
+                <span className="text-muted-foreground">Max Server Upload</span>
+                <p className="text-xl font-semibold tabular-nums">{isPro ? "200 MB" : "40 MB"}</p>
+              </div>
+              <div className="rounded-lg border border-border p-4 space-y-1">
+                <span className="text-muted-foreground">Temporary Retention</span>
+                <p className="text-xl font-semibold tabular-nums">{isPro ? "24 hrs" : "60 min"}</p>
+              </div>
+              <div className="rounded-lg border border-border p-4 space-y-1">
+                <span className="text-muted-foreground">Priority Processing</span>
+                <p className="text-xl font-semibold">{isPro ? "Enabled" : "Standard"}</p>
+              </div>
+            </CardContent>
+          </Card>
+          <AccountUsageSection isPro={isPro} />
+        </div>
       )}
 
       {/* Subscription & Billing */}
@@ -590,7 +594,7 @@ function AccountContent() {
                     <div key={p.id} className="flex items-center justify-between py-2.5">
                       <div>
                         <p className="font-medium tabular-nums">
-                          {(p.amount_minor / 100).toFixed(2)} {p.currency}
+                          {formatCurrency(p.amount_minor, p.currency)}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
                           {new Date(p.created_at).toLocaleDateString()}

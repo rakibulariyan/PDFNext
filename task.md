@@ -378,6 +378,19 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] Backend tests: `pytest tests/test_auth.py tests/test_auth_full.py tests/test_admin.py tests/test_security_audit.py` (30/30 passed).
   - [x] Frontend checks: `tsc --noEmit` (0 errors).
 
+- [x] Subscription, Pricing, Usage Limits, Coupons & Marketing (`feature/subscription-monetization`):
+  - [x] Fixed all 33 UTF-8/CP1252 mojibake files (including triple-encoded `₹` in `legal.ts`), added `formatCurrency` (`Intl.NumberFormat`), added FastAPI `charset=utf-8` middleware, and added `apps/web/scripts/test-encoding.mjs`.
+  - [x] Extended `plans` & `tools` and added `usage_events`, `coupons`, `coupon_claims`, `coupon_redemptions`, `marketing_campaigns`, `campaign_events`, and `billing_settings` (Alembic migration `e2f5b8a1c9d3`).
+  - [x] Built atomic rolling 60-minute per-tool quota service (`quota_service.py`), minor-unit coupon engine (`coupon_service.py`), and campaign targeting/analytics service (`marketing_service.py`).
+  - [x] Added `/api/v1/quota/*`, `/api/v1/coupons/*`, `/api/v1/marketing/*`, and admin-only `/api/v1/admin/plans|tool-limits|coupons|campaigns|marketing/analytics|billing-settings|subscriptions/grant`.
+  - [x] Built dynamic `/pricing` page with Monthly/Annual switch & coupon validation, `UsageBadge`, `UsageLimitModal` (server-synced `HH:MM:SS` countdown), `AccountUsageSection`, `MarketingPopupManager` (active-time 120s trigger, 24h cooldown), and Admin `MonetizationPanel`.
+  - [x] Phase 3: Mounted `<UsageBadge>` across all 23 `/tools/[slug]` pages, added `useToolQuota`, enforced quota in `POST /api/v1/jobs`, and wired `MergePdfTool` & `ServerJobTool`.
+  - [x] Phase 4: Built full Admin Plan CRUD & complimentary subscription grant UI (`AdminPlansManager.tsx`).
+  - [x] Phase 6: Added `page_count`, `returning_visitor`, `exit_intent`, `on_limit_reached`, `after_operation` triggers, expiration countdown, and `/pricing` active promo banner.
+  - [x] Phase 7: Added `GET /api/v1/billing/tax-preview`, `GET /api/v1/billing/payments/{id}/invoice`, lazy `razorpay-checkout.ts` modal loader, and GST breakdown on `/pricing`.
+  - [x] Phase 8: Added date-range filtering (`All Time`, `7d`, `30d`) to marketing campaign analytics.
+  - [x] Documented in `docs/SUBSCRIPTIONS.md` and `docs/MARKETING.md`.
+
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.
 - Production-ready for deployment on Ubuntu 24.04 LTS (aaPanel / Supervisor / Nginx).

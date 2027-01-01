@@ -49,7 +49,7 @@ export function AboutContent() {
             >
               <div className="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/20 text-xs font-mono font-semibold text-[#2563EB] dark:text-blue-400">
                 <Layers className="size-3.5" />
-                <span>PDFNext Â· A BarakWebsoft Product</span>
+                <span>PDFNext · A BarakWebsoft Product</span>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#161616] dark:text-white leading-[1.12]">
@@ -92,7 +92,7 @@ export function AboutContent() {
                         Document Architecture
                       </p>
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                        Browser-First Â· Isolated Server
+                        Browser-First · Isolated Server
                       </p>
                     </div>
                   </div>
@@ -164,7 +164,7 @@ export function AboutContent() {
           </motion.div>
         </section>
 
-        {/* 3. Founder Section â€“ Rakibul Ariyan */}
+        {/* 3. Founder Section – Rakibul Ariyan */}
         <section className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
           <FounderProfile founder={FOUNDER_PROFILE} />
         </section>

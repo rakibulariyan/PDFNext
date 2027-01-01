@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Admin Portal â€” PDFNext",
+  title: "Admin Portal — PDFNext",
   robots: { index: false, follow: false },
 };
 

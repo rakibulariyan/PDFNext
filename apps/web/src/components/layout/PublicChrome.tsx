@@ -5,6 +5,7 @@ import { AmbientBackdrop } from "@/components/layout/AmbientBackdrop";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { BackToTopButton } from "@/components/layout/BackToTopButton";
+import { MarketingPopupManager } from "@/components/marketing/MarketingPopupManager";
 
 export function PublicChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -21,6 +22,7 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
       <main className="flex-1 relative z-10">{children}</main>
       <Footer />
       <BackToTopButton />
+      <MarketingPopupManager />
     </>
   );
 }

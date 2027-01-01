@@ -4,7 +4,7 @@ import { TOOLS } from "@/config/tools";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
-  title: `All ${TOOLS.length} PDF Tools â€” Convert, Edit, Merge & Secure | PDFNext`,
+  title: `All ${TOOLS.length} PDF Tools — Convert, Edit, Merge & Secure | PDFNext`,
   description:
     "Browse every PDFNext tool in one place. Convert to and from PDF (PNG, JPG, Word, PowerPoint, Excel, HTML), merge, split, compress, edit, and protect PDFs.",
   alternates: {

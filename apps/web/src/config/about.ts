@@ -40,7 +40,7 @@ export const FOUNDER_PROFILE: FounderInfo = {
     "Rakibul Ariyan is a full-stack developer, technology creator and entrepreneur with a strong interest in building practical digital products.",
     "As the founder of BarakWebsoft, he works across web development, software engineering, digital platforms and product development.",
     "Over time, he has worked on a variety of websites, applications and digital solutions, focusing on turning ideas into useful products.",
-    "PDFNext is part of that journey â€” built around a simple belief that technology should make everyday work easier, faster and more accessible.",
+    "PDFNext is part of that journey — built around a simple belief that technology should make everyday work easier, faster and more accessible.",
     "He continues to explore, develop and improve digital products with a focus on functionality, usability and thoughtful engineering.",
   ],
   // Only verified profile URLs are included here

@@ -6,6 +6,7 @@ import { TOOLS } from "@/config/tools";
 import { getCanonicalUrl, TOOL_SEO_PROFILES } from "@/config/seo";
 import { TOOL_VISUALS } from "@/components/tools/tool-icons";
 import { ToolSeoContent } from "@/components/tools/ToolSeoContent";
+import { UsageBadge } from "@/components/quota/UsageBadge";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { MergePdfTool } from "@/components/tools/MergePdfTool";
@@ -278,6 +279,7 @@ export default function ToolPage({ params }: ToolPageProps) {
               Server Engine • 60 Min Auto-Purge
             </Badge>
           )}
+          <UsageBadge toolSlug={tool.slug} />
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">

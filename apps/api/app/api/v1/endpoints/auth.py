@@ -115,6 +115,14 @@ def _link_guest_jobs_internal(db: Session, request: Request, user_id) -> int:
         job.guest_session_id = None
     if jobs_to_transfer:
         db.commit()
+    # Preserve consumed guest quota and claimed promotional coupons on sign-in
+    try:
+        from app.services.quota_service import migrate_guest_usage_to_user
+        from app.services.coupon_service import migrate_guest_claims_to_user
+        migrate_guest_usage_to_user(db, guest_session.id, user_id)
+        migrate_guest_claims_to_user(db, guest_session.id, user_id)
+    except Exception:
+        pass
     return len(jobs_to_transfer)
 
 

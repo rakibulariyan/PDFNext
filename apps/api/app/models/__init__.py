@@ -22,6 +22,15 @@ from app.models.auth_extensions import (
     AuthLoginActivity,
     OAuthState,
 )
+from app.models.monetization import (
+    UsageEvent,
+    Coupon,
+    CouponClaim,
+    CouponRedemption,
+    MarketingCampaign,
+    CampaignEvent,
+    BillingSetting,
+)
 
 __all__ = [
     "GuestSession",
@@ -47,4 +56,11 @@ __all__ = [
     "PasswordResetToken",
     "AuthLoginActivity",
     "OAuthState",
+    "UsageEvent",
+    "Coupon",
+    "CouponClaim",
+    "CouponRedemption",
+    "MarketingCampaign",
+    "CampaignEvent",
+    "BillingSetting",
 ]

@@ -23,6 +23,8 @@ import { Progress } from "@/components/ui/progress";
 import { Dropzone } from "./Dropzone";
 import { formatBytes } from "@/lib/utils";
 import { ProcessingResultScreen } from "./ProcessingResultScreen";
+import { UsageLimitModal } from "@/components/quota/UsageLimitModal";
+import { useToolQuota } from "@/components/quota/useToolQuota";
 
 interface ServerJobToolProps {
   toolSlug: string;
@@ -64,6 +66,13 @@ export function ServerJobTool({
   toolName,
   maxSizeMB,
 }: ServerJobToolProps) {
+  const {
+    quota,
+    limitModalOpen,
+    setLimitModalOpen,
+    refreshQuota,
+    showLimitFromPayload,
+  } = useToolQuota(toolSlug);
   const [file, setFile] = useState<File | null>(null);
   const [htmlInputMode, setHtmlInputMode] = useState<"file" | "markup">("file");
   const [htmlMarkup, setHtmlMarkup] = useState(
@@ -182,6 +191,13 @@ export function ServerJobTool({
 
       if (!jobRes.ok) {
         const errData = await jobRes.json().catch(() => ({}));
+        if (jobRes.status === 429) {
+          showLimitFromPayload(errData?.detail?.quota);
+          setIsProcessing(false);
+          setProgress(0);
+          setStatusMessage("");
+          return;
+        }
         throw new Error(errData?.detail?.error?.message || "Failed to create processing job.");
       }
 
@@ -212,6 +228,7 @@ export function ServerJobTool({
                   : "Processing complete!"
               );
               setHasDownload(true);
+              refreshQuota();
             } else if (data.status === "failed") {
               cleanupPolling();
               setIsProcessing(false);
@@ -571,6 +588,12 @@ export function ServerJobTool({
           </CardContent>
         </Card>
       )}
+      <UsageLimitModal
+        open={limitModalOpen}
+        quota={quota}
+        onOpenChange={setLimitModalOpen}
+        onQuotaReset={refreshQuota}
+      />
     </div>
   );
 }
