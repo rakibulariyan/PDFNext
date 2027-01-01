@@ -10,11 +10,15 @@ from app.models.plan import Plan
 from app.models.subscription import Subscription
 from app.models.payment import Payment
 from app.schemas.billing import (
+    CreateOrderRequest,
+    CreateOrderResponse,
     CreateSubscriptionRequest,
     CreateSubscriptionResponse,
     SubscriptionResponse,
     PaymentResponse,
     PlanResponse,
+    VerifyPaymentRequest,
+    VerifyPaymentResponse,
 )
 from app.services.coupon_service import (
     compute_plan_price_minor,
@@ -22,12 +26,195 @@ from app.services.coupon_service import (
     validate_and_compute_discount,
 )
 from app.services.razorpay import (
+    create_razorpay_order,
     create_razorpay_subscription,
     cancel_razorpay_subscription,
+    verify_payment_signature,
 )
 from app.api.v1.endpoints.plans import ensure_default_plans
 
 router = APIRouter()
+
+@router.post("/create-order", response_model=CreateOrderResponse, status_code=status.HTTP_201_CREATED)
+def create_order(
+    req: CreateOrderRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Creates a Razorpay Standard Checkout order (minimum 100 paise).
+    When plan_code is provided, computes the authoritative price server-side
+    from the Plan record (and optional coupon).
+    """
+    import razorpay.errors as rzp_errors
+
+    currency = (req.currency or "INR").upper()[:3]
+    amount_minor: Optional[int] = req.amount
+
+    if req.plan_code:
+        ensure_default_plans(db)
+        plan = db.query(Plan).filter(Plan.code == req.plan_code, Plan.is_active.is_(True)).first()
+        if not plan:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": {"code": "PLAN_NOT_FOUND", "message": "The requested plan does not exist."}},
+            )
+        billing_interval = (req.billing_interval or "month").lower()
+        amount_minor = compute_plan_price_minor(plan, billing_interval)
+        currency = (plan.currency or currency).upper()[:3]
+        if req.coupon_code:
+            try:
+                coupon_info = validate_and_compute_discount(
+                    db=db,
+                    code=req.coupon_code,
+                    plan=plan,
+                    billing_interval=billing_interval,
+                    user_id=current_user.id,
+                )
+                amount_minor = int(coupon_info["final_minor"])
+            except ValueError as exc:
+                msg = str(exc)
+                code, human = msg.split(":", 1) if ":" in msg else ("COUPON_INVALID", msg)
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail={"error": {"code": code.strip(), "message": human.strip()}},
+                )
+
+    if amount_minor is None or amount_minor < 100:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "INVALID_AMOUNT",
+                    "message": "Order amount must be at least 100 paise.",
+                }
+            },
+        )
+
+    try:
+        rzp_order = create_razorpay_order(
+            amount=int(amount_minor),
+            currency=currency,
+            receipt=req.receipt,
+            notes={"user_id": str(current_user.id)},
+        )
+    except rzp_errors.BadRequestError as exc:
+        err_msg = str(exc).strip() or "Invalid order request."
+        if "authentication" in err_msg.lower() or "auth" in err_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={
+                    "error": {
+                        "code": "RAZORPAY_AUTH_FAILED",
+                        "message": "Payment gateway authentication failed.",
+                    }
+                },
+            )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "error": {
+                    "code": "RAZORPAY_ORDER_FAILED",
+                    "message": "Could not create payment order with gateway.",
+                }
+            },
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "error": {
+                    "code": "RAZORPAY_ORDER_FAILED",
+                    "message": "Could not create payment order with gateway.",
+                }
+            },
+        )
+
+    order_id = str(rzp_order["id"])
+    order_amount = int(rzp_order["amount"])
+    order_currency = str(rzp_order["currency"])
+    order_receipt = rzp_order.get("receipt")
+
+    payment = Payment(
+        user_id=current_user.id,
+        provider="razorpay",
+        provider_order_id=order_id,
+        amount_minor=order_amount,
+        currency=order_currency,
+        status="created",
+    )
+    db.add(payment)
+    db.commit()
+
+    return CreateOrderResponse(
+        order_id=order_id,
+        amount=order_amount,
+        currency=order_currency,
+        key_id=settings.RAZORPAY_KEY_ID,
+        receipt=order_receipt,
+    )
+
+
+@router.post("/verify-payment", response_model=VerifyPaymentResponse)
+def verify_payment(
+    req: VerifyPaymentRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Verifies Razorpay Standard Checkout payment signature using
+    HMAC-SHA256(order_id + "|" + payment_id, KEY_SECRET).
+    Does NOT mark payment as paid on mismatch or missing fields.
+    """
+    order_id = (req.razorpay_order_id or "").strip()
+    payment_id = (req.razorpay_payment_id or "").strip()
+    signature = (req.razorpay_signature or "").strip()
+
+    if not order_id or not payment_id or not signature:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "MISSING_PAYMENT_FIELDS",
+                    "message": "razorpay_order_id, razorpay_payment_id, and razorpay_signature are required.",
+                }
+            },
+        )
+
+    if not verify_payment_signature(order_id=order_id, payment_id=payment_id, signature=signature):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "INVALID_SIGNATURE",
+                    "message": "Payment signature verification failed. Payment was not marked as paid.",
+                }
+            },
+        )
+
+    payment = (
+        db.query(Payment)
+        .filter(
+            Payment.provider == "razorpay",
+            Payment.provider_order_id == order_id,
+            Payment.user_id == current_user.id,
+        )
+        .order_by(Payment.created_at.desc())
+        .first()
+    )
+    if payment and payment.status != "captured":
+        payment.provider_payment_id = payment_id
+        payment.status = "captured"
+        db.commit()
+
+    return VerifyPaymentResponse(
+        status="success",
+        verified=True,
+        order_id=order_id,
+        payment_id=payment_id,
+        message="Payment verified successfully.",
+    )
+
 
 @router.post("/subscriptions", response_model=CreateSubscriptionResponse, status_code=status.HTTP_201_CREATED)
 def create_subscription(

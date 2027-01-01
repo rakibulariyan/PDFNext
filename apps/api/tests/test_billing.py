@@ -14,6 +14,12 @@ from app.services.entitlements import get_user_entitlements
 def generate_razorpay_signature(raw_body: bytes, secret: str) -> str:
     return hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
 
+
+@pytest.fixture(autouse=True)
+def _use_mock_razorpay_in_unit_tests(monkeypatch):
+    """Keep billing unit tests deterministic without hitting live Razorpay APIs."""
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "rzp_test_placeholder")
+
 def test_get_plans(client: TestClient):
     res = client.get("/api/v1/plans")
     assert res.status_code == 200

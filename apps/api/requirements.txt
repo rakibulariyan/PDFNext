@@ -27,3 +27,4 @@ pillow>=10.0.0,<14.0.0
 pdf2docx>=0.5.8,<1.0.0
 PyMuPDF>=1.24.0,<3.0.0
 pdfservices-sdk==4.2.0
+razorpay>=2.0.0,<3.0.0

@@ -3,7 +3,82 @@ import hashlib
 import uuid
 from typing import Dict, Any, Optional
 import httpx
+import razorpay
 from app.core.config import settings
+
+
+def _get_razorpay_client() -> razorpay.Client:
+    return razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
+
+
+def is_placeholder_key(key_id: Optional[str] = None) -> bool:
+    kid = key_id if key_id is not None else settings.RAZORPAY_KEY_ID
+    return not kid or kid == "rzp_test_placeholder"
+
+
+def verify_payment_signature(
+    order_id: str,
+    payment_id: str,
+    signature: str,
+    key_secret: Optional[str] = None,
+) -> bool:
+    """
+    Verifies Razorpay Standard Checkout HMAC-SHA256 signature:
+    HMAC-SHA256(order_id + "|" + payment_id, KEY_SECRET)
+    using constant-time comparison.
+    """
+    secret = key_secret if key_secret is not None else settings.RAZORPAY_KEY_SECRET
+    if not secret or not order_id or not payment_id or not signature:
+        return False
+
+    payload = f"{order_id}|{payment_id}".encode("utf-8")
+    computed = hmac.new(
+        secret.encode("utf-8"),
+        payload,
+        hashlib.sha256,
+    ).hexdigest()
+
+    return hmac.compare_digest(computed, signature)
+
+
+def create_razorpay_order(
+    amount: int,
+    currency: str = "INR",
+    receipt: Optional[str] = None,
+    notes: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """
+    Creates a payment order via Razorpay Orders API (POST https://api.razorpay.com/v1/orders).
+    Requires amount in minor units (paise) >= 100.
+    """
+    if not isinstance(amount, int) or amount < 100:
+        raise ValueError("Order amount must be at least 100 paise.")
+
+    currency_code = (currency or "INR").upper()[:3]
+    receipt_id = (receipt or f"rcpt_{uuid.uuid4().hex[:16]}")[:40]
+
+    if is_placeholder_key():
+        mock_order_id = f"order_mock_{uuid.uuid4().hex[:14]}"
+        return {
+            "id": mock_order_id,
+            "entity": "order",
+            "amount": amount,
+            "currency": currency_code,
+            "receipt": receipt_id,
+            "status": "created",
+        }
+
+    client = _get_razorpay_client()
+    payload: Dict[str, Any] = {
+        "amount": amount,
+        "currency": currency_code,
+        "receipt": receipt_id,
+    }
+    if notes:
+        payload["notes"] = notes
+
+    return client.order.create(data=payload)
+
 
 def verify_webhook_signature(raw_body: bytes, signature: str, webhook_secret: Optional[str] = None) -> bool:
     """

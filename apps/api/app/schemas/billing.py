@@ -66,3 +66,34 @@ class PaymentResponse(BaseModel):
     status: str
     invoice_number: Optional[str] = None
     created_at: datetime
+
+
+class CreateOrderRequest(BaseModel):
+    amount: Optional[int] = None
+    currency: str = "INR"
+    receipt: Optional[str] = None
+    plan_code: Optional[str] = None
+    billing_interval: Optional[str] = "month"
+    coupon_code: Optional[str] = None
+
+
+class CreateOrderResponse(BaseModel):
+    order_id: str
+    amount: int
+    currency: str
+    key_id: str
+    receipt: Optional[str] = None
+
+
+class VerifyPaymentRequest(BaseModel):
+    razorpay_order_id: Optional[str] = None
+    razorpay_payment_id: Optional[str] = None
+    razorpay_signature: Optional[str] = None
+
+
+class VerifyPaymentResponse(BaseModel):
+    status: str
+    verified: bool
+    order_id: str
+    payment_id: str
+    message: str
