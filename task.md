@@ -395,3 +395,16 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.
 - Production-ready for deployment on Ubuntu 24.04 LTS (aaPanel / Supervisor / Nginx).
+
+
+- [x] Phase Admin-Auth Redesign — Metallic Glassmorphism Admin Authentication, Recovery & TOTP Challenge:
+  - [x] Backend HMAC-signed MFA challenge token (`create_admin_mfa_token` / `verify_admin_mfa_token`) and `POST /api/v1/admin/auth/2fa/challenge`.
+  - [x] Admin-only password recovery endpoints: `POST /api/v1/admin/auth/forgot-password`, `POST /api/v1/admin/auth/reset-password/validate`, `POST /api/v1/admin/auth/reset-password` (reusing `PasswordResetToken`, `AuthLoginActivity`, `AdminAuditLog`, and `dispatch_smtp_email`).
+  - [x] Anti-enumeration generic responses, single-use hashed tokens, max 30m TTL, full session revocation on reset, TOTP 2FA preserved on reset, CSRF origin checks.
+  - [x] Branded admin password reset & changed email templates in `auth_emails.py`.
+  - [x] Metallic glassmorphism `AdminAuthBackdrop.tsx` (CSS orbs, grid, tilted glass planes, subtle particles, desktop pointer parallax, `prefers-reduced-motion`).
+  - [x] Accessible 6-digit `AdminOtpInput.tsx` (auto-focus, paste support, keyboard navigation, error shake).
+  - [x] Redesigned `/admin/login` (login, MFA challenge, forgot password, email sent views, Caps Lock detection, password eye toggle, inline validation, duplicate-submit lock, `name@company.com` placeholder).
+  - [x] Dedicated `/admin/reset-password` page (validating, invalid/expired, form with live strength meter & Caps Lock, success views).
+  - [x] Automated pytest suite `tests/test_admin_auth_redesign.py` + `test_admin.py` + `test_auth.py` + `test_auth_full.py`: 27 passed.
+  - [x] Frontend `tsc --noEmit`: 0 errors.

@@ -219,6 +219,145 @@
     0 0 0 1px rgba(59, 130, 246, 0.12);
 }
 
+/* ==========================================================================
+   PDFNext Metallic Glassmorphism Admin Authentication
+   ========================================================================== */
+.admin-auth-bg {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.10), transparent 45%),
+    radial-gradient(circle at 80% 15%, rgba(14, 165, 233, 0.10), transparent 42%),
+    linear-gradient(145deg, #EEF3FB 0%, #E6EEF9 50%, #F1F5FC 100%);
+}
+
+.dark .admin-auth-bg {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(37, 99, 235, 0.22), transparent 42%),
+    radial-gradient(circle at 82% 20%, rgba(34, 211, 238, 0.12), transparent 38%),
+    radial-gradient(circle at 50% 90%, rgba(30, 64, 175, 0.18), transparent 48%),
+    linear-gradient(160deg, #040812 0%, #081020 48%, #0B1324 100%);
+}
+
+.admin-auth-grid {
+  background-size: 40px 40px;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 45%, #000 20%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 45%, #000 20%, transparent 100%);
+}
+
+.dark .admin-auth-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+}
+
+.admin-auth-card {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(241, 246, 255, 0.72) 100%
+  );
+  backdrop-filter: blur(26px) saturate(140%);
+  -webkit-backdrop-filter: blur(26px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 24px 60px -18px rgba(15, 23, 42, 0.16),
+    0 4px 16px -4px rgba(37, 99, 235, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.16);
+}
+
+.dark .admin-auth-card {
+  background: linear-gradient(
+    145deg,
+    rgba(17, 25, 42, 0.78) 0%,
+    rgba(10, 16, 30, 0.84) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    0 28px 70px -18px rgba(2, 6, 23, 0.82),
+    0 0 0 1px rgba(56, 189, 248, 0.06),
+    inset 0 1px 0 rgba(226, 232, 240, 0.14),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.5);
+}
+
+.admin-auth-btn {
+  background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 52%, #0284C7 100%);
+  box-shadow:
+    0 10px 24px -8px rgba(37, 99, 235, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 160ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.admin-auth-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    0 14px 30px -8px rgba(37, 99, 235, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.admin-auth-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+@keyframes admin-orb-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -16px, 0) scale(1.04);
+  }
+}
+
+@keyframes admin-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(0, -18px, 0);
+    opacity: 0.62;
+  }
+}
+
+@keyframes admin-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+.admin-orb-slow {
+  animation: admin-orb-drift 18s ease-in-out infinite;
+}
+
+.admin-orb-slow-alt {
+  animation: admin-orb-drift 22s ease-in-out infinite reverse;
+}
+
+.admin-particle {
+  animation: admin-float var(--dur, 12s) ease-in-out var(--delay, 0s) infinite;
+}
+
+.admin-shake {
+  animation: admin-shake 320ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-orb-slow,
+  .admin-orb-slow-alt,
+  .admin-particle,
+  .admin-shake {
+    animation: none !important;
+  }
+  .admin-auth-btn,
+  .admin-parallax-layer {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glass-interactive,
   .glass-interactive:hover {

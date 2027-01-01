@@ -188,3 +188,95 @@ def send_password_changed_email(
         text_body=text_body,
         template_identifier="auth_password_changed",
     )
+
+
+def send_admin_password_reset_email(
+    db: Session,
+    recipient_email: str,
+    name: Optional[str],
+    raw_token: str,
+    ttl_minutes: int = 30,
+) -> Tuple[bool, str, Optional[str]]:
+    """Sends a branded PDFNext administrator password reset link via configured SMTP."""
+    reset_url = f"{_app_base_url()}/admin/reset-password?token={raw_token}"
+    display_name = html.escape((name or "Administrator").strip() or "Administrator")
+
+    subject = "Reset your PDFNext Administrator password"
+    body_html = f"""
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#0F172A;">Administrator password reset</h1>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#475569;">
+        Hi {display_name}, a password reset was requested for your PDFNext Administration console account. Use the secure button below to choose a new password.
+      </p>
+      <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#475569;">
+        This single-use link expires in <strong>{ttl_minutes} minutes</strong>. Completing the reset will revoke all active sessions and keep any configured two-factor authentication (TOTP) active.
+      </p>
+      <p style="margin:0;font-size:12px;line-height:1.6;color:#64748B;">
+        If you did not request this reset, you can safely ignore this email — your password and MFA settings remain unchanged.<br />
+        <a href="{html.escape(reset_url, quote=True)}" style="color:#2563EB;word-break:break-all;">{html.escape(reset_url)}</a>
+      </p>
+    """
+    html_body = _wrap_auth_email(
+        title=subject,
+        preheader="Single-use password reset link for PDFNext Administration.",
+        body_html=body_html,
+        cta_label="Reset admin password",
+        cta_url=reset_url,
+    )
+    text_body = (
+        f"Hi {name or 'Administrator'},\n\n"
+        f"A password reset was requested for your PDFNext Administration account.\n"
+        f"Reset your password by visiting:\n{reset_url}\n\n"
+        f"This single-use link expires in {ttl_minutes} minutes.\n"
+        "Completing the reset will sign out all existing sessions. Any configured TOTP 2FA remains active.\n\n"
+        "If you did not request this reset, you can ignore this email.\n\n"
+        "— PDFNext Security"
+    )
+    return dispatch_smtp_email(
+        db=db,
+        recipient_email=recipient_email,
+        subject=subject,
+        html_body=html_body,
+        text_body=text_body,
+        template_identifier="admin_password_reset",
+    )
+
+
+def send_admin_password_changed_email(
+    db: Session,
+    recipient_email: str,
+    name: Optional[str],
+) -> Tuple[bool, str, Optional[str]]:
+    """Sends a security notice when an administrator password is reset."""
+    display_name = html.escape((name or "Administrator").strip() or "Administrator")
+    subject = "PDFNext Administrator password changed"
+    body_html = f"""
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#0F172A;">Administrator password updated</h1>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#475569;">
+        Hi {display_name}, the password for your PDFNext Administration account was just reset and all previous active sessions have been revoked.
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#64748B;">
+        Your two-factor authentication (TOTP) configuration was preserved. If you did not authorize this reset, rotate credentials immediately and review the Security Audit Log.
+      </p>
+    """
+    html_body = _wrap_auth_email(
+        title=subject,
+        preheader="Security notice: your PDFNext Administrator password was reset.",
+        body_html=body_html,
+        cta_label="Open Admin Sign In",
+        cta_url=f"{_app_base_url()}/admin/login",
+    )
+    text_body = (
+        f"Hi {name or 'Administrator'},\n\n"
+        "The password for your PDFNext Administration account was just reset and all active sessions were revoked.\n"
+        "Your TOTP 2FA configuration was preserved.\n"
+        "If you did not authorize this change, rotate credentials immediately.\n\n"
+        "— PDFNext Security"
+    )
+    return dispatch_smtp_email(
+        db=db,
+        recipient_email=recipient_email,
+        subject=subject,
+        html_body=html_body,
+        text_body=text_body,
+        template_identifier="admin_password_changed",
+    )

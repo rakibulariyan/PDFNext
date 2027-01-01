@@ -87,3 +87,21 @@ Every verification, reset, and password-changed email attempt is recorded in `no
 - Last-auth-method protection prevents disconnecting Google when no password is set.
 - Sensitive account actions enforce password verification or recent re-authentication.
 - No private account/auth/admin routes indexed (`robots: { index: false, follow: false }`).
+
+
+## Administrator Authentication & Recovery Flow
+
+Public user authentication (`pdfflow_session`) and administrator authentication (`pdfflow_admin_session`) remain strictly separated.
+
+### Endpoints (`/api/v1/admin/auth/*`)
+- `POST /api/v1/admin/auth/login` — Verifies admin email/password + CSRF origin. When `totp_enabled` is `true`, returns `{ mfa_required: true, mfa_token }` (5-minute HMAC-SHA256 signed token) without issuing a session cookie.
+- `POST /api/v1/admin/auth/2fa/challenge` — Verifies `mfa_token` and 6-digit TOTP code (`pyotp`), rate-limited, then issues `pdfflow_admin_session` (`auth_scope="admin"`).
+- `POST /api/v1/admin/auth/forgot-password` — Rate-limited, anti-enumeration generic response. For active `role="admin"` accounts, invalidates older unused tokens, stores only SHA-256 hash in `password_reset_tokens` (max 30-minute TTL), emails `/admin/reset-password?token=...`, and logs to `admin_audit_logs`.
+- `POST /api/v1/admin/auth/reset-password/validate` — Non-destructively validates whether a reset token is unused, unexpired, and belongs to an active admin.
+- `POST /api/v1/admin/auth/reset-password` — Enforces password strength, consumes token atomically, updates Argon2id hash, revokes all active sessions across all devices/scopes, preserves `totp_enabled`/`totp_secret`, sends security alert email, and logs to `admin_audit_logs`.
+- `POST /api/v1/admin/auth/logout` — Revokes the isolated admin session cookie.
+- `GET /api/v1/admin/auth/me` — Returns the authenticated admin user via `require_admin`.
+
+### Frontend Routes
+- `/admin/login` — Metallic glassmorphism login, 6-digit TOTP challenge, Forgot Password, and Email Sent views (`?view=forgot` opens recovery directly).
+- `/admin/reset-password` — Validates token on mount, renders Invalid/Expired, Reset Form (with live strength checklist & Caps Lock warning), and Success states.

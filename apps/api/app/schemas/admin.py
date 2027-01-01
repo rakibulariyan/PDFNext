@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import Optional, Dict, Any, List
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 class AdminDashboardStats(BaseModel):
     total_users: int
@@ -40,6 +40,29 @@ class TotpSetupResponse(BaseModel):
 
 class TotpVerifyRequest(BaseModel):
     code: str
+
+
+class AdminMfaChallengeRequest(BaseModel):
+    mfa_token: str = Field(..., min_length=16, max_length=512)
+    code: str = Field(..., min_length=6, max_length=12)
+
+
+class AdminForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class AdminResetTokenValidateRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+
+
+class AdminResetTokenValidateResponse(BaseModel):
+    valid: bool
+    message: str
+
+
+class AdminResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 class AdminAuditLogResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

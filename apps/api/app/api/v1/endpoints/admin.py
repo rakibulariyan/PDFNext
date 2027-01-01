@@ -1,35 +1,47 @@
 import os
+import secrets
 import shutil
 import uuid
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
 from app.core.config import settings
+from app.core.security import hash_token
 from app.core.auth_security import (
     ADMIN_COOKIE_NAME,
     check_rate_limit,
     create_user_session,
     get_admin_user_and_session,
     get_client_ip_hash,
+    hash_password,
     log_auth_activity,
     normalize_email,
     revoke_all_user_sessions,
+    validate_password_strength,
+    verify_csrf_origin,
     verify_password,
 )
 from app.db.session import get_db
 from app.models.user import User
-from app.models.auth_extensions import AuthLoginActivity, UserAuthAccount
+from app.models.auth_extensions import AuthLoginActivity, PasswordResetToken, UserAuthAccount
 from app.models.job import Job
 from app.models.tool import Tool
 from app.models.plan import Plan
 from app.models.subscription import Subscription
 from app.models.payment import Payment
 from app.models.admin_audit_log import AdminAuditLog
+from app.services.auth_emails import (
+    send_admin_password_changed_email,
+    send_admin_password_reset_email,
+)
 from app.services.storage import delete_storage_file
 from app.core.admin_security import (
     require_admin,
+    create_admin_mfa_token,
+    verify_admin_mfa_token,
     generate_totp_secret,
     get_totp_uri,
     verify_totp_code,
@@ -40,6 +52,11 @@ from app.schemas.billing import SubscriptionResponse, PaymentResponse
 from app.schemas.admin import (
     AdminDashboardStats,
     AdminAuthStatsResponse,
+    AdminForgotPasswordRequest,
+    AdminMfaChallengeRequest,
+    AdminResetPasswordRequest,
+    AdminResetTokenValidateRequest,
+    AdminResetTokenValidateResponse,
     AdminUserDetailItem,
     UpdateUserRequest,
     UpdateToolRequest,
@@ -67,8 +84,10 @@ def admin_login(
 ):
     """
     Dedicated admin authentication endpoint.
-    Issues isolated pdfflow_admin_session cookie with auth_scope='admin'.
+    Issues isolated pdfflow_admin_session cookie with auth_scope='admin',
+    or returns an MFA challenge when TOTP 2FA is enabled.
     """
+    verify_csrf_origin(request)
     ip_key = get_client_ip_hash(request) or "anon"
     email_clean = normalize_email(str(req.email))
     check_rate_limit(f"admin_login:{ip_key}", max_requests=8, window_seconds=300)
@@ -124,6 +143,26 @@ def admin_login(
             detail={"error": {"code": "INVALID_CREDENTIALS", "message": "Invalid administrator credentials."}},
         )
 
+    # Require TOTP 2FA challenge before granting admin session if enabled
+    if bool(user.totp_enabled) and user.totp_secret:
+        mfa_token = create_admin_mfa_token(str(user.id))
+        log_auth_activity(
+            db,
+            event_type="admin_2fa_challenge",
+            provider="email",
+            user_id=user.id,
+            email=email_clean,
+            request=request,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={
+                "mfa_required": True,
+                "mfa_token": mfa_token,
+                "message": "Enter the 6-digit verification code from your authenticator app.",
+            },
+        )
+
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
     create_user_session(db, user.id, request, response, remember_me=False, auth_scope="admin")
@@ -138,13 +177,360 @@ def admin_login(
     return user
 
 
+@router.post("/auth/2fa/challenge", response_model=UserResponse)
+def admin_2fa_challenge(
+    req: AdminMfaChallengeRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """
+    Completes administrator login by verifying the 6-digit TOTP code against
+    a short-lived HMAC-signed MFA challenge token.
+    """
+    verify_csrf_origin(request)
+    ip_key = get_client_ip_hash(request) or "anon"
+    check_rate_limit(f"admin_2fa:{ip_key}", max_requests=10, window_seconds=300)
+
+    user_id_str = verify_admin_mfa_token(req.mfa_token)
+    if not user_id_str:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "error": {
+                    "code": "MFA_TOKEN_EXPIRED",
+                    "message": "Your verification session has expired. Please sign in again.",
+                }
+            },
+        )
+
+    try:
+        uid = uuid.UUID(user_id_str)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"error": {"code": "MFA_TOKEN_INVALID", "message": "Invalid verification session."}},
+        )
+
+    user = db.query(User).filter(User.id == uid).first()
+    if (
+        not user
+        or user.role != "admin"
+        or user.status != "active"
+        or getattr(user, "deleted_at", None) is not None
+        or not user.totp_enabled
+        or not user.totp_secret
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"error": {"code": "MFA_TOKEN_INVALID", "message": "Invalid verification session."}},
+        )
+
+    code_clean = (req.code or "").replace(" ", "").replace("-", "").strip()
+    if not verify_totp_code(user.totp_secret, code_clean):
+        log_auth_activity(
+            db,
+            event_type="admin_login_failed",
+            provider="totp",
+            user_id=user.id,
+            email=user.email,
+            failure_reason="invalid_2fa_code",
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "error": {
+                    "code": "INVALID_2FA_CODE",
+                    "message": "Invalid or expired 6-digit verification code.",
+                }
+            },
+        )
+
+    user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+    create_user_session(db, user.id, request, response, remember_me=False, auth_scope="admin")
+    log_auth_activity(
+        db,
+        event_type="admin_login_success",
+        provider="totp",
+        user_id=user.id,
+        email=user.email,
+        request=request,
+    )
+    log_admin_action(
+        db=db,
+        admin_user=user,
+        action="admin_2fa_verified",
+        target_entity="user",
+        target_id=str(user.id),
+        changes={"auth_scope": "admin"},
+        request=request,
+    )
+    return user
+
+
+@router.post("/auth/forgot-password", response_model=MessageResponse)
+def admin_forgot_password(
+    req: AdminForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Initiates administrator password recovery.
+    Always returns a generic response to prevent administrator account enumeration.
+    """
+    verify_csrf_origin(request)
+    ip_key = get_client_ip_hash(request) or "anon"
+    email_clean = normalize_email(str(req.email))
+    check_rate_limit(f"admin_forgot_ip:{ip_key}", max_requests=5, window_seconds=300)
+    check_rate_limit(f"admin_forgot_email:{hash_token(email_clean)}", max_requests=3, window_seconds=600)
+
+    generic_msg = (
+        "If an active administrator account matches that email address, "
+        "a password reset link has been sent."
+    )
+
+    user = db.query(User).filter(User.email == email_clean).first()
+    if (
+        user
+        and user.role == "admin"
+        and user.status == "active"
+        and getattr(user, "deleted_at", None) is None
+    ):
+        now = datetime.now(timezone.utc)
+        # Invalidate any previously issued unused reset tokens
+        old_tokens = (
+            db.query(PasswordResetToken)
+            .filter(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+            )
+            .all()
+        )
+        for t in old_tokens:
+            t.used_at = now
+
+        ttl_minutes = min(max(int(getattr(settings, "AUTH_RESET_TOKEN_TTL_MINUTES", 30)), 10), 30)
+        raw_token = secrets.token_urlsafe(32)
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=hash_token(raw_token),
+                expires_at=now + timedelta(minutes=ttl_minutes),
+                created_at=now,
+            )
+        )
+        db.commit()
+
+        try:
+            send_admin_password_reset_email(db, user.email, user.name, raw_token, ttl_minutes=ttl_minutes)
+        except Exception:
+            pass
+
+        log_auth_activity(
+            db,
+            event_type="admin_password_reset_requested",
+            provider="email",
+            user_id=user.id,
+            email=email_clean,
+            request=request,
+        )
+        log_admin_action(
+            db=db,
+            admin_user=user,
+            action="admin_password_reset_requested",
+            target_entity="user",
+            target_id=str(user.id),
+            changes={"expires_in_minutes": ttl_minutes},
+            request=request,
+        )
+    else:
+        log_auth_activity(
+            db,
+            event_type="admin_password_reset_requested",
+            provider="email",
+            email=email_clean,
+            failure_reason="account_not_eligible",
+            request=request,
+        )
+
+    return MessageResponse(message=generic_msg, status="sent")
+
+
+@router.post("/auth/reset-password/validate", response_model=AdminResetTokenValidateResponse)
+def admin_validate_reset_token(
+    req: AdminResetTokenValidateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Checks whether an administrator reset token is unused, unexpired, and valid."""
+    ip_key = get_client_ip_hash(request) or "anon"
+    check_rate_limit(f"admin_reset_validate:{ip_key}", max_requests=20, window_seconds=300)
+
+    token_hash = hash_token(req.token.strip())
+    record = (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .first()
+    )
+    if not record:
+        return AdminResetTokenValidateResponse(
+            valid=False,
+            message="This password reset link is invalid or has already been used.",
+        )
+
+    now = datetime.now(timezone.utc)
+    expires_at = (
+        record.expires_at
+        if record.expires_at.tzinfo
+        else record.expires_at.replace(tzinfo=timezone.utc)
+    )
+    if expires_at <= now:
+        return AdminResetTokenValidateResponse(
+            valid=False,
+            message="This password reset link has expired. Please request a new one.",
+        )
+
+    user = db.query(User).filter(User.id == record.user_id).first()
+    if (
+        not user
+        or user.role != "admin"
+        or user.status != "active"
+        or getattr(user, "deleted_at", None) is not None
+    ):
+        return AdminResetTokenValidateResponse(
+            valid=False,
+            message="This password reset link is no longer valid.",
+        )
+
+    return AdminResetTokenValidateResponse(valid=True, message="Reset link is valid.")
+
+
+@router.post("/auth/reset-password", response_model=MessageResponse)
+def admin_reset_password(
+    req: AdminResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Completes administrator password recovery.
+    Invalidates the reset token, revokes all active sessions, and preserves TOTP 2FA.
+    """
+    verify_csrf_origin(request)
+    ip_key = get_client_ip_hash(request) or "anon"
+    check_rate_limit(f"admin_reset_submit:{ip_key}", max_requests=8, window_seconds=300)
+
+    strength_error = validate_password_strength(req.new_password)
+    if strength_error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": {"code": "WEAK_PASSWORD", "message": strength_error}},
+        )
+
+    token_hash = hash_token(req.token.strip())
+    record = (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .first()
+    )
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "RESET_TOKEN_INVALID",
+                    "message": "This password reset link is invalid or has already been used.",
+                }
+            },
+        )
+
+    now = datetime.now(timezone.utc)
+    expires_at = (
+        record.expires_at
+        if record.expires_at.tzinfo
+        else record.expires_at.replace(tzinfo=timezone.utc)
+    )
+    if expires_at <= now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "RESET_TOKEN_EXPIRED",
+                    "message": "This password reset link has expired. Please request a new one.",
+                }
+            },
+        )
+
+    user = db.query(User).filter(User.id == record.user_id).first()
+    if (
+        not user
+        or user.role != "admin"
+        or user.status != "active"
+        or getattr(user, "deleted_at", None) is not None
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "RESET_TOKEN_INVALID",
+                    "message": "This password reset link is invalid.",
+                }
+            },
+        )
+
+    # Consume token and update password (TOTP secret/enabled are explicitly preserved)
+    record.used_at = now
+    user.password_hash = hash_password(req.new_password)
+    db.commit()
+
+    # Invalidate every active session across all devices and scopes
+    revoked_count = revoke_all_user_sessions(db, user.id)
+
+    try:
+        send_admin_password_changed_email(db, user.email, user.name)
+    except Exception:
+        pass
+
+    log_auth_activity(
+        db,
+        event_type="admin_password_reset_completed",
+        provider="email",
+        user_id=user.id,
+        email=user.email,
+        request=request,
+    )
+    log_admin_action(
+        db=db,
+        admin_user=user,
+        action="admin_password_reset_completed",
+        target_entity="user",
+        target_id=str(user.id),
+        changes={"sessions_revoked": revoked_count, "totp_preserved": bool(user.totp_enabled)},
+        request=request,
+    )
+
+    return MessageResponse(
+        message="Your administrator password has been reset. All previous sessions have been signed out.",
+        status="success",
+    )
+
+
 @router.post("/auth/logout", response_model=MessageResponse)
 def admin_logout(
+    request: Request,
     response: Response,
     auth_data=Depends(get_admin_user_and_session),
     db: Session = Depends(get_db),
 ):
     """Revokes the isolated admin session cookie."""
+    verify_csrf_origin(request)
     _, session = auth_data
     session.revoked_at = datetime.now(timezone.utc)
     db.commit()

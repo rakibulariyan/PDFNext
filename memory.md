@@ -461,3 +461,11 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Added Alembic migration `f1a2b3c4d5e6` (`email_queue`, `email_preferences`, `email_suppressions`, `email_automation_rules`) and centralized `email_hub.py` wrapping SMTP + optional Resend HTTP API with unified responsive PDFNext HTML layout.
   - Wired non-blocking welcome, Pro activation, account status, and coupon claim emails; added token-based one-click `/unsubscribe`, Account `EmailPreferencesSection`, signed provider webhook handler, and Admin `EmailAutomationPanel` with mandatory rule protection.
   - Verified: `pytest tests/test_email_hub.py tests/test_monetization.py tests/test_auth_full.py tests/test_billing.py` (21/21 passed) and `tsc --noEmit` (0 errors). Documented in `docs/EMAIL.md`.
+
+
+- [2027-01-01] Admin Authentication Redesign completed:
+  - Reused existing `PasswordResetToken`, `AuthLoginActivity`, `AdminAuditLog`, `User.totp_secret`/`totp_enabled`, and `dispatch_smtp_email` (zero DB migrations, zero new tables).
+  - Enforced TOTP 2FA challenge on `/api/v1/admin/auth/login` when `totp_enabled` is true using a 5-minute HMAC-SHA256 signed challenge token (`POST /api/v1/admin/auth/2fa/challenge`); session cookie `pdfflow_admin_session` is only issued after valid TOTP verification.
+  - Added admin-only password recovery (`forgot-password`, `reset-password/validate`, `reset-password`) with anti-enumeration responses, single-use hashed tokens (max 30m TTL), full session revocation, and strict TOTP preservation.
+  - Built metallic glassmorphism `/admin/login` and `/admin/reset-password` with `AdminAuthBackdrop`, `AdminOtpInput`, Caps Lock detection, password visibility toggles, and full `prefers-reduced-motion` support.
+  - Verified: `pytest` (27 passed), `tsc --noEmit` (0 errors).
