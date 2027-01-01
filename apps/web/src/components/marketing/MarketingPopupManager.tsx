@@ -237,25 +237,27 @@ export function MarketingPopupManager() {
         body: JSON.stringify({ campaign_id: campaign.id, event_type: "cta_click" }),
       }).catch(() => {});
 
-      if (campaign.coupon_code) {
-        const res = await fetch("/api/v1/coupons/claim", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ code: campaign.coupon_code, campaign_id: campaign.id }),
-        });
-        if (res.ok) {
-          toast.success(`Offer ${campaign.coupon_code} claimed! It will be available at checkout.`);
-          fetch("/api/v1/marketing/events", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ campaign_id: campaign.id, event_type: "claim" }),
-          }).catch(() => {});
-        }
+      const res = await fetch(`/api/v1/marketing/campaigns/${campaign.id}/claim`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.detail?.error?.message || "This offer is no longer available.");
+        setOpen(false);
+        return;
+      }
+
+      if (data.coupon_code) {
+        toast.success(`Offer ${data.coupon_code} claimed and applied to pricing!`);
+      } else {
+        toast.success("Offer claimed!");
       }
       localStorage.setItem(getCooldownKey(campaign.id), String(Date.now()));
       setOpen(false);
+      if (data.redirect_url) {
+        window.location.assign(data.redirect_url);
+      }
     } finally {
       setClaiming(false);
     }

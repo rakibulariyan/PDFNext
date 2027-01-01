@@ -115,14 +115,23 @@ export interface AdminSubscriptionItem {
   id: string;
   user_id: string;
   user_email: string;
+  user_name?: string | null;
   plan_code: string;
   plan_name: string;
   amount_minor: number;
+  original_amount_minor?: number | null;
+  discount_minor?: number | null;
+  paid_amount_minor?: number | null;
+  coupon_code?: string | null;
+  billing_interval?: string | null;
+  source_type?: string | null;
+  auto_renew?: boolean | null;
   currency: string;
   provider: string;
   provider_subscription_id: string;
   status: string;
   cancel_at_period_end: boolean;
+  current_period_start?: string | null;
   current_period_end?: string | null;
   created_at: string;
 }
@@ -131,13 +140,49 @@ export interface AdminPaymentItem {
   id: string;
   user_id: string;
   user_email: string;
+  user_name?: string | null;
+  subscription_id?: string | null;
+  plan_code?: string | null;
+  plan_name?: string | null;
   provider: string;
+  provider_order_id?: string | null;
   provider_payment_id?: string | null;
+  original_amount_minor?: number | null;
+  discount_minor?: number | null;
+  tax_minor?: number | null;
   amount_minor: number;
   currency: string;
+  coupon_code?: string | null;
+  billing_interval?: string | null;
+  source_type?: string | null;
+  payment_method?: string | null;
   status: string;
+  verification_status?: string | null;
+  refund_amount_minor?: number | null;
+  refund_status?: string | null;
+  gateway_fee_minor?: number | null;
+  gateway_tax_minor?: number | null;
+  error_description?: string | null;
   invoice_number?: string | null;
+  captured_at?: string | null;
   created_at: string;
+}
+
+export interface AdminBillingSummary {
+  currency: string;
+  total_captured_revenue_minor: number;
+  gross_order_value_minor: number;
+  total_discounts_minor: number;
+  total_refunds_minor: number;
+  net_revenue_minor: number;
+  gateway_fees_minor: number;
+  gateway_taxes_minor: number;
+  avg_transaction_value_minor: number;
+  successful_payments: number;
+  pending_payments: number;
+  failed_payments: number;
+  complimentary_subscriptions: number;
+  mrr_minor: number;
 }
 
 export interface AdminSystemHealth {

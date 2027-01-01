@@ -54,9 +54,11 @@ from app.schemas.admin import (
     AdminAuthStatsResponse,
     AdminForgotPasswordRequest,
     AdminMfaChallengeRequest,
+    AdminRefundRequest,
     AdminResetPasswordRequest,
     AdminResetTokenValidateRequest,
     AdminResetTokenValidateResponse,
+    AdminSubscriptionActionRequest,
     AdminUserDetailItem,
     UpdateUserRequest,
     UpdateToolRequest,
@@ -1042,75 +1044,345 @@ def get_admin_analytics(
 @router.get("/subscriptions", response_model=List[AdminSubscriptionItem])
 def list_admin_subscriptions(
     skip: int = 0,
-    limit: int = 50,
+    limit: int = 100,
+    status_filter: Optional[str] = None,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """
-    Lists subscriptions with user email and plan metadata from PostgreSQL.
+    Lists subscriptions with full customer, plan, coupon, and source metadata from PostgreSQL.
     """
-    rows = (
-        db.query(Subscription, User.email, Plan)
+    q = (
+        db.query(Subscription, User.email, User.name, Plan)
         .join(User, Subscription.user_id == User.id)
         .join(Plan, Subscription.plan_id == Plan.id)
-        .order_by(Subscription.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
     )
+    if status_filter and status_filter != "all":
+        q = q.filter(Subscription.status == status_filter)
+    rows = q.order_by(Subscription.created_at.desc()).offset(skip).limit(limit).all()
     return [
         AdminSubscriptionItem(
             id=sub.id,
             user_id=sub.user_id,
             user_email=email,
+            user_name=name,
             plan_code=plan.code,
             plan_name=plan.name,
             amount_minor=plan.amount_minor,
+            original_amount_minor=sub.original_amount_minor if sub.original_amount_minor is not None else plan.amount_minor,
+            discount_minor=int(sub.discount_minor or 0),
+            paid_amount_minor=sub.paid_amount_minor,
+            coupon_code=sub.coupon_code,
+            billing_interval=sub.billing_interval or plan.billing_interval or "month",
+            source_type=sub.source_type or ("complimentary" if sub.provider in ("complimentary", "admin_grant") else ("coupon" if sub.provider == "coupon" else "razorpay_order")),
+            auto_renew=bool(sub.auto_renew),
             currency=plan.currency,
             provider=sub.provider,
             provider_subscription_id=sub.provider_subscription_id,
             status=sub.status,
             cancel_at_period_end=sub.cancel_at_period_end,
+            current_period_start=sub.current_period_start,
             current_period_end=sub.current_period_end,
             created_at=sub.created_at,
         )
-        for sub, email, plan in rows
+        for sub, email, name, plan in rows
+    ]
+
+
+@router.post("/subscriptions/{sub_id}/action")
+def admin_subscription_action(
+    sub_id: uuid.UUID,
+    req: AdminSubscriptionActionRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Performs audited extend, cancel, or revoke actions on a customer subscription."""
+    sub = db.query(Subscription).filter(Subscription.id == sub_id).first()
+    if not sub:
+        raise HTTPException(status_code=404, detail={"error": {"code": "SUBSCRIPTION_NOT_FOUND", "message": "Subscription not found."}})
+
+    now = datetime.now(timezone.utc)
+    action = (req.action or "").lower()
+    if action == "extend":
+        days = max(1, min(int(req.days or 30), 3650))
+        base_end = sub.current_period_end
+        if base_end and not base_end.tzinfo:
+            base_end = base_end.replace(tzinfo=timezone.utc)
+        start_from = base_end if (base_end and base_end > now) else now
+        sub.current_period_end = start_from + timedelta(days=days)
+        if not sub.current_period_start:
+            sub.current_period_start = now
+        if sub.status in ("expired", "cancelled", "created"):
+            sub.status = "active"
+        sub.updated_at = now
+    elif action == "cancel":
+        sub.status = "cancelled"
+        sub.auto_renew = False
+        sub.cancel_at_period_end = True
+        sub.updated_at = now
+    elif action == "revoke":
+        sub.status = "revoked"
+        sub.auto_renew = False
+        sub.current_period_end = now
+        sub.updated_at = now
+    else:
+        raise HTTPException(status_code=400, detail={"error": {"code": "INVALID_ACTION", "message": "Action must be extend, cancel, or revoke."}})
+
+    db.commit()
+    log_admin_action(
+        db=db,
+        admin_user=admin,
+        action=f"subscription_{action}",
+        target_entity="subscription",
+        target_id=str(sub.id),
+        changes={"action": action, "days": req.days, "reason": req.reason, "new_status": sub.status},
+        request=request,
+    )
+    return {"id": str(sub.id), "status": sub.status, "current_period_end": sub.current_period_end}
+
+
+@router.get("/billing/summary")
+def get_admin_billing_summary(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns authoritative revenue and transaction KPIs (captured payments only)."""
+    from app.services.billing_sync import compute_billing_summary
+    return compute_billing_summary(db)
+
+
+@router.get("/customers/search")
+def search_admin_customers(
+    q: str = "",
+    limit: int = 20,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Searchable customer lookup by name or email for admin subscription grants."""
+    safe_limit = max(1, min(limit, 50))
+    query = db.query(User).filter(User.deleted_at.is_(None))
+    term = (q or "").strip()
+    if term:
+        like_term = f"%{term}%"
+        query = query.filter((User.email.ilike(like_term)) | (User.name.ilike(like_term)))
+    users = query.order_by(User.created_at.desc()).limit(safe_limit).all()
+    return [
+        {
+            "id": str(u.id),
+            "email": u.email,
+            "name": u.name,
+            "status": u.status,
+            "role": u.role,
+        }
+        for u in users
     ]
 
 
 @router.get("/payments", response_model=List[AdminPaymentItem])
 def list_admin_payments(
     skip: int = 0,
-    limit: int = 50,
+    limit: int = 100,
+    status_filter: Optional[str] = None,
+    coupon_code: Optional[str] = None,
+    method: Optional[str] = None,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """
-    Lists payment transactions with user email from PostgreSQL.
+    Lists unified authoritative payment transactions with customer, plan, coupon,
+    discount, refund, and verification metadata from PostgreSQL.
     """
-    rows = (
-        db.query(Payment, User.email)
+    q = (
+        db.query(Payment, User.email, User.name, Subscription, Plan)
         .join(User, Payment.user_id == User.id)
-        .order_by(Payment.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
+        .outerjoin(Subscription, Payment.subscription_id == Subscription.id)
+        .outerjoin(Plan, Subscription.plan_id == Plan.id)
     )
+    if status_filter and status_filter != "all":
+        q = q.filter(Payment.status == status_filter)
+    if coupon_code:
+        q = q.filter(Payment.coupon_code.ilike(coupon_code.strip()))
+    if method and method != "all":
+        q = q.filter(Payment.payment_method == method.strip().lower())
+
+    rows = q.order_by(Payment.created_at.desc()).offset(skip).limit(limit).all()
     return [
         AdminPaymentItem(
             id=p.id,
             user_id=p.user_id,
             user_email=email,
+            user_name=name,
+            subscription_id=p.subscription_id,
+            plan_code=plan.code if plan else None,
+            plan_name=plan.name if plan else None,
             provider=p.provider,
+            provider_order_id=p.provider_order_id,
             provider_payment_id=p.provider_payment_id,
+            original_amount_minor=p.original_amount_minor if p.original_amount_minor is not None else p.amount_minor,
+            discount_minor=int(p.discount_minor or 0),
+            tax_minor=int(p.tax_minor or 0),
             amount_minor=p.amount_minor,
             currency=p.currency,
+            coupon_code=p.coupon_code or (sub.coupon_code if sub else None),
+            billing_interval=p.billing_interval or (sub.billing_interval if sub else None),
+            source_type=p.source_type or "order",
+            payment_method=p.payment_method,
             status=p.status,
+            verification_status=p.verification_status or "unverified",
+            refund_amount_minor=int(p.refund_amount_minor or 0),
+            refund_status=p.refund_status or "none",
+            gateway_fee_minor=p.gateway_fee_minor,
+            gateway_tax_minor=p.gateway_tax_minor,
+            error_description=p.error_description,
             invoice_number=p.invoice_number,
+            captured_at=p.captured_at,
             created_at=p.created_at,
         )
-        for p, email in rows
+        for p, email, name, sub, plan in rows
     ]
+
+
+@router.post("/payments/{payment_id}/reconcile")
+def admin_reconcile_payment(
+    payment_id: uuid.UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Queries the official Razorpay API and reconciles a payment record atomically."""
+    from app.services.billing_sync import reconcile_payment_with_razorpay
+
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail={"error": {"code": "PAYMENT_NOT_FOUND", "message": "Payment not found."}})
+
+    try:
+        result = reconcile_payment_with_razorpay(db, payment)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": {"code": "RAZORPAY_RECONCILE_FAILED", "message": f"Gateway verification failed: {str(exc)[:180]}"}},
+        )
+
+    log_admin_action(
+        db=db,
+        admin_user=admin,
+        action="reconcile_payment",
+        target_entity="payment",
+        target_id=str(payment.id),
+        changes=result,
+        request=request,
+    )
+    return result
+
+
+@router.post("/payments/reconcile-pending")
+def admin_reconcile_pending_payments(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Reconciles all pending/created live Razorpay payments against the official API."""
+    from app.services.billing_sync import reconcile_payment_with_razorpay
+
+    pending = (
+        db.query(Payment)
+        .filter(
+            Payment.provider == "razorpay",
+            Payment.status.in_(["created", "pending", "authorized"]),
+        )
+        .order_by(Payment.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    checked = 0
+    reconciled = 0
+    errors = 0
+    for pay in pending:
+        if not pay.provider_order_id and not pay.provider_payment_id:
+            continue
+        if (pay.provider_order_id or "").startswith("order_mock_"):
+            continue
+        checked += 1
+        try:
+            res = reconcile_payment_with_razorpay(db, pay)
+            if res.get("reconciled"):
+                reconciled += 1
+        except Exception:
+            errors += 1
+
+    log_admin_action(
+        db=db,
+        admin_user=admin,
+        action="reconcile_pending_payments",
+        target_entity="payment",
+        target_id="batch",
+        changes={"checked": checked, "reconciled": reconciled, "errors": errors},
+        request=request,
+    )
+    return {"checked": checked, "reconciled": reconciled, "errors": errors}
+
+
+@router.post("/payments/{payment_id}/refund")
+def admin_refund_payment(
+    payment_id: uuid.UUID,
+    req: AdminRefundRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Initiates a full or partial Razorpay refund with strict admin authorization & audit logging."""
+    from app.services.razorpay import create_razorpay_refund
+
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail={"error": {"code": "PAYMENT_NOT_FOUND", "message": "Payment not found."}})
+    if payment.status not in ("captured", "partially_refunded"):
+        raise HTTPException(status_code=400, detail={"error": {"code": "NOT_REFUNDABLE", "message": "Only captured payments can be refunded."}})
+    if not payment.provider_payment_id or payment.provider_payment_id.startswith("pay_mock_"):
+        raise HTTPException(status_code=400, detail={"error": {"code": "NO_LIVE_PAYMENT_ID", "message": "No live Razorpay payment ID is recorded for this transaction."}})
+
+    already_refunded = int(payment.refund_amount_minor or 0)
+    refundable = int(payment.amount_minor) - already_refunded
+    refund_amount = int(req.amount_minor) if req.amount_minor is not None else refundable
+    if refund_amount <= 0 or refund_amount > refundable:
+        raise HTTPException(status_code=400, detail={"error": {"code": "INVALID_REFUND_AMOUNT", "message": "Refund amount must be between 1 paise and the remaining refundable amount."}})
+
+    try:
+        rzp_ref = create_razorpay_refund(
+            payment_id=payment.provider_payment_id,
+            amount_minor=refund_amount,
+            notes={"reason": (req.reason or "Admin initiated refund")[:180], "admin_id": str(admin.id)},
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail={"error": {"code": "REFUND_FAILED", "message": f"Refund failed: {str(exc)[:180]}"}})
+
+    new_total_refund = already_refunded + refund_amount
+    payment.refund_amount_minor = new_total_refund
+    if new_total_refund >= int(payment.amount_minor):
+        payment.refund_status = "full"
+        payment.status = "refunded"
+    else:
+        payment.refund_status = "partial"
+        payment.status = "partially_refunded"
+    db.commit()
+
+    log_admin_action(
+        db=db,
+        admin_user=admin,
+        action="refund_payment",
+        target_entity="payment",
+        target_id=str(payment.id),
+        changes={"refund_id": rzp_ref.get("id"), "refund_amount_minor": refund_amount, "reason": req.reason},
+        request=request,
+    )
+    return {
+        "payment_id": str(payment.id),
+        "refund_id": rzp_ref.get("id"),
+        "refund_amount_minor": refund_amount,
+        "status": payment.status,
+    }
 
 
 @router.get("/system-health", response_model=AdminSystemHealthResponse)

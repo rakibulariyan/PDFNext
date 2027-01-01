@@ -61,13 +61,34 @@ interface CampaignRow {
 interface CampaignAnalyticsRow {
   campaign_id: string;
   name: string;
+  campaign_type?: string;
+  headline?: string;
+  description?: string | null;
+  discount_label?: string | null;
+  coupon_id?: string | null;
+  coupon_code?: string | null;
+  user_targeting?: string;
+  trigger_type?: string;
+  trigger_delay_seconds?: number;
+  dismissal_cooldown_hours?: number;
+  priority?: number;
+  auto_apply_discount?: boolean;
+  starts_at?: string | null;
+  expires_at?: string | null;
+  is_public?: boolean;
+  is_active?: boolean;
+  status?: string;
   impressions: number;
   dismissals: number;
   cta_clicks: number;
   claims: number;
   purchases: number;
+  claim_rate?: number;
   conversion_rate: number;
+  claim_to_purchase_rate?: number;
   revenue_minor: number;
+  refunds_minor?: number;
+  net_revenue_minor?: number;
   discount_minor: number;
 }
 
@@ -101,11 +122,21 @@ export function MonetizationPanel({ initialTab = "tool-limits" }: { initialTab?:
   const [newCouponValue, setNewCouponValue] = useState("20");
   const [creatingCoupon, setCreatingCoupon] = useState(false);
 
-  // Create campaign state
+  // Create / Edit campaign state
+  const [editingCampId, setEditingCampId] = useState<string | null>(null);
   const [newCampName, setNewCampName] = useState("");
   const [newCampHeadline, setNewCampHeadline] = useState("");
-  const [newCampLabel, setNewCampLabel] = useState("20% OFF");
-  const [newCampDelay, setNewCampDelay] = useState("120");
+  const [newCampDesc, setNewCampDesc] = useState("");
+  const [newCampCouponId, setNewCampCouponId] = useState("");
+  const [newCampType, setNewCampType] = useState("discount_popup");
+  const [newCampTargeting, setNewCampTargeting] = useState("free_and_guests");
+  const [newCampTrigger, setNewCampTrigger] = useState("time_on_site");
+  const [newCampDelay, setNewCampDelay] = useState("30");
+  const [newCampCooldown, setNewCampCooldown] = useState("24");
+  const [newCampPriority, setNewCampPriority] = useState("10");
+  const [newCampAutoApply, setNewCampAutoApply] = useState(true);
+  const [newCampStarts, setNewCampStarts] = useState("");
+  const [newCampExpires, setNewCampExpires] = useState("");
   const [creatingCamp, setCreatingCamp] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -199,35 +230,124 @@ export function MonetizationPanel({ initialTab = "tool-limits" }: { initialTab?:
     }
   };
 
-  const handleCreateCampaign = async (e: React.FormEvent) => {
+  const resetCampForm = () => {
+    setEditingCampId(null);
+    setNewCampName("");
+    setNewCampHeadline("");
+    setNewCampDesc("");
+    setNewCampCouponId("");
+    setNewCampType("discount_popup");
+    setNewCampTargeting("free_and_guests");
+    setNewCampTrigger("time_on_site");
+    setNewCampDelay("30");
+    setNewCampCooldown("24");
+    setNewCampPriority("10");
+    setNewCampAutoApply(true);
+    setNewCampStarts("");
+    setNewCampExpires("");
+  };
+
+  const handleSaveCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreatingCamp(true);
     try {
-      const res = await fetch("/api/v1/admin/campaigns", {
-        method: "POST",
+      const selectedCoupon = coupons.find((c) => c.id === newCampCouponId);
+      const derivedLabel = selectedCoupon
+        ? selectedCoupon.discount_type === "percentage"
+          ? `${selectedCoupon.discount_value}% OFF`
+          : selectedCoupon.discount_type === "fixed"
+          ? `₹${(selectedCoupon.discount_value / 100).toFixed(0)} OFF`
+          : "100% OFF"
+        : undefined;
+
+      const body = {
+        name: newCampName.trim(),
+        headline: newCampHeadline.trim(),
+        description: newCampDesc.trim() || null,
+        campaign_type: newCampType,
+        coupon_id: newCampCouponId || null,
+        discount_label: derivedLabel || null,
+        user_targeting: newCampTargeting,
+        trigger_type: newCampTrigger,
+        trigger_delay_seconds: Math.max(0, Number(newCampDelay) || 0),
+        dismissal_cooldown_hours: Math.max(0, Number(newCampCooldown) || 24),
+        priority: Number(newCampPriority) || 0,
+        auto_apply_discount: newCampAutoApply,
+        starts_at: newCampStarts ? new Date(newCampStarts).toISOString() : null,
+        expires_at: newCampExpires ? new Date(newCampExpires).toISOString() : null,
+        max_impressions_per_session: 1,
+        is_active: true,
+        is_public: true,
+      };
+
+      const url = editingCampId
+        ? `/api/v1/admin/campaigns/${editingCampId}`
+        : "/api/v1/admin/campaigns";
+      const res = await fetch(url, {
+        method: editingCampId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          name: newCampName.trim(),
-          headline: newCampHeadline.trim(),
-          discount_label: newCampLabel.trim() || undefined,
-          trigger_delay_seconds: Math.max(0, Number(newCampDelay) || 120),
-          dismissal_cooldown_hours: 24,
-          max_impressions_per_session: 1,
-          is_active: true,
-          is_public: true,
-        }),
+        body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error("Could not create campaign.");
-      toast.success("Campaign created.");
-      setNewCampName("");
-      setNewCampHeadline("");
+      if (!res.ok) throw new Error(editingCampId ? "Could not update campaign." : "Could not create campaign.");
+      toast.success(editingCampId ? "Campaign updated." : "Campaign launched.");
+      resetCampForm();
       loadAll();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Campaign creation failed.");
+      toast.error(err instanceof Error ? err.message : "Campaign save failed.");
     } finally {
       setCreatingCamp(false);
     }
+  };
+
+  const handleCampaignAction = async (
+    camp: CampaignAnalyticsRow,
+    action: "pause" | "resume" | "duplicate" | "archive"
+  ) => {
+    try {
+      let res: Response;
+      if (action === "pause" || action === "resume") {
+        res = await fetch(`/api/v1/admin/campaigns/${camp.campaign_id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ is_active: action === "resume", is_public: true }),
+        });
+      } else if (action === "duplicate") {
+        res = await fetch(`/api/v1/admin/campaigns/${camp.campaign_id}/duplicate`, {
+          method: "POST",
+          credentials: "include",
+        });
+      } else {
+        if (!window.confirm(`Archive campaign "${camp.name}"? Historical analytics will be preserved.`)) return;
+        res = await fetch(`/api/v1/admin/campaigns/${camp.campaign_id}`, {
+          method: "DELETE",
+          credentials: "include",
+        });
+      }
+      if (!res.ok) throw new Error(`Failed to ${action} campaign.`);
+      toast.success(`Campaign ${action} completed.`);
+      loadAll();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Action failed.");
+    }
+  };
+
+  const startEditCampaign = (a: CampaignAnalyticsRow) => {
+    setEditingCampId(a.campaign_id);
+    setNewCampName(a.name);
+    setNewCampHeadline(a.headline || "");
+    setNewCampDesc(a.description || "");
+    setNewCampCouponId(a.coupon_id || "");
+    setNewCampType(a.campaign_type || "discount_popup");
+    setNewCampTargeting(a.user_targeting || "free_and_guests");
+    setNewCampTrigger(a.trigger_type || "time_on_site");
+    setNewCampDelay(String(a.trigger_delay_seconds ?? 30));
+    setNewCampCooldown(String(a.dismissal_cooldown_hours ?? 24));
+    setNewCampPriority(String(a.priority ?? 10));
+    setNewCampAutoApply(a.auto_apply_discount ?? true);
+    setNewCampStarts(a.starts_at ? a.starts_at.slice(0, 16) : "");
+    setNewCampExpires(a.expires_at ? a.expires_at.slice(0, 16) : "");
   };
 
   const handleSaveBillingSettings = async (e: React.FormEvent) => {
@@ -415,85 +535,248 @@ export function MonetizationPanel({ initialTab = "tool-limits" }: { initialTab?:
             </div>
           )}
 
-          {tab === "campaigns" && (
-            <div className="space-y-5">
-              <form onSubmit={handleCreateCampaign} className="glass-surface rounded-[20px] p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Campaign Name</Label>
-                  <Input value={newCampName} onChange={(e) => setNewCampName(e.target.value)} placeholder="Pro Upgrade Offer" required className="h-9 text-xs" />
-                </div>
-                <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-[11px]">Popup Headline</Label>
-                  <Input value={newCampHeadline} onChange={(e) => setNewCampHeadline(e.target.value)} placeholder="Save 20% on PDFNext Pro" required className="h-9 text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px]">Delay (sec)</Label>
-                  <Input type="number" min="0" value={newCampDelay} onChange={(e) => setNewCampDelay(e.target.value)} className="h-9 text-xs" />
-                </div>
-                <Button type="submit" size="sm" disabled={creatingCamp} className="h-9 text-xs gap-1">
-                  <Plus className="size-3.5" />
-                  Launch
-                </Button>
-              </form>
-
-              <div className="glass-surface rounded-[20px] p-5 space-y-3 overflow-x-auto">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold flex items-center gap-1.5">
-                    <BarChart3 className="size-4 text-primary" />
-                    Live Campaign Analytics
-                  </h3>
-                  <div className="flex gap-1.5">
-                    {([null, 7, 30] as Array<number | null>).map((d) => (
-                      <Button
-                        key={d ?? "all"}
-                        type="button"
-                        size="sm"
-                        variant={analyticsDays === d ? "default" : "outline"}
-                        className="h-7 text-[11px] px-2.5"
-                        onClick={() => setAnalyticsDays(d)}
-                      >
-                        {d ? `Last ${d}d` : "All Time"}
-                      </Button>
-                    ))}
+          {tab === "campaigns" && (() => {
+            const totalActive = analytics.filter((a) => a.status === "active").length;
+            const totalImpr = analytics.reduce((s, a) => s + a.impressions, 0);
+            const totalClaims = analytics.reduce((s, a) => s + a.claims, 0);
+            const totalPurchases = analytics.reduce((s, a) => s + a.purchases, 0);
+            const totalRev = analytics.reduce((s, a) => s + a.revenue_minor, 0);
+            const totalDisc = analytics.reduce((s, a) => s + a.discount_minor, 0);
+            const overallConv = totalImpr > 0 ? ((totalPurchases / totalImpr) * 100).toFixed(2) : "0.00";
+            return (
+              <div className="space-y-5">
+                {/* 7 Summary KPI Cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Active</p>
+                    <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{totalActive}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Impressions</p>
+                    <p className="text-lg font-bold tabular-nums">{totalImpr}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Claims</p>
+                    <p className="text-lg font-bold tabular-nums text-cyan-600 dark:text-cyan-400">{totalClaims}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Purchases</p>
+                    <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{totalPurchases}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Conv. Rate</p>
+                    <p className="text-lg font-bold tabular-nums">{overallConv}%</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Revenue</p>
+                    <p className="text-lg font-bold tabular-nums">{formatCurrency(totalRev, "INR")}</p>
+                  </div>
+                  <div className="glass-surface rounded-[16px] p-3.5">
+                    <p className="text-[10px] uppercase text-muted-foreground">Discounts</p>
+                    <p className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">{formatCurrency(totalDisc, "INR")}</p>
                   </div>
                 </div>
-                <table className="w-full text-xs">
-                  <thead className="border-b border-border text-left text-muted-foreground">
-                    <tr>
-                      <th className="py-2 pr-3">Campaign</th>
-                      <th className="py-2 px-2">Impressions</th>
-                      <th className="py-2 px-2">Dismissals</th>
-                      <th className="py-2 px-2">Claims</th>
-                      <th className="py-2 px-2">Purchases</th>
-                      <th className="py-2 px-2">Conv. Rate</th>
-                      <th className="py-2 pl-2">Revenue</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {analytics.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="py-6 text-center text-muted-foreground">
-                          No marketing campaigns yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      analytics.map((a) => (
-                        <tr key={a.campaign_id}>
-                          <td className="py-2.5 pr-3 font-medium">{a.name}</td>
-                          <td className="py-2 px-2 tabular-nums">{a.impressions}</td>
-                          <td className="py-2 px-2 tabular-nums">{a.dismissals}</td>
-                          <td className="py-2 px-2 tabular-nums">{a.claims}</td>
-                          <td className="py-2 px-2 tabular-nums">{a.purchases}</td>
-                          <td className="py-2 px-2 tabular-nums">{a.conversion_rate}%</td>
-                          <td className="py-2 pl-2 tabular-nums">{formatCurrency(a.revenue_minor, "INR")}</td>
-                        </tr>
-                      ))
+
+                {/* Professional Create / Edit Campaign Form */}
+                <form onSubmit={handleSaveCampaign} className="glass-surface rounded-[20px] p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold">
+                      {editingCampId ? "Edit Marketing Campaign" : "Create Marketing Campaign"}
+                    </h3>
+                    {editingCampId && (
+                      <Button type="button" variant="ghost" size="sm" onClick={resetCampForm} className="h-7 text-xs">
+                        Cancel Edit
+                      </Button>
                     )}
-                  </tbody>
-                </table>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Campaign Name</Label>
+                      <Input value={newCampName} onChange={(e) => setNewCampName(e.target.value)} placeholder="Pro Launch Offer" required className="h-9 text-xs" />
+                    </div>
+                    <div className="space-y-1 lg:col-span-2">
+                      <Label className="text-[11px]">Popup Headline</Label>
+                      <Input value={newCampHeadline} onChange={(e) => setNewCampHeadline(e.target.value)} placeholder="Upgrade to PDFNext Pro today" required className="h-9 text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Linked Coupon (drives badge %)</Label>
+                      <select
+                        value={newCampCouponId}
+                        onChange={(e) => setNewCampCouponId(e.target.value)}
+                        className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="">No linked coupon</option>
+                        {coupons.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.code} ({c.discount_type === "percentage" ? `${c.discount_value}%` : c.discount_type})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1 lg:col-span-2">
+                      <Label className="text-[11px]">Description</Label>
+                      <Input value={newCampDesc} onChange={(e) => setNewCampDesc(e.target.value)} placeholder="Unlock priority processing, 200 MB uploads & Advanced OCR." className="h-9 text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Target Audience</Label>
+                      <select
+                        value={newCampTargeting}
+                        onChange={(e) => setNewCampTargeting(e.target.value)}
+                        className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="free_and_guests">Free Users &amp; Guests</option>
+                        <option value="guests_only">Guests Only</option>
+                        <option value="registered_only">Registered Free Users</option>
+                        <option value="all">All Eligible Users</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Trigger Type</Label>
+                      <select
+                        value={newCampTrigger}
+                        onChange={(e) => setNewCampTrigger(e.target.value)}
+                        className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="time_on_site">Time on Site</option>
+                        <option value="exit_intent">Exit Intent (Desktop)</option>
+                        <option value="page_count">Page Count</option>
+                        <option value="after_operation">After PDF Operation</option>
+                        <option value="on_limit_reached">On Limit Reached</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Delay (sec)</Label>
+                      <Input type="number" min="0" value={newCampDelay} onChange={(e) => setNewCampDelay(e.target.value)} className="h-9 text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Cooldown (hours)</Label>
+                      <Input type="number" min="0" value={newCampCooldown} onChange={(e) => setNewCampCooldown(e.target.value)} className="h-9 text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">Start Date (optional)</Label>
+                      <Input type="datetime-local" value={newCampStarts} onChange={(e) => setNewCampStarts(e.target.value)} className="h-9 text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">End Date (optional)</Label>
+                      <Input type="datetime-local" value={newCampExpires} onChange={(e) => setNewCampExpires(e.target.value)} className="h-9 text-xs" />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                      <input type="checkbox" checked={newCampAutoApply} onChange={(e) => setNewCampAutoApply(e.target.checked)} />
+                      Auto-apply linked coupon on pricing page
+                    </label>
+                    <Button type="submit" size="sm" disabled={creatingCamp} className="h-9 text-xs gap-1.5 px-4">
+                      {creatingCamp ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                      {editingCampId ? "Save Changes" : "Launch Campaign"}
+                    </Button>
+                  </div>
+                </form>
+
+                {/* Campaign Management & Analytics Table */}
+                <div className="glass-surface rounded-[20px] p-5 space-y-3 overflow-x-auto">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold flex items-center gap-1.5">
+                      <BarChart3 className="size-4 text-primary" />
+                      Campaign Management &amp; Live Analytics
+                    </h3>
+                    <div className="flex gap-1.5">
+                      {([null, 7, 30, 90] as Array<number | null>).map((d) => (
+                        <Button
+                          key={d ?? "all"}
+                          type="button"
+                          size="sm"
+                          variant={analyticsDays === d ? "default" : "outline"}
+                          className="h-7 text-[11px] px-2.5"
+                          onClick={() => setAnalyticsDays(d)}
+                        >
+                          {d ? `Last ${d}d` : "All Time"}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-border text-left text-muted-foreground">
+                      <tr>
+                        <th className="py-2 pr-3">Campaign</th>
+                        <th className="py-2 px-2">Coupon / Badge</th>
+                        <th className="py-2 px-2">Status</th>
+                        <th className="py-2 px-2">Impr.</th>
+                        <th className="py-2 px-2">Claims</th>
+                        <th className="py-2 px-2">Purchases</th>
+                        <th className="py-2 px-2">Conv.</th>
+                        <th className="py-2 px-2">Revenue</th>
+                        <th className="py-2 pl-2 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {analytics.length === 0 ? (
+                        <tr>
+                          <td colSpan={9} className="py-6 text-center text-muted-foreground">
+                            No marketing campaigns yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        analytics.map((a) => (
+                          <tr key={a.campaign_id}>
+                            <td className="py-2.5 pr-3">
+                              <div className="font-medium">{a.name}</div>
+                              <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">{a.headline}</div>
+                            </td>
+                            <td className="py-2 px-2">
+                              <div className="flex flex-col gap-0.5">
+                                {a.coupon_code && (
+                                  <span className="font-mono text-[10px] text-cyan-600 dark:text-cyan-400">{a.coupon_code}</span>
+                                )}
+                                <span className="text-[10px] text-muted-foreground">{a.discount_label || "—"}</span>
+                              </div>
+                            </td>
+                            <td className="py-2 px-2">
+                              <Badge
+                                variant={a.status === "active" ? "default" : "secondary"}
+                                className="text-[10px] capitalize"
+                              >
+                                {a.status || (a.is_active ? "active" : "paused")}
+                              </Badge>
+                            </td>
+                            <td className="py-2 px-2 tabular-nums">{a.impressions}</td>
+                            <td className="py-2 px-2 tabular-nums">{a.claims}</td>
+                            <td className="py-2 px-2 tabular-nums text-emerald-600 dark:text-emerald-400">{a.purchases}</td>
+                            <td className="py-2 px-2 tabular-nums">{a.conversion_rate}%</td>
+                            <td className="py-2 px-2 tabular-nums">{formatCurrency(a.revenue_minor, "INR")}</td>
+                            <td className="py-2 pl-2 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => startEditCampaign(a)}>
+                                  Edit
+                                </Button>
+                                {a.status === "active" ? (
+                                  <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleCampaignAction(a, "pause")}>
+                                    Pause
+                                  </Button>
+                                ) : a.status !== "archived" ? (
+                                  <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleCampaignAction(a, "resume")}>
+                                    Resume
+                                  </Button>
+                                ) : null}
+                                <Button variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleCampaignAction(a, "duplicate")}>
+                                  Duplicate
+                                </Button>
+                                {a.status !== "archived" && (
+                                  <Button variant="outline" size="sm" className="h-7 px-2 text-[10px] text-red-600 dark:text-red-400" onClick={() => handleCampaignAction(a, "archive")}>
+                                    Archive
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {tab === "billing-settings" && settings && (
             <form onSubmit={handleSaveBillingSettings} className="glass-surface rounded-[20px] p-5 space-y-4 max-w-xl">

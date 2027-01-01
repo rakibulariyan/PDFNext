@@ -25,6 +25,7 @@ from app.services.coupon_service import (
     finalize_coupon_redemption,
     validate_and_compute_discount,
 )
+from app.services.billing_sync import finalize_captured_payment, interval_to_days
 from app.services.razorpay import (
     create_razorpay_order,
     create_razorpay_subscription,
@@ -53,6 +54,10 @@ def create_order(
 
     selected_plan: Optional[Plan] = None
     billing_interval = (req.billing_interval or "month").lower()
+    original_minor: Optional[int] = amount_minor
+    discount_minor: int = 0
+    coupon_info = None
+
     if req.plan_code:
         ensure_default_plans(db)
         plan = db.query(Plan).filter(Plan.code == req.plan_code, Plan.is_active.is_(True)).first()
@@ -62,7 +67,44 @@ def create_order(
                 detail={"error": {"code": "PLAN_NOT_FOUND", "message": "The requested plan does not exist."}},
             )
         selected_plan = plan
-        amount_minor = compute_plan_price_minor(plan, billing_interval)
+        # Check for an existing active, unexpired subscription BEFORE creating any order or validating coupons
+        now_chk = datetime.now(timezone.utc)
+        active_subs = (
+            db.query(Subscription)
+            .filter(
+                Subscription.user_id == current_user.id,
+                Subscription.status.in_(["active", "authenticated", "complimentary"]),
+            )
+            .order_by(Subscription.created_at.desc())
+            .all()
+        )
+        for existing_active in active_subs:
+            end_dt = existing_active.current_period_end
+            if end_dt and not end_dt.tzinfo:
+                end_dt = end_dt.replace(tzinfo=timezone.utc)
+            if end_dt and end_dt <= now_chk:
+                existing_active.status = "expired"
+                existing_active.updated_at = now_chk
+                db.commit()
+                continue
+            existing_interval = (existing_active.billing_interval or "month").lower()
+            if existing_active.plan_id == plan.id and existing_interval == billing_interval:
+                exp_label = end_dt.strftime("%d %B %Y") if end_dt else "the end of your billing period"
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "error": {
+                            "code": "ACTIVE_SUBSCRIPTION_EXISTS",
+                            "message": f"You already have an active {plan.name} subscription until {exp_label}.",
+                            "plan_code": plan.code,
+                            "plan_name": plan.name,
+                            "expires_at": end_dt.isoformat() if end_dt else None,
+                        }
+                    },
+                )
+
+        original_minor = compute_plan_price_minor(plan, billing_interval)
+        amount_minor = original_minor
         currency = (plan.currency or currency).upper()[:3]
         if req.coupon_code:
             try:
@@ -73,6 +115,7 @@ def create_order(
                     billing_interval=billing_interval,
                     user_id=current_user.id,
                 )
+                discount_minor = int(coupon_info["discount_minor"])
                 amount_minor = int(coupon_info["final_minor"])
             except ValueError as exc:
                 msg = str(exc)
@@ -81,6 +124,75 @@ def create_order(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail={"error": {"code": code.strip(), "message": human.strip()}},
                 )
+
+    # Secure zero-value complimentary flow for 100% discount coupons
+    if selected_plan is not None and amount_minor == 0 and coupon_info:
+        import uuid as _uuid
+        now = datetime.now(timezone.utc)
+        days = interval_to_days(billing_interval)
+        comp_id = f"coupon_{_uuid.uuid4().hex[:16]}"
+        sub = Subscription(
+            user_id=current_user.id,
+            plan_id=selected_plan.id,
+            provider="coupon",
+            provider_subscription_id=comp_id,
+            source_type="coupon",
+            auto_renew=False,
+            billing_interval=billing_interval,
+            original_amount_minor=original_minor,
+            discount_minor=discount_minor,
+            paid_amount_minor=0,
+            coupon_code=coupon_info["code"],
+            status="active",
+            current_period_start=now,
+            current_period_end=now + timedelta(days=days),
+            cancel_at_period_end=True,
+        )
+        db.add(sub)
+        db.flush()
+        pay = Payment(
+            user_id=current_user.id,
+            subscription_id=sub.id,
+            provider="coupon",
+            provider_order_id=comp_id,
+            original_amount_minor=original_minor,
+            discount_minor=discount_minor,
+            amount_minor=0,
+            currency=currency,
+            coupon_id=_uuid.UUID(coupon_info["coupon_id"]),
+            coupon_code=coupon_info["code"],
+            billing_interval=billing_interval,
+            source_type="complimentary",
+            status="captured",
+            verification_status="signature_verified",
+            captured_at=now,
+        )
+        db.add(pay)
+        db.commit()
+        db.refresh(sub)
+        db.refresh(pay)
+        finalize_coupon_redemption(
+            db=db,
+            coupon_id=_uuid.UUID(coupon_info["coupon_id"]),
+            user_id=current_user.id,
+            original_minor=int(original_minor or 0),
+            discount_minor=discount_minor,
+            final_minor=0,
+            currency=currency,
+            subscription_id=sub.id,
+            payment_id=pay.id,
+        )
+        return CreateOrderResponse(
+            order_id=comp_id,
+            amount=0,
+            original_amount_minor=original_minor,
+            discount_minor=discount_minor,
+            coupon_applied=coupon_info["code"],
+            currency=currency,
+            key_id=settings.RAZORPAY_KEY_ID,
+            receipt=comp_id,
+            is_complimentary=True,
+        )
 
     if amount_minor is None or amount_minor < 100:
         raise HTTPException(
@@ -137,6 +249,7 @@ def create_order(
     order_currency = str(rzp_order["currency"])
     order_receipt = rzp_order.get("receipt")
 
+    import uuid as _uuid
     linked_sub_id = None
     if selected_plan is not None:
         now_ord = datetime.now(timezone.utc)
@@ -157,6 +270,13 @@ def create_order(
             plan_id=selected_plan.id,
             provider="razorpay",
             provider_subscription_id=order_id,
+            source_type="razorpay_order",
+            auto_renew=False,
+            billing_interval=billing_interval,
+            original_amount_minor=original_minor if original_minor is not None else order_amount,
+            discount_minor=discount_minor,
+            paid_amount_minor=order_amount,
+            coupon_code=coupon_info["code"] if coupon_info else None,
             status="created",
             cancel_at_period_end=True,
         )
@@ -169,9 +289,16 @@ def create_order(
         subscription_id=linked_sub_id,
         provider="razorpay",
         provider_order_id=order_id,
+        original_amount_minor=original_minor if original_minor is not None else order_amount,
+        discount_minor=discount_minor,
         amount_minor=order_amount,
         currency=order_currency,
+        coupon_id=_uuid.UUID(coupon_info["coupon_id"]) if coupon_info else None,
+        coupon_code=coupon_info["code"] if coupon_info else None,
+        billing_interval=billing_interval,
+        source_type="order",
         status="created",
+        verification_status="unverified",
     )
     db.add(payment)
     db.commit()
@@ -179,9 +306,13 @@ def create_order(
     return CreateOrderResponse(
         order_id=order_id,
         amount=order_amount,
+        original_amount_minor=original_minor if original_minor is not None else order_amount,
+        discount_minor=discount_minor,
+        coupon_applied=coupon_info["code"] if coupon_info else None,
         currency=order_currency,
         key_id=settings.RAZORPAY_KEY_ID,
         receipt=order_receipt,
+        is_complimentary=False,
     )
 
 
@@ -232,33 +363,13 @@ def verify_payment(
         .order_by(Payment.created_at.desc())
         .first()
     )
-    if payment and payment.status != "captured":
-        payment.provider_payment_id = payment_id
-        payment.status = "captured"
-        if payment.subscription_id:
-            sub = (
-                db.query(Subscription)
-                .filter(
-                    Subscription.id == payment.subscription_id,
-                    Subscription.user_id == current_user.id,
-                )
-                .first()
-            )
-            if sub and sub.status != "active":
-                now_act = datetime.now(timezone.utc)
-                days = 30
-                if sub.plan:
-                    annual = getattr(sub.plan, "annual_price_minor", None)
-                    quarterly = getattr(sub.plan, "quarterly_price_minor", None)
-                    if annual and payment.amount_minor >= annual:
-                        days = 365
-                    elif quarterly and payment.amount_minor >= quarterly:
-                        days = 90
-                sub.status = "active"
-                sub.current_period_start = now_act
-                sub.current_period_end = now_act + timedelta(days=days)
-                sub.updated_at = now_act
-        db.commit()
+    if payment:
+        finalize_captured_payment(
+            db=db,
+            payment=payment,
+            rzp_payment_id=payment_id,
+            verification_status="signature_verified",
+        )
 
     return VerifyPaymentResponse(
         status="success",
@@ -436,15 +547,25 @@ def get_current_subscription(
     """
     Returns the user's current subscription, or null if on free tier.
     """
+    now = datetime.now(timezone.utc)
     sub = (
         db.query(Subscription)
         .filter(
             Subscription.user_id == current_user.id,
-            Subscription.status.in_(["active", "authenticated", "created"]),
+            Subscription.status.in_(["active", "authenticated", "complimentary"]),
         )
         .order_by(Subscription.created_at.desc())
         .first()
     )
+    if sub and sub.current_period_end:
+        end_dt = sub.current_period_end
+        if not end_dt.tzinfo:
+            end_dt = end_dt.replace(tzinfo=timezone.utc)
+        if end_dt <= now:
+            sub.status = "expired"
+            sub.updated_at = now
+            db.commit()
+            return None
     return sub
 
 @router.post("/subscriptions/cancel", response_model=SubscriptionResponse)

@@ -408,3 +408,30 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] Dedicated `/admin/reset-password` page (validating, invalid/expired, form with live strength meter & Caps Lock, success views).
   - [x] Automated pytest suite `tests/test_admin_auth_redesign.py` + `test_admin.py` + `test_auth.py` + `test_auth_full.py`: 27 passed.
   - [x] Frontend `tsc --noEmit`: 0 errors.
+
+
+- [x] Phase Billing-Sync Fix — Razorpay Payment, Coupon & Subscription Synchronization:
+  - [x] Additive Alembic migration `a1b2c3d4e5f7_enhance_billing_payment_sync.py` (original/discount/tax/coupon/method/verification/refund/gateway fee fields on `payments`; source_type/auto_renew/interval/original/discount/paid/coupon on `subscriptions`).
+  - [x] Disabled `sub_mock_*` / `order_mock_*` fallback strictly when `ENVIRONMENT == "production"` in `app/services/razorpay.py` and added official Razorpay fetch/reconcile/refund helpers.
+  - [x] Added single authoritative `app/services/billing_sync.py` (`finalize_captured_payment`, `reconcile_payment_with_razorpay`, `compute_billing_summary`) shared by `verify-payment`, `webhooks/razorpay`, and admin APIs.
+  - [x] Fixed `webhooks.py` to handle `payment.captured`, `order.paid`, `payment.failed`, `refund.created`, `refund.processed` for Razorpay Orders alongside Subscriptions with idempotent coupon redemption.
+  - [x] Fixed `billing.py` to store full coupon/discount/original amount metadata on `Payment` & `Subscription`, support 100% complimentary zero-cost coupons in `create-order`, and exclude unpaid `created` rows from `/subscriptions/current`.
+  - [x] Upgraded Admin APIs (`/admin/billing/summary`, `/admin/payments` filters, `/admin/payments/{id}/reconcile`, `/admin/payments/reconcile-pending`, `/admin/payments/{id}/refund`, `/admin/customers/search`, `/admin/subscriptions/{id}/action`).
+  - [x] Redesigned Admin `PaymentsPanel` (9 KPI cards, filters, CSV export, transaction details modal, Verify/Reconcile, Refund), `PlansPanel` (searchable customer selector + Customer Subscriptions table with extend/revoke), and `RevenueReportsPanel`.
+  - [x] Added dry-run/apply production reconciliation script `apps/api/scripts/reconcile_razorpay_payments.py`.
+  - [x] Added automated tests `apps/api/tests/test_billing_sync.py` (including full SAVE99 ₹4.99 end-to-end sync, idempotent webhook, refund, 100% coupon, and production mock guard).
+
+
+- [x] Phase Pricing-Eligibility Fix — Active Subscription Detection & Duplicate Purchase Prevention:
+  - [x] Backend duplicate-purchase guard in `POST /api/v1/billing/create-order` returns `409 ACTIVE_SUBSCRIPTION_EXISTS` (with plan name & expiry date) for active same-plan/interval subscribers and auto-expires past-due rows.
+  - [x] Backend coupon guard in `POST /api/v1/coupons/validate` rejects coupons for active same-plan/interval subscribers with `409 ACTIVE_SUBSCRIPTION_EXISTS`.
+  - [x] `GET /api/v1/billing/subscriptions/current` auto-expires past-due subscriptions so expired users immediately see Renew.
+  - [x] Upgraded `apps/web/src/app/pricing/page.tsx`: fetches authoritative `/api/v1/billing/subscriptions/current`, shows `Active Plan` / `Current Plan` badges & expiry date, replaces Upgrade with **Manage Subscription** (`/account?tab=billing`), disables coupon input for duplicate active selections, adds sticky-header clearance (`pt-24 sm:pt-28`), and adds a pre-checkout **Order Summary Modal**.
+
+
+- [x] Phase Marketing-Automation Fix — Popup Claim, Auto-Apply & Campaign Management:
+  - [x] Fixed guest claim failure (401 `SESSION_REQUIRED`) by adding `POST /api/v1/marketing/campaigns/{id}/claim` (auto-issues `guest_session` cookie, records `claim` event, creates `CouponClaim` linked to `campaign_id`, returns `/pricing?campaign=<id>`).
+  - [x] Derived canonical `discount_label`, `discount_type`, `discount_value`, and preview prices directly from linked `Coupon` (prevents contradictory 20% vs 80% messaging).
+  - [x] Added automatic campaign/coupon validation & price application on `/pricing?campaign=<id>`.
+  - [x] Attributed verified captured payments back to originating `CouponClaim.campaign_id` inside `finalize_captured_payment()` (idempotent `CampaignEvent(event_type="purchase")`).
+  - [x] Added `POST /api/v1/admin/campaigns/{id}/duplicate` and soft-archive `DELETE /api/v1/admin/campaigns/{id}`, expanded `PATCH` fields, and redesigned `MonetizationPanel` campaigns tab (7 KPI cards, full Create/Edit form, linked coupon selector, Pause/Resume/Duplicate/Archive controls).

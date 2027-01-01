@@ -72,10 +72,10 @@ def test_create_subscription_and_get_current(client: TestClient, db):
     assert "provider_subscription_id" in data
     assert data["provider_subscription_id"].startswith("sub_")
 
-    # Current subscription now returns the newly created subscription
+    # Unpaid 'created' attempt must NOT appear as an active current subscription
     res_curr = client.get("/api/v1/billing/subscriptions/current")
     assert res_curr.status_code == 200
-    assert res_curr.json()["status"] == "created"
+    assert res_curr.json() is None
 
     # Retrying after an abandoned unpaid 'created' attempt expires it and succeeds
     res_retry = client.post("/api/v1/billing/subscriptions", json={"plan_code": "pro_monthly"})

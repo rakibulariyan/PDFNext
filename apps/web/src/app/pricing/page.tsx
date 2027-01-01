@@ -42,6 +42,26 @@ interface ValidatedCoupon {
   currency: string;
 }
 
+interface CurrentSubscription {
+  id: string;
+  plan_id: string;
+  provider: string;
+  provider_subscription_id: string;
+  status: string;
+  source_type?: string | null;
+  auto_renew?: boolean | null;
+  billing_interval?: string | null;
+  current_period_start?: string | null;
+  current_period_end?: string | null;
+  cancel_at_period_end: boolean;
+  plan: {
+    code: string;
+    name: string;
+    amount_minor: number;
+    currency: string;
+  };
+}
+
 type IntervalOption = "month" | "year";
 
 export default function PricingPage() {
@@ -49,8 +69,11 @@ export default function PricingPage() {
   const { user, isAuthenticated, openAuthModal } = useAuth();
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
+  const [currentSub, setCurrentSub] = useState<CurrentSubscription | null>(null);
+  const [loadingSub, setLoadingSub] = useState(false);
   const [interval, setInterval] = useState<IntervalOption>("month");
   const [isSubscribing, setIsSubscribing] = useState<string | null>(null);
+  const [confirmPlan, setConfirmPlan] = useState<PlanItem | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Coupon state
@@ -87,19 +110,116 @@ export default function PricingPage() {
       })
       .catch(() => {});
 
-    // Pre-fill first claimed coupon if any
-    fetch("/api/v1/coupons/claimed", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : []))
-      .then((claims) => {
-        if (Array.isArray(claims) && claims.length > 0 && claims[0]?.code) {
-          setCouponCode(claims[0].code);
-        }
+    // Pre-fill & auto-apply claimed coupon or ?campaign=<id> offer once plans are loaded
+    const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const campaignIdParam = urlParams?.get("campaign");
+
+    if (campaignIdParam) {
+      fetch(`/api/v1/marketing/campaigns/${encodeURIComponent(campaignIdParam)}/preview`, {
+        credentials: "include",
+        cache: "no-store",
       })
-      .catch(() => {});
+        .then((res) => (res.ok ? res.json() : null))
+        .then((camp) => {
+          if (camp) {
+            setActivePromo(camp);
+            if (camp.coupon_code) {
+              setCouponCode(camp.coupon_code);
+            }
+          }
+        })
+        .catch(() => {});
+    } else {
+      fetch("/api/v1/coupons/claimed", { credentials: "include" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((claims) => {
+          if (Array.isArray(claims) && claims.length > 0 && claims[0]?.code) {
+            setCouponCode(claims[0].code);
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
+
+  // Authoritative server-side subscription detection (refreshes on login/logout/user change)
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setCurrentSub(null);
+      return;
+    }
+    let active = true;
+    setLoadingSub(true);
+    fetch("/api/v1/billing/subscriptions/current", {
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        setCurrentSub(data || null);
+      })
+      .catch(() => {
+        if (active) setCurrentSub(null);
+      })
+      .finally(() => {
+        if (active) setLoadingSub(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user?.id]);
+
+  const hasActivePaidSub = Boolean(
+    currentSub &&
+      ["active", "authenticated", "complimentary"].includes((currentSub.status || "").toLowerCase())
+  );
+  const currentInterval = (currentSub?.billing_interval || "month").toLowerCase();
+  const currentExpiryLabel = currentSub?.current_period_end
+    ? new Date(currentSub.current_period_end).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : null;
+  const isDuplicateSelection = (plan: PlanItem) =>
+    Boolean(hasActivePaidSub && currentSub?.plan?.code === plan.code && currentInterval === interval);
 
   const paidPlan = plans.find((p) => p.amount_minor > 0);
   const hasAnnualOption = Boolean(paidPlan?.annual_price_minor && paidPlan.annual_price_minor > 0);
+
+  // Automatically validate & apply claimed/campaign coupon once paid plan is known (skip if user already owns active plan)
+  useEffect(() => {
+    if (!paidPlan || !couponCode.trim() || appliedCoupon || loadingSub) return;
+    const hasDup = Boolean(
+      currentSub &&
+        ["active", "authenticated", "complimentary"].includes((currentSub.status || "").toLowerCase()) &&
+        currentSub.plan?.code === paidPlan.code &&
+        (currentSub.billing_interval || "month").toLowerCase() === interval
+    );
+    if (hasDup) return;
+
+    let cancelled = false;
+    fetch("/api/v1/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        code: couponCode.trim(),
+        plan_code: paidPlan.code,
+        billing_interval: interval,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data.final_minor === "number") {
+          setAppliedCoupon(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [paidPlan?.code, couponCode, interval, currentSub?.id, loadingSub]);
 
   const getPriceMinor = (plan: PlanItem, targetInterval: IntervalOption): number => {
     if (plan.amount_minor === 0) return 0;
@@ -171,6 +291,14 @@ export default function PricingPage() {
         throw new Error(data.detail?.error?.message || "Could not initialize payment checkout.");
       }
 
+      if (data.is_complimentary) {
+        toast.success("Your complimentary Pro subscription is now active!");
+        setConfirmPlan(null);
+        router.push("/account?tab=billing");
+        router.refresh();
+        return;
+      }
+
       const opened = await openRazorpayOrderCheckout({
         keyId: data.key_id,
         orderId: data.order_id,
@@ -180,6 +308,7 @@ export default function PricingPage() {
         userEmail: user?.email,
         userName: user?.name,
         onVerified: () => {
+          setConfirmPlan(null);
           toast.success("Payment verified! Your PDFNext Pro plan is now active.");
           router.push("/account?tab=billing");
           router.refresh();
@@ -205,7 +334,7 @@ export default function PricingPage() {
   const annualSavings = paidPlan ? computeAnnualSavingsPct(paidPlan) : 0;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-12">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-16 space-y-10 scroll-mt-24">
       {/* Header */}
       <div className="text-center max-w-2xl mx-auto space-y-4">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
@@ -214,6 +343,17 @@ export default function PricingPage() {
         <p className="text-sm sm:text-base text-muted-foreground">
           Start free with no signup required. Upgrade to PDFNext Pro for higher limits, priority queues, batch processing, and Advanced OCR.
         </p>
+
+        {hasActivePaidSub && currentSub && (
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs text-emerald-800 dark:text-emerald-300">
+            <Badge className="bg-emerald-600 text-white text-[10px]">Active Plan</Badge>
+            <span className="font-medium">
+              {currentSub.plan.name}
+              {currentExpiryLabel ? ` • Valid until ${currentExpiryLabel}` : ""}
+              {currentSub.auto_renew ? " • Auto-renew enabled" : " • Fixed term"}
+            </span>
+          </div>
+        )}
 
         {hasAnnualOption && (
           <div className="inline-flex items-center rounded-full border border-border bg-muted/50 p-1 mt-2">
@@ -295,7 +435,9 @@ export default function PricingPage() {
           {plans.map((plan) => {
             const isFree = plan.amount_minor === 0;
             const rawPriceMinor = getPriceMinor(plan, interval);
-            const showDiscount = !isFree && appliedCoupon && appliedCoupon.final_minor < rawPriceMinor;
+            const isCurrentActivePlan = !isFree && isDuplicateSelection(plan);
+            const isCurrentFreeUser = isFree && isAuthenticated && !hasActivePaidSub && !loadingSub;
+            const showDiscount = !isFree && !isCurrentActivePlan && appliedCoupon && appliedCoupon.final_minor < rawPriceMinor;
             const displayPriceMinor = showDiscount ? appliedCoupon.final_minor : rawPriceMinor;
             const features = plan.features && plan.features.length > 0 ? plan.features : [];
 
@@ -304,18 +446,26 @@ export default function PricingPage() {
                 key={plan.id}
                 className={cn(
                   "flex flex-col justify-between relative",
-                  plan.is_recommended
-                    ? "border-2 border-primary/70 shadow-lg"
-                    : "border border-border"
+                  isCurrentActivePlan
+                    ? "border-2 border-emerald-500/70 shadow-lg"
+                    : plan.is_recommended
+                      ? "border-2 border-primary/70 shadow-lg"
+                      : "border border-border"
                 )}
               >
-                {plan.is_recommended && (
+                {isCurrentActivePlan ? (
+                  <div className="absolute -top-3 right-6">
+                    <Badge className="bg-emerald-600 text-white text-[11px] px-3 py-0.5 shadow-sm">
+                      Current Plan
+                    </Badge>
+                  </div>
+                ) : plan.is_recommended ? (
                   <div className="absolute -top-3 right-6">
                     <Badge className="bg-primary text-primary-foreground text-[11px] px-3 py-0.5 shadow-sm">
                       Recommended
                     </Badge>
                   </div>
-                )}
+                ) : null}
 
                 <div>
                   <CardHeader className="space-y-1.5">
@@ -336,6 +486,12 @@ export default function PricingPage() {
                         {isFree ? "forever" : interval === "year" ? "/ year" : "/ month"}
                       </span>
                     </div>
+                    {isCurrentActivePlan && currentExpiryLabel && (
+                      <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        Active until {currentExpiryLabel}
+                        {currentSub?.cancel_at_period_end ? " (does not auto-renew)" : ""}
+                      </p>
+                    )}
                   </CardHeader>
 
                   <CardContent className="space-y-3 text-xs">
@@ -352,14 +508,30 @@ export default function PricingPage() {
 
                 <CardFooter className="pt-6">
                   {isFree ? (
-                    <Button variant="outline" className="w-full h-10 text-xs font-semibold" asChild>
-                      <Link href="/tools">Start processing free</Link>
+                    isCurrentFreeUser ? (
+                      <Button variant="outline" className="w-full h-10 text-xs font-semibold" disabled>
+                        Current Plan
+                      </Button>
+                    ) : (
+                      <Button variant="outline" className="w-full h-10 text-xs font-semibold" asChild>
+                        <Link href="/tools">Start processing free</Link>
+                      </Button>
+                    )
+                  ) : isCurrentActivePlan ? (
+                    <Button variant="outline" className="w-full h-10 text-xs font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-300" asChild>
+                      <Link href="/account?tab=billing">Manage Subscription</Link>
                     </Button>
                   ) : (
                     <Button
                       className="w-full h-10 text-xs font-semibold"
-                      disabled={isSubscribing === plan.code}
-                      onClick={() => handleSubscribe(plan.code)}
+                      disabled={isSubscribing === plan.code || loadingSub}
+                      onClick={() => {
+                        if (!isAuthenticated) {
+                          openAuthModal("signin");
+                          return;
+                        }
+                        setConfirmPlan(plan);
+                      }}
                     >
                       {isSubscribing === plan.code && <Loader2 className="mr-2 size-3.5 animate-spin" />}
                       Upgrade to {plan.name}
@@ -372,8 +544,8 @@ export default function PricingPage() {
         </div>
       )}
 
-      {/* Coupon input */}
-      {paidPlan && (
+      {/* Coupon input — hidden/disabled when user already has an active subscription for this interval */}
+      {paidPlan && !(hasActivePaidSub && currentSub?.plan?.code === paidPlan.code && currentInterval === interval) && (
         <div className="max-w-md mx-auto rounded-xl border border-border bg-card p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-medium text-foreground">
             <Tag className="size-3.5 text-primary" />
@@ -484,6 +656,96 @@ export default function PricingPage() {
           <Link href="/terms-of-service" className="underline hover:text-foreground">Terms of Service</Link>.
         </p>
       </div>
+
+      {/* Pre-Checkout Order Summary Modal */}
+      {confirmPlan && (() => {
+        const origMinor = getPriceMinor(confirmPlan, interval);
+        const discMinor = appliedCoupon ? appliedCoupon.discount_minor : 0;
+        const finalMinor = appliedCoupon ? appliedCoupon.final_minor : origMinor;
+        const durationDays = interval === "year" ? 365 : 30;
+        const expectedExpiry = new Date(Date.now() + durationDays * 86400 * 1000).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        });
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+            <div className="w-full max-w-md rounded-2xl border border-border bg-card text-foreground p-6 shadow-2xl space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold">Order Summary</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Review your plan details before opening Razorpay Checkout.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close summary"
+                  onClick={() => setConfirmPlan(null)}
+                  className="rounded-lg p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2 text-xs tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Selected plan</span>
+                  <span className="font-semibold">{confirmPlan.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Billing period</span>
+                  <span>{interval === "year" ? "Annual (365 days)" : "Monthly (30 days)"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Original price</span>
+                  <span>{formatCurrency(origMinor, confirmPlan.currency)}</span>
+                </div>
+                {appliedCoupon && discMinor > 0 && (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                    <span>Coupon ({appliedCoupon.code})</span>
+                    <span>-{formatCurrency(discMinor, confirmPlan.currency)}</span>
+                  </div>
+                )}
+                {taxInfo && taxInfo.tax_rate_bps > 0 && finalMinor > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>{taxInfo.tax_label} ({(taxInfo.tax_rate_bps / 100).toFixed(0)}%)</span>
+                    <span>Included</span>
+                  </div>
+                )}
+                <div className="pt-2 border-t border-border flex justify-between text-sm font-semibold">
+                  <span>Final payable today</span>
+                  <span>{formatCurrency(finalMinor, confirmPlan.currency)}</span>
+                </div>
+                <div className="flex justify-between text-[11px] text-muted-foreground pt-1">
+                  <span>Access valid until</span>
+                  <span>{expectedExpiry}</span>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                {appliedCoupon
+                  ? `This discount applies to this payment only. Regular ${confirmPlan.name} price is ${formatCurrency(origMinor, confirmPlan.currency)} / ${interval === "year" ? "year" : "month"}.`
+                  : "This is a one-time fixed-term Razorpay payment and does not auto-renew."}
+              </p>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button variant="outline" size="sm" onClick={() => setConfirmPlan(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={isSubscribing === confirmPlan.code}
+                  onClick={() => handleSubscribe(confirmPlan.code)}
+                >
+                  {isSubscribing === confirmPlan.code && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
+                  {finalMinor === 0 ? "Activate Free Access" : `Proceed to Pay ${formatCurrency(finalMinor, confirmPlan.currency)}`}
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

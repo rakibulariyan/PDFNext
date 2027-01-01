@@ -100,14 +100,23 @@ class AdminSubscriptionItem(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
     user_email: str
+    user_name: Optional[str] = None
     plan_code: str
     plan_name: str
     amount_minor: int
+    original_amount_minor: Optional[int] = None
+    discount_minor: Optional[int] = 0
+    paid_amount_minor: Optional[int] = None
+    coupon_code: Optional[str] = None
+    billing_interval: Optional[str] = "month"
+    source_type: Optional[str] = "razorpay_order"
+    auto_renew: Optional[bool] = False
     currency: str
     provider: str
     provider_subscription_id: str
     status: str
     cancel_at_period_end: bool
+    current_period_start: Optional[datetime] = None
     current_period_end: Optional[datetime] = None
     created_at: datetime
 
@@ -116,13 +125,43 @@ class AdminPaymentItem(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
     user_email: str
+    user_name: Optional[str] = None
+    subscription_id: Optional[uuid.UUID] = None
+    plan_code: Optional[str] = None
+    plan_name: Optional[str] = None
     provider: str
+    provider_order_id: Optional[str] = None
     provider_payment_id: Optional[str] = None
+    original_amount_minor: Optional[int] = None
+    discount_minor: Optional[int] = 0
+    tax_minor: Optional[int] = 0
     amount_minor: int
     currency: str
+    coupon_code: Optional[str] = None
+    billing_interval: Optional[str] = None
+    source_type: Optional[str] = None
+    payment_method: Optional[str] = None
     status: str
+    verification_status: Optional[str] = None
+    refund_amount_minor: Optional[int] = 0
+    refund_status: Optional[str] = "none"
+    gateway_fee_minor: Optional[int] = None
+    gateway_tax_minor: Optional[int] = None
+    error_description: Optional[str] = None
     invoice_number: Optional[str] = None
+    captured_at: Optional[datetime] = None
     created_at: datetime
+
+
+class AdminRefundRequest(BaseModel):
+    amount_minor: Optional[int] = None
+    reason: Optional[str] = None
+
+
+class AdminSubscriptionActionRequest(BaseModel):
+    action: str  # extend | cancel | revoke
+    days: Optional[int] = 30
+    reason: Optional[str] = None
 
 
 class AdminSystemHealthResponse(BaseModel):

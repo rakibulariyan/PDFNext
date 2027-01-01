@@ -51,6 +51,13 @@ class SubscriptionResponse(BaseModel):
     provider: str
     provider_subscription_id: str
     status: str
+    source_type: Optional[str] = "razorpay_order"
+    auto_renew: Optional[bool] = False
+    billing_interval: Optional[str] = "month"
+    original_amount_minor: Optional[int] = None
+    discount_minor: Optional[int] = 0
+    paid_amount_minor: Optional[int] = None
+    coupon_code: Optional[str] = None
     current_period_start: Optional[datetime] = None
     current_period_end: Optional[datetime] = None
     cancel_at_period_end: bool
@@ -62,9 +69,23 @@ class PaymentResponse(BaseModel):
 
     id: uuid.UUID
     amount_minor: int
+    original_amount_minor: Optional[int] = None
+    discount_minor: Optional[int] = 0
+    tax_minor: Optional[int] = 0
     currency: str
     status: str
+    verification_status: Optional[str] = None
+    provider: str = "razorpay"
+    provider_order_id: Optional[str] = None
+    provider_payment_id: Optional[str] = None
+    coupon_code: Optional[str] = None
+    billing_interval: Optional[str] = None
+    source_type: Optional[str] = None
+    payment_method: Optional[str] = None
+    refund_amount_minor: Optional[int] = 0
+    refund_status: Optional[str] = "none"
     invoice_number: Optional[str] = None
+    captured_at: Optional[datetime] = None
     created_at: datetime
 
 
@@ -80,9 +101,13 @@ class CreateOrderRequest(BaseModel):
 class CreateOrderResponse(BaseModel):
     order_id: str
     amount: int
+    original_amount_minor: Optional[int] = None
+    discount_minor: Optional[int] = 0
+    coupon_applied: Optional[str] = None
     currency: str
     key_id: str
     receipt: Optional[str] = None
+    is_complimentary: bool = False
 
 
 class VerifyPaymentRequest(BaseModel):

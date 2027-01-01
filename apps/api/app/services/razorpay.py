@@ -1,7 +1,7 @@
 import hmac
 import hashlib
 import uuid
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 import httpx
 import razorpay
 from app.core.config import settings
@@ -14,6 +14,13 @@ def _get_razorpay_client() -> razorpay.Client:
 def is_placeholder_key(key_id: Optional[str] = None) -> bool:
     kid = key_id if key_id is not None else settings.RAZORPAY_KEY_ID
     return not kid or kid == "rzp_test_placeholder"
+
+
+def _allow_mock_fallback() -> bool:
+    """Mock payment/subscription IDs are strictly forbidden in production."""
+    if (settings.ENVIRONMENT or "").lower() == "production":
+        return False
+    return is_placeholder_key()
 
 
 def verify_payment_signature(
@@ -41,6 +48,23 @@ def verify_payment_signature(
     return hmac.compare_digest(computed, signature)
 
 
+def verify_webhook_signature(raw_body: bytes, signature: str, webhook_secret: Optional[str] = None) -> bool:
+    """
+    Verifies Razorpay HMAC SHA-256 webhook signature with constant-time comparison.
+    """
+    secret = webhook_secret or settings.RAZORPAY_WEBHOOK_SECRET
+    if not secret or not signature:
+        return False
+
+    computed = hmac.new(
+        secret.encode("utf-8"),
+        raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+
+    return hmac.compare_digest(computed, signature)
+
+
 def create_razorpay_order(
     amount: int,
     currency: str = "INR",
@@ -50,6 +74,7 @@ def create_razorpay_order(
     """
     Creates a payment order via Razorpay Orders API (POST https://api.razorpay.com/v1/orders).
     Requires amount in minor units (paise) >= 100.
+    Never generates mock IDs in production.
     """
     if not isinstance(amount, int) or amount < 100:
         raise ValueError("Order amount must be at least 100 paise.")
@@ -58,6 +83,8 @@ def create_razorpay_order(
     receipt_id = (receipt or f"rcpt_{uuid.uuid4().hex[:16]}")[:40]
 
     if is_placeholder_key():
+        if not _allow_mock_fallback():
+            raise RuntimeError("Razorpay live credentials are not configured in production.")
         mock_order_id = f"order_mock_{uuid.uuid4().hex[:14]}"
         return {
             "id": mock_order_id,
@@ -80,21 +107,49 @@ def create_razorpay_order(
     return client.order.create(data=payload)
 
 
-def verify_webhook_signature(raw_body: bytes, signature: str, webhook_secret: Optional[str] = None) -> bool:
-    """
-    Verifies Razorpay HMAC SHA-256 webhook signature with constant-time comparison.
-    """
-    secret = webhook_secret or settings.RAZORPAY_WEBHOOK_SECRET
-    if not secret or not signature:
-        return False
+def fetch_razorpay_order(order_id: str) -> Dict[str, Any]:
+    """Fetches authoritative order details from Razorpay Orders API."""
+    if is_placeholder_key():
+        raise RuntimeError("Razorpay API credentials are not configured.")
+    client = _get_razorpay_client()
+    return client.order.fetch(order_id)
 
-    computed = hmac.new(
-        secret.encode("utf-8"),
-        raw_body,
-        hashlib.sha256,
-    ).hexdigest()
 
-    return hmac.compare_digest(computed, signature)
+def fetch_razorpay_order_payments(order_id: str) -> List[Dict[str, Any]]:
+    """Fetches all payment attempts associated with a Razorpay order."""
+    if is_placeholder_key():
+        raise RuntimeError("Razorpay API credentials are not configured.")
+    client = _get_razorpay_client()
+    res = client.order.payments(order_id)
+    if isinstance(res, dict):
+        return list(res.get("items") or [])
+    return []
+
+
+def fetch_razorpay_payment(payment_id: str) -> Dict[str, Any]:
+    """Fetches authoritative payment details from Razorpay Payments API."""
+    if is_placeholder_key():
+        raise RuntimeError("Razorpay API credentials are not configured.")
+    client = _get_razorpay_client()
+    return client.payment.fetch(payment_id)
+
+
+def create_razorpay_refund(
+    payment_id: str,
+    amount_minor: Optional[int] = None,
+    notes: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Initiates a full or partial refund via Razorpay Refunds API."""
+    if is_placeholder_key():
+        raise RuntimeError("Razorpay API credentials are not configured.")
+    client = _get_razorpay_client()
+    data: Dict[str, Any] = {}
+    if amount_minor is not None and amount_minor > 0:
+        data["amount"] = int(amount_minor)
+    if notes:
+        data["notes"] = notes
+    return client.payment.refund(payment_id, data)
+
 
 def create_razorpay_subscription(
     plan_id: str,
@@ -103,15 +158,11 @@ def create_razorpay_subscription(
 ) -> Dict[str, Any]:
     """
     Creates a subscription with Razorpay Subscriptions API.
-    Uses mock sandbox response if using test placeholder keys.
+    Never generates mock IDs in production.
     """
-    is_placeholder = (
-        not settings.RAZORPAY_KEY_ID
-        or settings.RAZORPAY_KEY_ID == "rzp_test_placeholder"
-    )
-
-    if is_placeholder:
-        # Deterministic sandbox simulation
+    if is_placeholder_key():
+        if not _allow_mock_fallback():
+            raise RuntimeError("Razorpay live credentials are not configured in production.")
         mock_sub_id = f"sub_mock_{uuid.uuid4().hex[:14]}"
         return {
             "id": mock_sub_id,
@@ -136,6 +187,7 @@ def create_razorpay_subscription(
         resp.raise_for_status()
         return resp.json()
 
+
 def cancel_razorpay_subscription(
     provider_subscription_id: str,
     cancel_at_cycle_end: bool = True,
@@ -143,12 +195,9 @@ def cancel_razorpay_subscription(
     """
     Cancels a Razorpay subscription either immediately or at cycle end.
     """
-    is_placeholder = (
-        not settings.RAZORPAY_KEY_ID
-        or settings.RAZORPAY_KEY_ID == "rzp_test_placeholder"
-    )
-
-    if is_placeholder:
+    if is_placeholder_key():
+        if not _allow_mock_fallback():
+            raise RuntimeError("Razorpay live credentials are not configured in production.")
         return {
             "id": provider_subscription_id,
             "entity": "subscription",

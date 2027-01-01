@@ -469,3 +469,24 @@ PDFFlow is a guest-first online PDF toolkit. Core product principle: result firs
   - Added admin-only password recovery (`forgot-password`, `reset-password/validate`, `reset-password`) with anti-enumeration responses, single-use hashed tokens (max 30m TTL), full session revocation, and strict TOTP preservation.
   - Built metallic glassmorphism `/admin/login` and `/admin/reset-password` with `AdminAuthBackdrop`, `AdminOtpInput`, Caps Lock detection, password visibility toggles, and full `prefers-reduced-motion` support.
   - Verified: `pytest` (27 passed), `tsc --noEmit` (0 errors).
+
+
+- [2027-01-01] Production deployment & Razorpay Live verification:
+  - Fixed aaPanel global Nginx `cache_one` caching PDFNext routes (`proxy_cache off; proxy_cache_bypass 1; proxy_no_cache 1;` in `pdfnext.barakwebsoft.com.conf`) and added `export const dynamic = "force-dynamic";` to `apps/web/src/app/admin/layout.tsx` (`48f7a81`).
+  - Integrated Razorpay Standard Web Checkout (`POST /api/v1/billing/create-order`, `POST /api/v1/billing/verify-payment` with HMAC-SHA256 verification, `razorpay` Python SDK, `openRazorpayOrderCheckout`) and wired `/pricing` Upgrade button to Standard Checkout (`217ce98`, `bb2005c`, `922842b`).
+  - User confirmed **live production payment succeeded** on `https://pdfnext.barakwebsoft.com/pricing`.
+
+
+- [2027-01-01] Critical Razorpay Payment, Coupon & Subscription Sync Fix completed:
+  - Root causes: (1) `payments` lacked coupon/original/discount/method/verification/refund columns; (2) `verify-payment` never called `finalize_coupon_redemption()`; (3) `webhooks.py` ignored `payment.captured`/`order.paid`/`refund.*` for Razorpay Orders (only checked `subscription_id`); (4) `razorpay.py` allowed `sub_mock_*` in production; (5) `/admin/payments` lacked reconciliation, KPIs, and exact paise formatting; (6) `PlansPanel` required manual UUID for complimentary grants.
+  - Added backward-compatible Alembic migration `a1b2c3d4e5f7`, `app/services/billing_sync.py`, full webhook + reconciliation + refund support, redesigned `BillingPanels.tsx`, and `scripts/reconcile_razorpay_payments.py`.
+
+
+- [2027-01-01] Pricing Active Subscription Detection & Duplicate Purchase Prevention completed:
+  - Added server-side `ACTIVE_SUBSCRIPTION_EXISTS` guards to `POST /api/v1/billing/create-order` and `POST /api/v1/coupons/validate`, plus auto-expiry on `GET /api/v1/billing/subscriptions/current`.
+  - Upgraded `/pricing` with dynamic subscription detection, `Current Plan` / `Active Plan` badges, `Manage Subscription` link, disabled coupon input on duplicate active selections, pre-checkout Order Summary modal, and sticky header top padding fix.
+
+
+- [2027-01-01] Marketing Campaign, Claim & Discount Automation Fix completed:
+  - Root causes: (1) first-time guests had no `guest_session` cookie so `POST /coupons/claim` returned 401 and claims stayed 0; (2) `discount_label` was not derived from the linked coupon (20% vs 80% mismatch); (3) `/pricing` only pre-filled the input box without auto-validating; (4) `finalize_captured_payment` didn't emit attributed `purchase` events; (5) Admin campaigns tab lacked Edit/Pause/Resume/Duplicate/Archive controls and coupon linking.
+  - Added `/api/v1/marketing/campaigns/{id}/claim` + `/preview`, canonical coupon badge derivation, idempotent purchase attribution, and full Admin Campaign Manager UI.

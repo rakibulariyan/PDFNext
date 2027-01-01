@@ -58,6 +58,37 @@ def validate_coupon(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error": {"code": "PLAN_NOT_FOUND", "message": "Selected plan not found."}},
         )
+    if current_user is not None:
+        from datetime import datetime, timezone
+        from app.models.subscription import Subscription
+
+        now = datetime.now(timezone.utc)
+        active_subs = (
+            db.query(Subscription)
+            .filter(
+                Subscription.user_id == current_user.id,
+                Subscription.status.in_(["active", "authenticated", "complimentary"]),
+            )
+            .all()
+        )
+        target_interval = (req.billing_interval or "month").lower()
+        for s in active_subs:
+            end_dt = s.current_period_end
+            if end_dt and not end_dt.tzinfo:
+                end_dt = end_dt.replace(tzinfo=timezone.utc)
+            if end_dt and end_dt <= now:
+                continue
+            if s.plan_id == plan.id and (s.billing_interval or "month").lower() == target_interval:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "error": {
+                            "code": "ACTIVE_SUBSCRIPTION_EXISTS",
+                            "message": "You already have an active subscription for this plan. Coupons cannot be applied to a duplicate purchase.",
+                        }
+                    },
+                )
+
     try:
         return validate_and_compute_discount(
             db=db,

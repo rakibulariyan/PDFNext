@@ -434,15 +434,112 @@ def admin_update_campaign(
     campaign = db.query(MarketingCampaign).filter(MarketingCampaign.id == campaign_id).first()
     if not campaign:
         raise HTTPException(status_code=404, detail={"error": {"code": "CAMPAIGN_NOT_FOUND", "message": "Campaign not found."}})
-    allowed = {"name", "headline", "description", "is_active", "is_public", "trigger_delay_seconds", "dismissal_cooldown_hours", "priority", "discount_label", "auto_apply_discount"}
+    allowed = {
+        "name",
+        "campaign_type",
+        "headline",
+        "description",
+        "cta_text",
+        "cta_url",
+        "terms_text",
+        "coupon_id",
+        "applicable_plans",
+        "page_targeting",
+        "user_targeting",
+        "is_active",
+        "is_public",
+        "trigger_type",
+        "trigger_delay_seconds",
+        "trigger_page_count",
+        "max_impressions_per_session",
+        "max_impressions_per_day",
+        "dismissal_cooldown_hours",
+        "priority",
+        "discount_label",
+        "auto_apply_discount",
+        "starts_at",
+        "expires_at",
+    }
     changes = {}
     for k, v in payload.items():
-        if k in allowed:
-            setattr(campaign, k, v)
-            changes[k] = v
+        if k not in allowed:
+            continue
+        if k == "coupon_id" and v:
+            v = uuid.UUID(str(v))
+        if k in ("starts_at", "expires_at") and isinstance(v, str) and v:
+            v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        elif k in ("starts_at", "expires_at") and v == "":
+            v = None
+        setattr(campaign, k, v)
+        changes[k] = str(v) if isinstance(v, (uuid.UUID, datetime)) else v
     db.commit()
     log_admin_action(db, admin, "update_campaign", "campaign", str(campaign.id), changes, request)
     return {"id": str(campaign.id), "status": "updated"}
+
+
+@router.post("/campaigns/{campaign_id}/duplicate", status_code=status.HTTP_201_CREATED)
+def admin_duplicate_campaign(
+    campaign_id: uuid.UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    src = db.query(MarketingCampaign).filter(MarketingCampaign.id == campaign_id).first()
+    if not src:
+        raise HTTPException(status_code=404, detail={"error": {"code": "CAMPAIGN_NOT_FOUND", "message": "Campaign not found."}})
+    copy = MarketingCampaign(
+        name=f"{src.name} (Copy)",
+        campaign_type=src.campaign_type,
+        headline=src.headline,
+        description=src.description,
+        discount_label=src.discount_label,
+        discount_type=src.discount_type,
+        discount_value=src.discount_value,
+        cta_text=src.cta_text,
+        cta_url=src.cta_url,
+        terms_text=src.terms_text,
+        coupon_id=src.coupon_id,
+        applicable_plans=list(src.applicable_plans or []),
+        auto_apply_discount=src.auto_apply_discount,
+        trigger_type=src.trigger_type,
+        trigger_delay_seconds=src.trigger_delay_seconds,
+        trigger_page_count=src.trigger_page_count,
+        page_targeting=list(src.page_targeting or []),
+        user_targeting=src.user_targeting,
+        device_targeting=src.device_targeting,
+        max_impressions_per_session=src.max_impressions_per_session,
+        max_impressions_per_day=src.max_impressions_per_day,
+        max_impressions_per_user=src.max_impressions_per_user,
+        dismissal_cooldown_hours=src.dismissal_cooldown_hours,
+        priority=src.priority,
+        starts_at=src.starts_at,
+        expires_at=src.expires_at,
+        is_public=True,
+        is_active=False,  # starts paused for review
+    )
+    db.add(copy)
+    db.commit()
+    db.refresh(copy)
+    log_admin_action(db, admin, "duplicate_campaign", "campaign", str(copy.id), {"source_id": str(src.id)}, request)
+    return {"id": str(copy.id), "name": copy.name}
+
+
+@router.delete("/campaigns/{campaign_id}")
+def admin_archive_campaign(
+    campaign_id: uuid.UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Safely archives a campaign without deleting historical analytics events."""
+    campaign = db.query(MarketingCampaign).filter(MarketingCampaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail={"error": {"code": "CAMPAIGN_NOT_FOUND", "message": "Campaign not found."}})
+    campaign.is_active = False
+    campaign.is_public = False
+    db.commit()
+    log_admin_action(db, admin, "archive_campaign", "campaign", str(campaign.id), {"archived": True}, request)
+    return {"id": str(campaign.id), "status": "archived"}
 
 
 @router.get("/marketing/analytics")
