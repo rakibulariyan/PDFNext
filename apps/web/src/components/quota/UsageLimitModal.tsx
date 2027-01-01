@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Clock, ArrowRight, Zap } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 
 export interface QuotaStatus {
   tool_slug: string;
@@ -49,6 +50,12 @@ export function UsageLimitModal({
   onQuotaReset,
 }: UsageLimitModalProps) {
   const [secondsLeft, setSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    if (open && quota?.tool_slug) {
+      trackEvent("free_limit_reached", { tool_slug: quota.tool_slug });
+    }
+  }, [open, quota?.tool_slug]);
 
   useEffect(() => {
     if (!quota?.next_available_at) {
@@ -120,7 +127,13 @@ export function UsageLimitModal({
 
           <div className="flex flex-col gap-2">
             <Button asChild className="w-full h-10 text-xs font-semibold gap-1.5">
-              <Link href="/pricing" onClick={() => onOpenChange(false)}>
+              <Link
+                href="/pricing"
+                onClick={() => {
+                  trackEvent("upgrade_clicked", { source: "usage_limit_modal", tool_slug: quota.tool_slug });
+                  onOpenChange(false);
+                }}
+              >
                 <Zap className="size-3.5" />
                 Upgrade to Pro
                 <ArrowRight className="size-3.5" />
@@ -128,7 +141,13 @@ export function UsageLimitModal({
             </Button>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" asChild className="h-9 text-xs">
-                <Link href="/pricing" onClick={() => onOpenChange(false)}>
+                <Link
+                href="/pricing"
+                onClick={() => {
+                  trackEvent("upgrade_clicked", { source: "usage_limit_modal", tool_slug: quota.tool_slug });
+                  onOpenChange(false);
+                }}
+              >
                   View Plans
                 </Link>
               </Button>

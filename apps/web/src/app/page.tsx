@@ -19,25 +19,25 @@ import { TOOLS } from "@/config/tools";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
-  title: "PDFNext — Free Online PDF Editor, Converter & PDF Tools",
+  title: "Free Online PDF Tools – Edit, Convert & Compress PDF | PDFNext",
   description:
-    "Edit, convert, compress, merge, split and manage PDF files online with PDFNext. Explore powerful document productivity tools in one place.",
+    "Edit, convert, merge, split and compress PDF files online with PDFNext. Access free browser-based PDF tools, document converters and Pro productivity features.",
   alternates: {
     canonical: getCanonicalUrl("/"),
   },
   openGraph: {
-    title: "PDFNext — Free Online PDF Editor, Converter & PDF Tools",
+    title: "Free Online PDF Tools – Edit, Convert & Compress PDF | PDFNext",
     description:
-      "Edit, convert, compress, merge, split and manage PDF files online with PDFNext. Explore 23+ document productivity tools in one place.",
+      "Edit, convert, merge, split and compress PDF files online with PDFNext. Explore 23+ document productivity tools in one place.",
     url: getCanonicalUrl("/"),
     siteName: "PDFNext",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "PDFNext — Free Online PDF Editor, Converter & PDF Tools",
+    title: "Free Online PDF Tools – Edit, Convert & Compress PDF | PDFNext",
     description:
-      "Edit, convert, compress, merge, split and manage PDF files online with PDFNext.",
+      "Edit, convert, merge, split and compress PDF files online with PDFNext.",
   },
 };
 

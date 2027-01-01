@@ -34,7 +34,10 @@ assert.ok(toolSlugs.length >= 23, `Expected at least 23 tools, found ${toolSlugs
 // 3. Verify SEO profiles cover every tool and have unique titles, descriptions, H1s, and primary keywords
 const seoSrc = readSrc("src/config/seo.ts");
 assert.ok(!/PDFFlow/i.test(seoSrc), "seo.ts must not contain PDFFlow branding");
-assert.ok(seoSrc.includes("https://pdfnext.com"), "seo.ts default SITE_URL must be https://pdfnext.com");
+assert.ok(
+  seoSrc.includes("https://pdfnext.barakwebsoft.com"),
+  "seo.ts default SITE_URL must be https://pdfnext.barakwebsoft.com"
+);
 
 const seoTitles = [...seoSrc.matchAll(/seoTitle:\s*"([^"]+)"/g)].map((m) => m[1]);
 const seoDescriptions = [...seoSrc.matchAll(/metaDescription:\s*\n?\s*"([^"]+)"/g)].map((m) => m[1]);

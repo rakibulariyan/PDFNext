@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Check, Loader2, AlertCircle, Shield, Tag, X } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
 import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
+import { trackEvent } from "@/lib/analytics";
 import { useAuth } from "@/components/auth/AuthContext";
 
 interface PlanItem {
@@ -60,6 +61,7 @@ export default function PricingPage() {
   const [activePromo, setActivePromo] = useState<{ headline: string; discount_label?: string | null; coupon_code?: string | null } | null>(null);
 
   useEffect(() => {
+    trackEvent("pricing_viewed");
     fetch("/api/v1/plans")
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
@@ -135,6 +137,7 @@ export default function PricingPage() {
         throw new Error(data.detail?.error?.message || "Invalid coupon code.");
       }
       setAppliedCoupon(data);
+      trackEvent("coupon_applied", { coupon_code: data.code });
       toast.success(`Coupon ${data.code} applied!`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not validate coupon.");
@@ -150,6 +153,7 @@ export default function PricingPage() {
     }
     setError(null);
     setIsSubscribing(planCode);
+    trackEvent("begin_checkout", { plan_code: planCode, billing_interval: interval });
     try {
       const res = await fetch("/api/v1/billing/subscriptions", {
         method: "POST",
