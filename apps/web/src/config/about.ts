@@ -8,6 +8,7 @@ export interface FounderInfo {
   name: string;
   designation: string;
   initials: string;
+  imageSrc?: string;
   bio: readonly string[];
   socialLinks: readonly SocialLink[];
 }
@@ -36,6 +37,7 @@ export const FOUNDER_PROFILE: FounderInfo = {
   name: "Rakibul Ariyan",
   designation: "Founder of BarakWebsoft | Product Creator of PDFNext",
   initials: "RA",
+  imageSrc: "/images/rakibul-ariyan.webp",
   bio: [
     "Rakibul Ariyan is a full-stack developer, technology creator and entrepreneur with a strong interest in building practical digital products.",
     "As the founder of BarakWebsoft, he works across web development, software engineering, digital platforms and product development.",

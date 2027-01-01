@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { motion } from "motion/react";
 import {
   Github,
@@ -39,26 +40,36 @@ export function FounderProfile({ founder }: FounderProfileProps) {
         {/* Portrait Column */}
         <div className="md:col-span-4 flex flex-col items-center md:items-start gap-4">
           <div className="group relative w-full max-w-[260px] aspect-[4/5] rounded-2xl overflow-hidden border border-slate-200/90 dark:border-white/[0.1] bg-slate-50 dark:bg-surface-container-low shadow-xs">
-            {/* Clean Editorial Portrait Placeholder (replace with actual founder portrait when available) */}
-            <div className="w-full h-full flex flex-col items-center justify-center gap-4 p-6 transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none">
-              <div
-                aria-hidden="true"
-                className="w-24 h-24 rounded-2xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/30 flex items-center justify-center text-[#2563EB] dark:text-blue-400 shadow-xs"
-              >
-                <span className="font-mono text-2xl font-bold tracking-tight">
-                  {founder.initials}
-                </span>
+            {founder.imageSrc ? (
+              <Image
+                src={founder.imageSrc}
+                alt={`${founder.name} — ${founder.designation}`}
+                fill
+                sizes="(max-width: 768px) 260px, 260px"
+                priority
+                className="object-cover object-top transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-4 p-6 transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none">
+                <div
+                  aria-hidden="true"
+                  className="w-24 h-24 rounded-2xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/30 flex items-center justify-center text-[#2563EB] dark:text-blue-400 shadow-xs"
+                >
+                  <span className="font-mono text-2xl font-bold tracking-tight">
+                    {founder.initials}
+                  </span>
+                </div>
+                <div className="text-center space-y-1">
+                  <p className="text-sm font-semibold text-[#161616] dark:text-white">
+                    {founder.name}
+                  </p>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <User className="size-3" />
+                    <span>Founder Portrait</span>
+                  </p>
+                </div>
               </div>
-              <div className="text-center space-y-1">
-                <p className="text-sm font-semibold text-[#161616] dark:text-white">
-                  {founder.name}
-                </p>
-                <p className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <User className="size-3" />
-                  <span>Founder Portrait</span>
-                </p>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Verified Social Links */}
