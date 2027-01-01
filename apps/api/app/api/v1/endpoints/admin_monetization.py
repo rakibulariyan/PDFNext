@@ -511,4 +511,21 @@ def admin_grant_subscription(
     db.commit()
     db.refresh(sub)
     log_admin_action(db, admin, "grant_subscription", "subscription", str(sub.id), {"user_id": str(req.user_id), "plan": req.plan_code, "days": req.duration_days}, request)
+    target_user = db.query(User).filter(User.id == req.user_id).first()
+    if target_user:
+        try:
+            from app.services.email_hub import queue_pro_activated_email
+            queue_pro_activated_email(
+                db=db,
+                user=target_user,
+                plan_name=f"{plan.name} (Complimentary)",
+                interval=f"{req.duration_days} days",
+                original_amount_label=f"{plan.currency} {plan.amount_minor / 100:.2f}",
+                discount_label="100% Complimentary",
+                final_amount_label=f"{plan.currency} 0.00",
+                period_end_label=sub.current_period_end.strftime("%Y-%m-%d") if sub.current_period_end else "",
+                idempotency_key=f"pro-activated:{sub.id}",
+            )
+        except Exception:
+            pass
     return {"id": str(sub.id), "status": sub.status, "current_period_end": sub.current_period_end.isoformat()}

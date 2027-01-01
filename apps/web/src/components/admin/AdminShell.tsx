@@ -146,6 +146,7 @@ export function AdminShell({
           { id: "support-messages", label: "Contact Messages", icon: MessageSquare, badge: counts.openTickets || undefined },
           { id: "support-templates", label: "Email Templates", icon: Mail },
           { id: "support-settings", label: "Email Settings", icon: Sliders },
+          { id: "email-automations", label: "Email Queue & Automations", icon: Mail },
           { id: "support-logs", label: "Notification Logs", icon: Bell },
           { id: "legal-content", label: "Legal Content", icon: FileText },
         ],

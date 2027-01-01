@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     SMTP_FROM_EMAIL: str = Field(default="")
     SUPPORT_ADMIN_EMAIL: str = Field(default="")
 
+    # Centralized Email Provider (smtp | resend)
+    EMAIL_PROVIDER: str = Field(default="smtp")
+    EMAIL_FROM_NAME: str = Field(default="PDFNext")
+    EMAIL_FROM_ADDRESS: str = Field(default="")
+    EMAIL_REPLY_TO: str = Field(default="")
+    EMAIL_API_KEY: str = Field(default="")
+    EMAIL_WEBHOOK_SECRET: str = Field(default="")
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

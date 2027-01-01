@@ -14,6 +14,7 @@ import { RolesPermissionsPanel, UsersPanel } from "@/components/admin/panels/Use
 import { JobsPanel, ToolsPanel } from "@/components/admin/panels/ToolsAndJobsPanels";
 import { PaymentsPanel, PlansPanel, RevenueReportsPanel } from "@/components/admin/panels/BillingPanels";
 import { MonetizationPanel } from "@/components/admin/panels/MonetizationPanel";
+import { EmailAutomationPanel } from "@/components/admin/panels/EmailAutomationPanel";
 import { AuditLogsPanel, Security2FAPanel } from "@/components/admin/panels/SecurityAndAuditPanels";
 import {
   ReadOnlySettingsPanel,
@@ -325,6 +326,9 @@ export default function AdminDashboardPage() {
       )}
       {activeModule === "billing-settings" && (
         <MonetizationPanel initialTab="billing-settings" />
+      )}
+      {activeModule === "email-automations" && (
+        <EmailAutomationPanel />
       )}
 
       {activeModule === "payments" && (

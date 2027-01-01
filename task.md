@@ -389,7 +389,8 @@ All 12 Core Capabilities and Verification Pillars tested and passing.
   - [x] Phase 6: Added `page_count`, `returning_visitor`, `exit_intent`, `on_limit_reached`, `after_operation` triggers, expiration countdown, and `/pricing` active promo banner.
   - [x] Phase 7: Added `GET /api/v1/billing/tax-preview`, `GET /api/v1/billing/payments/{id}/invoice`, lazy `razorpay-checkout.ts` modal loader, and GST breakdown on `/pricing`.
   - [x] Phase 8: Added date-range filtering (`All Time`, `7d`, `30d`) to marketing campaign analytics.
-  - [x] Documented in `docs/SUBSCRIPTIONS.md` and `docs/MARKETING.md`.
+  - [x] Transactional Email, Billing Notifications & Email Marketing (`email_hub.py`, migration `f1a2b3c4d5e6`): persistent queue with retry backoff & idempotency, Resend/SMTP provider abstraction, one-click `/unsubscribe`, account `EmailPreferencesSection`, suppression list, protected mandatory automation rules, segment previews & campaign queue, and Admin `EmailAutomationPanel`.
+  - [x] Documented in `docs/SUBSCRIPTIONS.md`, `docs/MARKETING.md`, and `docs/EMAIL.md`.
 
 ## Project Completion Status
 - All core MVP and advanced development roadmap phases (Phase 0 through Phase 8, Phase V1, Phase V2) are completed, tested, and verified.

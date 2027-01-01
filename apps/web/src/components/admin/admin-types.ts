@@ -18,6 +18,7 @@ export type AdminModuleId =
   | "support-templates"
   | "support-settings"
   | "support-logs"
+  | "email-automations"
   | "legal-content"
   | "security"
   | "logs"

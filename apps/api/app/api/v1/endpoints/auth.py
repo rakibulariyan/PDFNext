@@ -219,10 +219,15 @@ def register(
     db.commit()
     db.refresh(user)
 
-    # Issue verification token and attempt email delivery (never blocks registration)
+    # Issue verification token and queue welcome/verification emails (never blocks registration)
     try:
         raw_verify_token = _issue_verification_token(db, user)
         send_verification_email(db, user.email, user.name, raw_verify_token)
+    except Exception:
+        pass
+    try:
+        from app.services.email_hub import queue_welcome_email
+        queue_welcome_email(db, user, provider="email")
     except Exception:
         pass
 

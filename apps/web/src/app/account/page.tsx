@@ -31,6 +31,7 @@ import {
 import { useAuth } from "@/components/auth/AuthContext";
 import { GoogleLogo } from "@/components/auth/GoogleLogo";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
+import { EmailPreferencesSection } from "@/components/auth/EmailPreferencesSection";
 import { AccountUsageSection } from "@/components/quota/AccountUsageSection";
 import type { SessionItem } from "@/components/auth/types";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -813,6 +814,8 @@ function AccountContent() {
           </Card>
 
           {/* Danger Zone: Account Deletion */}
+          <EmailPreferencesSection />
+
           <Card className="border-rose-200 dark:border-rose-900/60">
             <CardHeader>
               <CardTitle className="text-base text-rose-600 dark:text-rose-400 flex items-center gap-2">

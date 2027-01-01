@@ -31,6 +31,12 @@ from app.models.monetization import (
     CampaignEvent,
     BillingSetting,
 )
+from app.models.email_hub import (
+    EmailQueueItem,
+    EmailPreference,
+    EmailSuppression,
+    EmailAutomationRule,
+)
 
 __all__ = [
     "GuestSession",
@@ -63,4 +69,8 @@ __all__ = [
     "MarketingCampaign",
     "CampaignEvent",
     "BillingSetting",
+    "EmailQueueItem",
+    "EmailPreference",
+    "EmailSuppression",
+    "EmailAutomationRule",
 ]

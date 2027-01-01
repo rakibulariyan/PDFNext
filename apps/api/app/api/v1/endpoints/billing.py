@@ -121,6 +121,21 @@ def create_subscription(
             currency=plan.currency,
             subscription_id=sub.id,
         )
+        try:
+            from app.services.email_hub import queue_pro_activated_email
+            queue_pro_activated_email(
+                db=db,
+                user=current_user,
+                plan_name=plan.name,
+                interval=billing_interval,
+                original_amount_label=f"{plan.currency} {original_minor / 100:.2f}",
+                discount_label=f"-{plan.currency} {discount_minor / 100:.2f}",
+                final_amount_label=f"{plan.currency} 0.00",
+                period_end_label=sub.current_period_end.strftime("%Y-%m-%d") if sub.current_period_end else "",
+                idempotency_key=f"pro-activated:{sub.id}",
+            )
+        except Exception:
+            pass
         return CreateSubscriptionResponse(
             subscription_id=sub.id,
             provider_subscription_id=sub.provider_subscription_id,

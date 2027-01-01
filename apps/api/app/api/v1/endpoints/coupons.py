@@ -90,6 +90,12 @@ def claim_coupon(
     try:
         claim = claim_coupon_for_owner(db, req.code, user_id, guest_id, req.campaign_id)
         coupon = db.query(Coupon).filter(Coupon.id == claim.coupon_id).first()
+        if current_user and coupon:
+            try:
+                from app.services.email_hub import queue_coupon_claimed_email
+                queue_coupon_claimed_email(db, current_user, coupon.code, coupon.name)
+            except Exception:
+                pass
         return {
             "claim_id": str(claim.id),
             "code": coupon.code if coupon else req.code.upper(),

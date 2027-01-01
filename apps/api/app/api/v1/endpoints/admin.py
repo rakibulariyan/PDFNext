@@ -404,6 +404,11 @@ def update_user(
         user.status = req.status
         if req.status == "suspended":
             revoke_all_user_sessions(db, user.id)
+        try:
+            from app.services.email_hub import queue_account_status_email
+            queue_account_status_email(db, user, req.status)
+        except Exception:
+            pass
 
     db.commit()
     db.refresh(user)
