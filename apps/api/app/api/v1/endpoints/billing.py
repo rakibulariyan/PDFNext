@@ -51,6 +51,8 @@ def create_order(
     currency = (req.currency or "INR").upper()[:3]
     amount_minor: Optional[int] = req.amount
 
+    selected_plan: Optional[Plan] = None
+    billing_interval = (req.billing_interval or "month").lower()
     if req.plan_code:
         ensure_default_plans(db)
         plan = db.query(Plan).filter(Plan.code == req.plan_code, Plan.is_active.is_(True)).first()
@@ -59,7 +61,7 @@ def create_order(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail={"error": {"code": "PLAN_NOT_FOUND", "message": "The requested plan does not exist."}},
             )
-        billing_interval = (req.billing_interval or "month").lower()
+        selected_plan = plan
         amount_minor = compute_plan_price_minor(plan, billing_interval)
         currency = (plan.currency or currency).upper()[:3]
         if req.coupon_code:
@@ -135,8 +137,36 @@ def create_order(
     order_currency = str(rzp_order["currency"])
     order_receipt = rzp_order.get("receipt")
 
+    linked_sub_id = None
+    if selected_plan is not None:
+        now_ord = datetime.now(timezone.utc)
+        stale_subs = (
+            db.query(Subscription)
+            .filter(
+                Subscription.user_id == current_user.id,
+                Subscription.status == "created",
+            )
+            .all()
+        )
+        for stale in stale_subs:
+            stale.status = "expired"
+            stale.updated_at = now_ord
+
+        sub = Subscription(
+            user_id=current_user.id,
+            plan_id=selected_plan.id,
+            provider="razorpay",
+            provider_subscription_id=order_id,
+            status="created",
+            cancel_at_period_end=True,
+        )
+        db.add(sub)
+        db.flush()
+        linked_sub_id = sub.id
+
     payment = Payment(
         user_id=current_user.id,
+        subscription_id=linked_sub_id,
         provider="razorpay",
         provider_order_id=order_id,
         amount_minor=order_amount,
@@ -205,6 +235,29 @@ def verify_payment(
     if payment and payment.status != "captured":
         payment.provider_payment_id = payment_id
         payment.status = "captured"
+        if payment.subscription_id:
+            sub = (
+                db.query(Subscription)
+                .filter(
+                    Subscription.id == payment.subscription_id,
+                    Subscription.user_id == current_user.id,
+                )
+                .first()
+            )
+            if sub and sub.status != "active":
+                now_act = datetime.now(timezone.utc)
+                days = 30
+                if sub.plan:
+                    annual = getattr(sub.plan, "annual_price_minor", None)
+                    quarterly = getattr(sub.plan, "quarterly_price_minor", None)
+                    if annual and payment.amount_minor >= annual:
+                        days = 365
+                    elif quarterly and payment.amount_minor >= quarterly:
+                        days = 90
+                sub.status = "active"
+                sub.current_period_start = now_act
+                sub.current_period_end = now_act + timedelta(days=days)
+                sub.updated_at = now_act
         db.commit()
 
     return VerifyPaymentResponse(

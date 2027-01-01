@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Check, Loader2, AlertCircle, Shield, Tag, X } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
-import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
+import { openRazorpayOrderCheckout } from "@/lib/razorpay-checkout";
 import { trackEvent } from "@/lib/analytics";
 import { useAuth } from "@/components/auth/AuthContext";
 
@@ -155,7 +155,8 @@ export default function PricingPage() {
     setIsSubscribing(planCode);
     trackEvent("begin_checkout", { plan_code: planCode, billing_interval: interval });
     try {
-      const res = await fetch("/api/v1/billing/subscriptions", {
+      const targetPlan = plans.find((p) => p.code === planCode);
+      const res = await fetch("/api/v1/billing/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -167,33 +168,32 @@ export default function PricingPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail?.error?.message || "Could not initialize subscription checkout.");
-      }
-      if (data.final_minor === 0) {
-        toast.success("Your complimentary Pro subscription is now active!");
-        router.push("/account?tab=billing");
-        router.refresh();
-        return;
+        throw new Error(data.detail?.error?.message || "Could not initialize payment checkout.");
       }
 
-      const opened = await openRazorpayCheckout({
+      const opened = await openRazorpayOrderCheckout({
         keyId: data.key_id,
-        subscriptionId: data.provider_subscription_id,
-        planName: data.plan?.name || "PDFNext Pro",
+        orderId: data.order_id,
+        amount: data.amount,
+        currency: data.currency,
+        description: `${targetPlan?.name || "PDFNext Pro"} (${interval === "year" ? "Annual" : "Monthly"})`,
         userEmail: user?.email,
         userName: user?.name,
-        onSuccess: () => {
-          toast.success("Payment submitted! Your subscription will activate once verified.");
+        onVerified: () => {
+          toast.success("Payment verified! Your PDFNext Pro plan is now active.");
           router.push("/account?tab=billing");
           router.refresh();
         },
         onDismiss: () => {
           toast.message("Checkout closed before completion.");
         },
+        onError: (msg) => {
+          setError(msg);
+          toast.error(msg);
+        },
       });
       if (!opened) {
-        toast.success("Subscription order initialized. Configure live Razorpay keys to open checkout modal.");
-        router.push("/account?tab=billing");
+        throw new Error("Could not open Razorpay Checkout modal. Please verify your Razorpay Key ID.");
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Checkout failed. Please try again.");
