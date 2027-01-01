@@ -42,7 +42,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "General Questions",
     question: "Do I need to create an account to use PDFNext?",
     answer:
-      "No. PDFNext is guest-firstâ€”you can use all basic PDF tools immediately without registering, signing in, or providing an email address. Optional free accounts and Pro subscriptions are available if you want higher server file limits (up to 200 MB), batch processing, or extended 24-hour file retention.",
+      "No. PDFNext is guest-first—you can use all basic PDF tools immediately without registering, signing in, or providing an email address. Optional free accounts and Pro subscriptions are available if you want higher server file limits (up to 200 MB), batch processing, or extended 24-hour file retention.",
     featured: true,
     keywords: ["register", "sign up", "login", "guest", "free"],
   },
@@ -69,7 +69,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "PDF Tools & Features",
     question: "How does Compress PDF reduce file size?",
     answer:
-      "Compress PDF uses our server-side Ghostscript engine to optimize PDF streams and embedded assets. You can choose between compression presetsâ€”such as screen (smallest file size), ebook (balanced quality), and prepress (high fidelity)â€”depending on whether you need fast sharing or print-ready output.",
+      "Compress PDF uses our server-side Ghostscript engine to optimize PDF streams and embedded assets. You can choose between compression presets—such as screen (smallest file size), ebook (balanced quality), and prepress (high fidelity)—depending on whether you need fast sharing or print-ready output.",
     featured: true,
     keywords: ["compress pdf", "reduce size", "ghostscript", "quality", "presets"],
   },
@@ -105,7 +105,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "File Upload & Processing",
     question: "What is the difference between browser-processed and server-processed tools?",
     answer:
-      "Browser-processed tools (Merge, Split, Organize Pages, Watermark, JPG/PNG to PDF, PDF to JPG, Page Numbers, Edit Metadata, and Edit & Redact PDF) execute entirely in your browser memoryâ€”0 KB is uploaded. Server-processed tools (Compress PDF, Protect PDF, and Unlock PDF) upload your file over encrypted HTTPS to run specialized Ghostscript or qpdf engines that browsers cannot run natively.",
+      "Browser-processed tools (Merge, Split, Organize Pages, Watermark, JPG/PNG to PDF, PDF to JPG, Page Numbers, Edit Metadata, and Edit & Redact PDF) execute entirely in your browser memory—0 KB is uploaded. Server-processed tools (Compress PDF, Protect PDF, and Unlock PDF) upload your file over encrypted HTTPS to run specialized Ghostscript or qpdf engines that browsers cannot run natively.",
     featured: true,
     keywords: ["client-side", "server-side", "zero upload", "local", "difference"],
   },
@@ -141,7 +141,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Privacy & Security",
     question: "How secure are Protect PDF and Unlock PDF?",
     answer:
-      "Protect PDF encrypts your document with 128-bit or 256-bit AES password protection using our server-side engine. Unlock PDF removes security restrictions only when you supply the valid owner passwordâ€”PDFNext does not crack or bypass unknown passwords.",
+      "Protect PDF encrypts your document with 128-bit or 256-bit AES password protection using our server-side engine. Unlock PDF removes security restrictions only when you supply the valid owner password—PDFNext does not crack or bypass unknown passwords.",
     keywords: ["encrypt", "aes", "password", "protect pdf", "unlock pdf", "security"],
   },
   {
@@ -159,7 +159,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Pricing & Accounts",
     question: "What is included in the Free plan vs. Pro Monthly?",
     answer:
-      "The Free plan (â‚¹0 forever) includes all zero-upload browser tools, server tools up to 40 MB per file, and 60-minute automatic cleanup with no sign-up required. Pro Monthly (â‚¹499/month) expands server limits to 200 MB per document, adds batch processing for up to 10 files, provides a priority worker queue, extends retention to 24 hours, and allows unlimited concurrent server jobs.",
+      "The Free plan (₹0 forever) includes all zero-upload browser tools, server tools up to 40 MB per file, and 60-minute automatic cleanup with no sign-up required. Pro Monthly (₹499/month) expands server limits to 200 MB per document, adds batch processing for up to 10 files, provides a priority worker queue, extends retention to 24 hours, and allows unlimited concurrent server jobs.",
     keywords: ["pricing", "free", "pro", "499", "plan", "batch", "upgrade"],
   },
   {
@@ -167,7 +167,7 @@ export const FAQS: readonly FaqItem[] = [
     category: "Pricing & Accounts",
     question: "How do Razorpay payments and cancellations work?",
     answer:
-      "Pro Monthly subscriptions are billed securely via Razorpayâ€”PDFNext never stores your card details. You can cancel your subscription anytime with one click from your Account page, and your subscription remains active through the end of the current billing period.",
+      "Pro Monthly subscriptions are billed securely via Razorpay—PDFNext never stores your card details. You can cancel your subscription anytime with one click from your Account page, and your subscription remains active through the end of the current billing period.",
     keywords: ["razorpay", "cancel", "refund", "billing", "subscription", "payment"],
   },
   {

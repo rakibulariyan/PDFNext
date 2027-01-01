@@ -116,6 +116,34 @@ async def razorpay_webhook(
                         created_at=now,
                     )
                     db.add(payment)
+                    db.flush()
+                    if sub.user:
+                        try:
+                            from app.services.email_hub import queue_payment_receipt_email, queue_pro_activated_email
+                            inv_no = payment.invoice_number or f"PDFN-{str(payment.id)[:8].upper()}"
+                            queue_payment_receipt_email(
+                                db=db,
+                                user=sub.user,
+                                invoice_number=inv_no,
+                                amount_minor=int(payment.amount_minor),
+                                currency=payment.currency,
+                                plan_name=sub.plan.name if sub.plan else "PDFNext Pro",
+                                transaction_id=payment.provider_payment_id or str(payment.id),
+                                idempotency_key=f"receipt:{event_id}",
+                            )
+                            queue_pro_activated_email(
+                                db=db,
+                                user=sub.user,
+                                plan_name=sub.plan.name if sub.plan else "PDFNext Pro",
+                                interval=sub.plan.billing_interval if sub.plan else "month",
+                                original_amount_label=f"{payment.currency} {int(payment.amount_minor)/100:.2f}",
+                                discount_label="—",
+                                final_amount_label=f"{payment.currency} {int(payment.amount_minor)/100:.2f}",
+                                period_end_label=sub.current_period_end.strftime("%Y-%m-%d") if sub.current_period_end else "",
+                                idempotency_key=f"pro-activated:{sub.id}:{event_type}",
+                            )
+                        except Exception:
+                            pass
 
             elif event_type in ("subscription.halted",):
                 sub.status = "halted"
@@ -124,6 +152,18 @@ async def razorpay_webhook(
             elif event_type in ("subscription.cancelled",):
                 sub.status = "cancelled"
                 sub.updated_at = now
+                if sub.user:
+                    try:
+                        from app.services.email_hub import queue_subscription_cancelled_email
+                        queue_subscription_cancelled_email(
+                            db=db,
+                            user=sub.user,
+                            plan_name=sub.plan.name if sub.plan else "PDFNext Pro",
+                            end_date_label=sub.current_period_end.strftime("%Y-%m-%d") if sub.current_period_end else "",
+                            idempotency_key=f"sub-cancelled:{sub.id}:{event_id}",
+                        )
+                    except Exception:
+                        pass
 
             elif event_type in ("subscription.completed",):
                 sub.status = "completed"
@@ -153,6 +193,20 @@ async def razorpay_webhook(
                 created_at=now,
             )
             db.add(failed_payment)
+            from app.models.user import User as _User
+            target_u = db.query(_User).filter(_User.id == user_id_target).first()
+            if target_u:
+                try:
+                    from app.services.email_hub import queue_payment_failed_email
+                    queue_payment_failed_email(
+                        db=db,
+                        user=target_u,
+                        amount_minor=int(failed_payment.amount_minor),
+                        currency=failed_payment.currency,
+                        idempotency_key=f"payment-failed:{event_id}",
+                    )
+                except Exception:
+                    pass
 
     webhook_event.processing_status = "processed"
     webhook_event.processed_at = now

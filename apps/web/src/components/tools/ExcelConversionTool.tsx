@@ -395,7 +395,7 @@ export function ExcelConversionTool({
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Source: {item.file.name} ({formatBytes(item.file.size)}) Â· {item.error || item.stage}
+                      Source: {item.file.name} ({formatBytes(item.file.size)}) · {item.error || item.stage}
                     </p>
                   </div>
 
@@ -523,7 +523,7 @@ export function ExcelConversionTool({
                               {item.file.name}
                             </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                              {formatBytes(item.file.size)} Â· {item.error || item.stage}
+                              {formatBytes(item.file.size)} · {item.error || item.stage}
                             </p>
                           </div>
                         </div>

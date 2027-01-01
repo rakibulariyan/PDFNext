@@ -240,7 +240,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "payments-and-subscriptions",
                 "title": "11. Payments and Subscriptions",
                 "paragraphs": [
-                    "PDFNext offers a Free tier (â‚¹0) and a Pro Monthly subscription (â‚¹499/month) billed via Razorpay. Subscriptions renew monthly until cancelled from your Account page. Paid entitlements are activated only after server-verified payment confirmation.",
+                    "PDFNext offers a Free tier (₹0) and a Pro Monthly subscription (₹499/month) billed via Razorpay. Subscriptions renew monthly until cancelled from your Account page. Paid entitlements are activated only after server-verified payment confirmation.",
                 ],
                 "bullets": [],
             },
@@ -314,7 +314,7 @@ DEFAULT_LEGAL_DOCUMENTS: List[Dict[str, Any]] = [
                 "id": "products-and-services",
                 "title": "2. Products and Services Covered",
                 "paragraphs": [
-                    "PDFNext's basic browser tools and limited server tools are available free of charge (â‚¹0) without registration. Paid billing currently applies only to the PDFNext Pro Monthly subscription (â‚¹499/month). One-time purchases and annual plans are not currently offered.",
+                    "PDFNext's basic browser tools and limited server tools are available free of charge (₹0) without registration. Paid billing currently applies only to the PDFNext Pro Monthly subscription (₹499/month). One-time purchases and annual plans are not currently offered.",
                 ],
                 "bullets": [],
             },

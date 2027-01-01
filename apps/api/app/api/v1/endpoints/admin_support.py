@@ -637,7 +637,7 @@ def preview_email_template(
         "related_tool": "Compress PDF",
         "submission_date": "2026-11-26 17:00 UTC",
         "admin_name": admin.name or "PDFNext Support",
-        "reply_message": "Hi Alex, yes â€” server compression runs asynchronously in our worker queue.",
+        "reply_message": "Hi Alex, yes — server compression runs asynchronously in our worker queue.",
         "ticket_status": "In Progress",
         "support_email": "support@example.com",
         "site_name": settings.SITE_NAME,

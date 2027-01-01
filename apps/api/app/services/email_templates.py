@@ -111,7 +111,7 @@ def _wrap_html_layout(title: str, preheader: str, body_html: str, cta_label: str
           </tr>
           <tr>
             <td style="padding:20px 32px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;font-size:12px;line-height:1.6;color:#64748B;">
-              <strong style="color:#0F172A;">{{{{site_name}}}}</strong> Â· Developed by Barak Websoft<br />
+              <strong style="color:#0F172A;">{{{{site_name}}}}</strong> · Developed by Barak Websoft<br />
               Need more help? Visit <a href="{{{{site_url}}}}/contact" style="color:#2563EB;text-decoration:none;">{{{{site_url}}}}/contact</a>
             </td>
           </tr>
@@ -125,7 +125,7 @@ def _wrap_html_layout(title: str, preheader: str, body_html: str, cta_label: str
 
 DEFAULT_TEMPLATES = [
     {
-        "name": "Contact Form â€“ User Confirmation",
+        "name": "Contact Form – User Confirmation",
         "identifier": "contact_user_confirmation",
         "subject": "[{{ticket_number}}] We received your message: {{subject}}",
         "html_body": _wrap_html_layout(
@@ -164,11 +164,11 @@ DEFAULT_TEMPLATES = [
             "Related Tool: {{related_tool}}\n"
             "Submitted: {{submission_date}}\n\n"
             "Your Message:\n{{message}}\n\n"
-            "â€” {{site_name}} Support\n{{site_url}}"
+            "— {{site_name}} Support\n{{site_url}}"
         ),
     },
     {
-        "name": "Contact Form â€“ Admin Notification",
+        "name": "Contact Form – Admin Notification",
         "identifier": "contact_admin_notification",
         "subject": "[New Ticket {{ticket_number}}] {{inquiry_type}}: {{subject}}",
         "html_body": _wrap_html_layout(
@@ -211,7 +211,7 @@ DEFAULT_TEMPLATES = [
         ),
     },
     {
-        "name": "Support Reply â€“ User Notification",
+        "name": "Support Reply – User Notification",
         "identifier": "support_reply_user",
         "subject": "Re: [{{ticket_number}}] {{subject}}",
         "html_body": _wrap_html_layout(
@@ -237,7 +237,7 @@ DEFAULT_TEMPLATES = [
             "{{admin_name}} from {{site_name}} Support replied to your ticket {{ticket_number}} ({{subject}}):\n\n"
             "{{reply_message}}\n\n"
             "Current Status: {{ticket_status}}\n\n"
-            "â€” {{site_name}} Support\n{{site_url}}"
+            "— {{site_name}} Support\n{{site_url}}"
         ),
     },
     {
@@ -266,7 +266,7 @@ DEFAULT_TEMPLATES = [
         "text_body": (
             "Hi {{customer_name}},\n\n"
             "The status of your ticket {{ticket_number}} ({{subject}}) has been updated to: {{ticket_status}}.\n\n"
-            "â€” {{site_name}} Support\n{{site_url}}"
+            "— {{site_name}} Support\n{{site_url}}"
         ),
     },
     {
@@ -292,7 +292,7 @@ DEFAULT_TEMPLATES = [
             "Hi {{customer_name}},\n\n"
             "Your support ticket {{ticket_number}} ({{subject}}) has been marked as Resolved.\n\n"
             "If you still need help, please reach out at {{site_url}}/contact and reference {{ticket_number}}.\n\n"
-            "â€” {{site_name}} Support"
+            "— {{site_name}} Support"
         ),
     },
 ]

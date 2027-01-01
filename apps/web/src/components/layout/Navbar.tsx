@@ -6,11 +6,11 @@ import { usePathname } from "next/navigation";
 import {
   ChevronDown,
   Menu,
-  Shield,
-  User,
   X,
 } from "lucide-react";
 import { PdfNextLogo } from "@/components/brand/PdfNextLogo";
+import { useAuth } from "@/components/auth/AuthContext";
+import { UserMenu } from "@/components/auth/UserMenu";
 import {
   TOOLS,
   CONVERT_TO_PDF_SLUGS,
@@ -60,8 +60,7 @@ const MEGA_MENU_COLUMNS: Array<{
 
 export function Navbar() {
   const pathname = usePathname();
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [userRole, setUserRole] = useState<string | null>(null);
+  const { isAuthenticated, openAuthModal } = useAuth();
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedMobileGroup, setExpandedMobileGroup] = useState<string | null>("organize");
@@ -120,20 +119,6 @@ export function Navbar() {
       setMegaMenuOpen(false);
     }, 120);
   };
-
-  useEffect(() => {
-    fetch("/api/v1/auth/me", { credentials: "include" })
-      .then(async (res) => {
-        if (res.ok) {
-          setIsAuthenticated(true);
-          const data = await res.json().catch(() => null);
-          if (data?.role) setUserRole(data.role);
-        } else {
-          setIsAuthenticated(false);
-        }
-      })
-      .catch(() => setIsAuthenticated(false));
-  }, [pathname]);
 
   useEffect(() => {
     setMegaMenuOpen(false);
@@ -267,38 +252,23 @@ export function Navbar() {
           <ThemeToggle className="hidden sm:inline-flex size-10 rounded-xl" />
 
           {isAuthenticated ? (
-            <div className="flex items-center gap-2.5">
-              {userRole === "admin" && (
-                <Link
-                  href="/admin"
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[14px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
-                >
-                  <Shield className="size-4 text-blue-600 dark:text-blue-400" />
-                  <span>Admin</span>
-                </Link>
-              )}
-              <Link
-                href="/account"
-                className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white font-semibold text-[15px] shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500"
-              >
-                <User className="size-4" />
-                <span>Account</span>
-              </Link>
-            </div>
+            <UserMenu />
           ) : (
             <>
-              <Link
-                href="/login"
-                className="text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors px-3 sm:px-3.5 py-2 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.05]"
+              <button
+                type="button"
+                onClick={() => openAuthModal("signin")}
+                className="text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors px-3 sm:px-3.5 py-2 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Login
-              </Link>
-              <Link
-                href="/register"
-                className="inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white font-semibold text-[15px] shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500"
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthModal("signup")}
+                className="inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white font-semibold text-[15px] shadow-sm transition-colors bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Sign up
-              </Link>
+                Sign Up
+              </button>
             </>
           )}
 
@@ -523,14 +493,29 @@ export function Navbar() {
               })}
             </div>
 
-            {isAuthenticated && userRole === "admin" && (
-              <Link
-                href="/admin"
-                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-white"
-              >
-                <Shield className="size-4 text-blue-600 dark:text-blue-400" />
-                <span>Admin Portal</span>
-              </Link>
+            {!isAuthenticated && (
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal("signin");
+                  }}
+                  className="py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-white"
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal("signup");
+                  }}
+                  className="py-2.5 rounded-xl bg-blue-600 text-xs font-semibold text-white"
+                >
+                  Sign Up
+                </button>
+              </div>
             )}
           </div>
         </div>

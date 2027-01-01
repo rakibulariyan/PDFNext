@@ -15,6 +15,28 @@ from app.models.email_template import EmailTemplate
 from app.models.email_setting import EmailSetting
 from app.models.notification_log import NotificationLog
 from app.models.legal_document import LegalDocument, LegalDocumentRevision
+from app.models.auth_extensions import (
+    UserAuthAccount,
+    EmailVerificationToken,
+    PasswordResetToken,
+    AuthLoginActivity,
+    OAuthState,
+)
+from app.models.monetization import (
+    UsageEvent,
+    Coupon,
+    CouponClaim,
+    CouponRedemption,
+    MarketingCampaign,
+    CampaignEvent,
+    BillingSetting,
+)
+from app.models.email_hub import (
+    EmailQueueItem,
+    EmailPreference,
+    EmailSuppression,
+    EmailAutomationRule,
+)
 
 __all__ = [
     "GuestSession",
@@ -35,4 +57,20 @@ __all__ = [
     "NotificationLog",
     "LegalDocument",
     "LegalDocumentRevision",
+    "UserAuthAccount",
+    "EmailVerificationToken",
+    "PasswordResetToken",
+    "AuthLoginActivity",
+    "OAuthState",
+    "UsageEvent",
+    "Coupon",
+    "CouponClaim",
+    "CouponRedemption",
+    "MarketingCampaign",
+    "CampaignEvent",
+    "BillingSetting",
+    "EmailQueueItem",
+    "EmailPreference",
+    "EmailSuppression",
+    "EmailAutomationRule",
 ]

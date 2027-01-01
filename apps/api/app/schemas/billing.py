@@ -3,35 +3,59 @@ from datetime import datetime
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, ConfigDict
 
+
 class PlanResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     code: str
     name: str
+    description: Optional[str] = None
     amount_minor: int
+    monthly_price_minor: Optional[int] = None
+    quarterly_price_minor: Optional[int] = None
+    annual_price_minor: Optional[int] = None
     currency: str
     billing_interval: str
     entitlements: Dict[str, Any]
+    features: Optional[List[str]] = None
+    trial_days: int = 0
+    sort_order: int = 0
+    is_recommended: bool = False
+    is_public: bool = True
+    is_active: bool
+
 
 class CreateSubscriptionRequest(BaseModel):
     plan_code: str
+    billing_interval: Optional[str] = "month"
+    coupon_code: Optional[str] = None
+
 
 class CreateSubscriptionResponse(BaseModel):
     subscription_id: uuid.UUID
     provider_subscription_id: str
     key_id: str
     plan: PlanResponse
+    original_minor: Optional[int] = None
+    discount_minor: Optional[int] = 0
+    final_minor: Optional[int] = None
+    coupon_applied: Optional[str] = None
+
 
 class SubscriptionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    plan: PlanResponse
+    plan_id: uuid.UUID
+    provider: str
+    provider_subscription_id: str
     status: str
     current_period_start: Optional[datetime] = None
     current_period_end: Optional[datetime] = None
-    cancel_at_period_end: bool = False
+    cancel_at_period_end: bool
+    plan: PlanResponse
+
 
 class PaymentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

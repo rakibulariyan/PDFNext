@@ -4,14 +4,14 @@ import { FaqDirectory } from "@/components/faq/FaqDirectory";
 import { getCanonicalUrl } from "@/config/seo";
 
 export const metadata: Metadata = {
-  title: "Frequently Asked Questions â€” PDFNext",
+  title: "Frequently Asked Questions — PDFNext",
   description:
     "Find answers to common questions about using PDFNext, including browser vs. server processing, file limits, privacy, security, and Pro plans.",
   alternates: {
     canonical: getCanonicalUrl("/faq"),
   },
   openGraph: {
-    title: "Frequently Asked Questions â€” PDFNext",
+    title: "Frequently Asked Questions — PDFNext",
     description:
       "Answers to common questions about PDFNext PDF tools, privacy, file limits, and pricing.",
     url: getCanonicalUrl("/faq"),

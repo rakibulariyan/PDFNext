@@ -127,7 +127,7 @@ export function SystemHealthPanel({ health }: { health: AdminSystemHealth | null
             </p>
           </div>
           <Badge variant="secondary" className="text-[11px] font-mono">
-            v{health?.version ?? "â€”"} â€¢ {health?.environment ?? "â€”"}
+            v{health?.version ?? "—"} • {health?.environment ?? "—"}
           </Badge>
         </div>
 

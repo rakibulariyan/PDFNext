@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ColumnDef } from "@tanstack/react-table";
-import { CheckCircle2, Shield, ShieldAlert, UserCheck, Users } from "lucide-react";
+import { toast } from "sonner";
+import { CheckCircle2, LogOut, Shield, ShieldAlert, UserCheck, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlassDataTable } from "@/components/admin/panels/GlassDataTable";
@@ -15,6 +16,18 @@ interface UsersPanelProps {
   onUpdateUser: (userId: string, payload: { role?: string; status?: string }) => Promise<void>;
 }
 
+interface AuthStats {
+  total_users: number;
+  email_registrations: number;
+  google_registrations: number;
+  verified_users: number;
+  unverified_users: number;
+  active_users: number;
+  suspended_users: number;
+  failed_logins_24h: number;
+  failed_logins_total: number;
+}
+
 export function UsersPanel({
   users,
   currentAdminId,
@@ -22,11 +35,40 @@ export function UsersPanel({
   onUpdateUser,
 }: UsersPanelProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [authStats, setAuthStats] = useState<AuthStats | null>(null);
+
+  useEffect(() => {
+    fetch("/api/v1/admin/users/stats", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setAuthStats(data);
+      })
+      .catch(() => {});
+  }, [users.length]);
 
   const handleAction = async (userId: string, payload: { role?: string; status?: string }) => {
     setBusyId(userId);
     try {
       await onUpdateUser(userId, payload);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRevokeSessions = async (userId: string) => {
+    setBusyId(userId);
+    try {
+      const res = await fetch(`/api/v1/admin/users/${userId}/revoke-sessions`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail?.error?.message || "Failed to revoke sessions.");
+      }
+      toast.success(data.message || "User sessions revoked.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Could not revoke sessions.");
     } finally {
       setBusyId(null);
     }
@@ -121,6 +163,17 @@ export function UsersPanel({
                 variant="ghost"
                 size="sm"
                 disabled={isSelf || isBusy}
+                onClick={() => handleRevokeSessions(u.id)}
+                className="h-7 rounded-lg text-[11px] px-2 text-amber-600 dark:text-amber-400"
+                title="Revoke all active sessions"
+              >
+                <LogOut className="size-3 mr-1" />
+                Revoke
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isSelf || isBusy}
                 onClick={() =>
                   handleAction(u.id, { role: u.role === "admin" ? "user" : "admin" })
                 }
@@ -146,6 +199,38 @@ export function UsersPanel({
           Manage registered accounts, suspend abusive users, or assign administrator roles (audited).
         </p>
       </div>
+      {authStats && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
+          <div className="rounded-xl bg-white/60 dark:bg-white/[0.04] border border-white/40 dark:border-white/10 p-3">
+            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Total</span>
+            <p className="text-lg font-semibold tabular-nums text-[#111827] dark:text-[#F8FAFC]">{authStats.total_users}</p>
+          </div>
+          <div className="rounded-xl bg-white/60 dark:bg-white/[0.04] border border-white/40 dark:border-white/10 p-3">
+            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Email</span>
+            <p className="text-lg font-semibold tabular-nums">{authStats.email_registrations}</p>
+          </div>
+          <div className="rounded-xl bg-white/60 dark:bg-white/[0.04] border border-white/40 dark:border-white/10 p-3">
+            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Google</span>
+            <p className="text-lg font-semibold tabular-nums">{authStats.google_registrations}</p>
+          </div>
+          <div className="rounded-xl bg-white/60 dark:bg-white/[0.04] border border-white/40 dark:border-white/10 p-3">
+            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Verified</span>
+            <p className="text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{authStats.verified_users}</p>
+          </div>
+          <div className="rounded-xl bg-white/60 dark:bg-white/[0.04] border border-white/40 dark:border-white/10 p-3">
+            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Unverified</span>
+            <p className="text-lg font-semibold tabular-nums text-amber-600 dark:text-amber-400">{authStats.unverified_users}</p>
+          </div>
+          <div className="rounded-xl bg-white/60 dark:bg-white/[0.04] border border-white/40 dark:border-white/10 p-3">
+            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Suspended</span>
+            <p className="text-lg font-semibold tabular-nums text-red-600 dark:text-red-400">{authStats.suspended_users}</p>
+          </div>
+          <div className="rounded-xl bg-white/60 dark:bg-white/[0.04] border border-white/40 dark:border-white/10 p-3">
+            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Failed (24h)</span>
+            <p className="text-lg font-semibold tabular-nums text-rose-600 dark:text-rose-400">{authStats.failed_logins_24h}</p>
+          </div>
+        </div>
+      )}
       <GlassDataTable
         columns={columns}
         data={users}

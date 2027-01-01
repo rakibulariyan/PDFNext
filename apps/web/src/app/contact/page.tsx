@@ -12,14 +12,14 @@ import {
 import { ContactForm } from "@/components/contact/ContactForm";
 
 export const metadata: Metadata = {
-  title: "Contact Us â€” PDFNext Support",
+  title: "Contact Us — PDFNext Support",
   description:
     "Have a question, need technical assistance, or want to share feedback? Send a message to the PDFNext team.",
   alternates: {
     canonical: getCanonicalUrl("/contact"),
   },
   openGraph: {
-    title: "Contact Us â€” PDFNext Support",
+    title: "Contact Us — PDFNext Support",
     description:
       "Get in touch with PDFNext for technical support, bug reports, feature requests, or billing questions.",
     url: getCanonicalUrl("/contact"),

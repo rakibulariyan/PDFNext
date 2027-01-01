@@ -4,6 +4,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ThemeToaster } from "@/components/theme/ThemeToaster";
+import { AuthProvider } from "@/components/auth/AuthContext";
 import { PublicChrome } from "@/components/layout/PublicChrome";
 import { SITE_URL } from "@/config/seo";
 
@@ -22,7 +23,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "PDFNext â€” Free Online PDF Editor, Converter & PDF Tools",
+    default: "PDFNext — Free Online PDF Editor, Converter & PDF Tools",
     template: "%s",
   },
   description:
@@ -82,8 +83,10 @@ export default function RootLayout({
       </head>
       <body className="flex min-h-screen flex-col font-sans relative">
         <ThemeProvider>
-          <PublicChrome>{children}</PublicChrome>
-          <ThemeToaster />
+          <AuthProvider>
+            <PublicChrome>{children}</PublicChrome>
+            <ThemeToaster />
+          </AuthProvider>
         </ThemeProvider>
         {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
           <>

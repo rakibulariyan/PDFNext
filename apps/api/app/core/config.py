@@ -39,6 +39,18 @@ class Settings(BaseSettings):
     # Site & Support Email (optional env defaults; can also be configured in Admin Panel)
     SITE_NAME: str = Field(default="PDFNext")
     SITE_URL: str = Field(default="http://localhost:3000")
+    NEXT_PUBLIC_APP_URL: str = Field(default="http://localhost:3000")
+
+    # Authentication & Google OAuth 2.0 / OIDC (no Drive scopes requested here)
+    AUTH_SECRET: str = Field(default="")
+    GOOGLE_CLIENT_ID: str = Field(default="")
+    GOOGLE_CLIENT_SECRET: str = Field(default="")
+    GOOGLE_OAUTH_REDIRECT_URI: str = Field(default="")
+    AUTH_VERIFY_EMAIL_TTL_HOURS: int = Field(default=24)
+    AUTH_RESET_TOKEN_TTL_MINUTES: int = Field(default=30)
+    AUTH_RESEND_COOLDOWN_SECONDS: int = Field(default=60)
+    AUTH_RECENT_REAUTH_MINUTES: int = Field(default=15)
+
     SMTP_HOST: str = Field(default="")
     SMTP_PORT: int = Field(default=587)
     SMTP_ENCRYPTION: str = Field(default="starttls")
@@ -47,6 +59,14 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: str = Field(default="PDFNext Support")
     SMTP_FROM_EMAIL: str = Field(default="")
     SUPPORT_ADMIN_EMAIL: str = Field(default="")
+
+    # Centralized Email Provider (smtp | resend)
+    EMAIL_PROVIDER: str = Field(default="smtp")
+    EMAIL_FROM_NAME: str = Field(default="PDFNext")
+    EMAIL_FROM_ADDRESS: str = Field(default="")
+    EMAIL_REPLY_TO: str = Field(default="")
+    EMAIL_API_KEY: str = Field(default="")
+    EMAIL_WEBHOOK_SECRET: str = Field(default="")
 
     model_config = SettingsConfigDict(
         env_file=".env",

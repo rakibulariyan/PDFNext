@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -15,6 +15,11 @@ from app.schemas.billing import (
     SubscriptionResponse,
     PaymentResponse,
     PlanResponse,
+)
+from app.services.coupon_service import (
+    compute_plan_price_minor,
+    finalize_coupon_redemption,
+    validate_and_compute_discount,
 )
 from app.services.razorpay import (
     create_razorpay_subscription,
@@ -32,7 +37,7 @@ def create_subscription(
 ):
     """
     Creates a new subscription for the authenticated user and initializes Razorpay provider transaction.
-    Never relies on client-provided prices or entitlements.
+    Validates prices and optional coupons strictly on the backend in integer minor units.
     """
     ensure_default_plans(db)
 
@@ -49,7 +54,6 @@ def create_subscription(
             detail={"error": {"code": "CANNOT_PURCHASE_FREE_PLAN", "message": "The free plan does not require payment."}},
         )
 
-    # Check if user already has an active or pending subscription
     existing_sub = (
         db.query(Subscription)
         .filter(
@@ -64,7 +68,85 @@ def create_subscription(
             detail={"error": {"code": "ACTIVE_SUBSCRIPTION_EXISTS", "message": "You already have an active subscription."}},
         )
 
-    # Call Razorpay Subscriptions API (with sandbox simulation support)
+    billing_interval = (req.billing_interval or "month").lower()
+    original_minor = compute_plan_price_minor(plan, billing_interval)
+    discount_minor = 0
+    final_minor = original_minor
+    coupon_info = None
+
+    if req.coupon_code:
+        try:
+            coupon_info = validate_and_compute_discount(
+                db=db,
+                code=req.coupon_code,
+                plan=plan,
+                billing_interval=billing_interval,
+                user_id=current_user.id,
+            )
+            discount_minor = int(coupon_info["discount_minor"])
+            final_minor = int(coupon_info["final_minor"])
+        except ValueError as exc:
+            msg = str(exc)
+            code, human = msg.split(":", 1) if ":" in msg else ("COUPON_INVALID", msg)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"error": {"code": code.strip(), "message": human.strip()}},
+            )
+
+    # Zero-cost activation (e.g. 100% free_access coupon)
+    if final_minor == 0 and coupon_info:
+        import uuid as _uuid
+        now = datetime.now(timezone.utc)
+        days = 365 if billing_interval == "year" else (90 if billing_interval == "quarter" else 30)
+        sub = Subscription(
+            user_id=current_user.id,
+            plan_id=plan.id,
+            provider="coupon",
+            provider_subscription_id=f"coupon_{_uuid.uuid4().hex[:16]}",
+            status="active",
+            current_period_start=now,
+            current_period_end=now + timedelta(days=days),
+            cancel_at_period_end=True,
+        )
+        db.add(sub)
+        db.commit()
+        db.refresh(sub)
+        finalize_coupon_redemption(
+            db=db,
+            coupon_id=_uuid.UUID(coupon_info["coupon_id"]),
+            user_id=current_user.id,
+            original_minor=original_minor,
+            discount_minor=discount_minor,
+            final_minor=0,
+            currency=plan.currency,
+            subscription_id=sub.id,
+        )
+        try:
+            from app.services.email_hub import queue_pro_activated_email
+            queue_pro_activated_email(
+                db=db,
+                user=current_user,
+                plan_name=plan.name,
+                interval=billing_interval,
+                original_amount_label=f"{plan.currency} {original_minor / 100:.2f}",
+                discount_label=f"-{plan.currency} {discount_minor / 100:.2f}",
+                final_amount_label=f"{plan.currency} 0.00",
+                period_end_label=sub.current_period_end.strftime("%Y-%m-%d") if sub.current_period_end else "",
+                idempotency_key=f"pro-activated:{sub.id}",
+            )
+        except Exception:
+            pass
+        return CreateSubscriptionResponse(
+            subscription_id=sub.id,
+            provider_subscription_id=sub.provider_subscription_id,
+            key_id=settings.RAZORPAY_KEY_ID,
+            plan=PlanResponse.model_validate(plan),
+            original_minor=original_minor,
+            discount_minor=discount_minor,
+            final_minor=0,
+            coupon_applied=coupon_info["code"],
+        )
+
     provider_plan_id = plan.provider_plan_id or f"plan_{plan.code}"
     rzp_res = create_razorpay_subscription(plan_id=provider_plan_id)
 
@@ -84,6 +166,10 @@ def create_subscription(
         provider_subscription_id=sub.provider_subscription_id,
         key_id=settings.RAZORPAY_KEY_ID,
         plan=PlanResponse.model_validate(plan),
+        original_minor=original_minor,
+        discount_minor=discount_minor,
+        final_minor=final_minor,
+        coupon_applied=coupon_info["code"] if coupon_info else None,
     )
 
 @router.get("/subscriptions/current", response_model=Optional[SubscriptionResponse])
@@ -135,6 +221,18 @@ def cancel_subscription(
     db.commit()
     db.refresh(sub)
 
+    try:
+        from app.services.email_hub import queue_subscription_cancelled_email
+        queue_subscription_cancelled_email(
+            db=db,
+            user=current_user,
+            plan_name=sub.plan.name if sub.plan else "PDFNext Pro",
+            end_date_label=sub.current_period_end.strftime("%Y-%m-%d") if sub.current_period_end else "",
+            idempotency_key=f"sub-cancelled-req:{sub.id}",
+        )
+    except Exception:
+        pass
+
     return sub
 
 @router.get("/payments", response_model=List[PaymentResponse])
@@ -150,4 +248,111 @@ def get_payments(
         .filter(Payment.user_id == current_user.id)
         .order_by(Payment.created_at.desc())
         .all()
+    )
+
+
+@router.get("/tax-preview")
+def get_tax_preview(db: Session = Depends(get_db)):
+    """Returns active tax configuration for transparent checkout breakdowns."""
+    from app.services.quota_service import get_or_init_billing_settings
+    cfg = get_or_init_billing_settings(db)
+    return {
+        "currency": cfg.default_currency,
+        "tax_rate_bps": cfg.tax_rate_bps,
+        "tax_label": cfg.tax_label,
+        "invoice_prefix": cfg.invoice_prefix,
+    }
+
+
+@router.get("/payments/{payment_id}/invoice")
+def get_payment_invoice(
+    payment_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Returns an authorized downloadable JSON invoice for a user's own payment."""
+    import uuid as _uuid
+    from app.services.quota_service import get_or_init_billing_settings
+    try:
+        pid = _uuid.UUID(payment_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail={"error": {"code": "INVALID_PAYMENT_ID", "message": "Invalid payment ID."}})
+
+    payment = db.query(Payment).filter(Payment.id == pid, Payment.user_id == current_user.id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail={"error": {"code": "PAYMENT_NOT_FOUND", "message": "Invoice not found."}})
+
+    cfg = get_or_init_billing_settings(db)
+    total_minor = int(payment.amount_minor)
+    rate_bps = int(cfg.tax_rate_bps or 0)
+    # Tax-inclusive split using integer minor units
+    subtotal_minor = (total_minor * 10000) // (10000 + rate_bps) if rate_bps > 0 else total_minor
+    tax_minor = total_minor - subtotal_minor
+    inv_no = payment.invoice_number or f"{cfg.invoice_prefix}{str(payment.id)[:8].upper()}"
+
+    return {
+        "invoice_number": inv_no,
+        "issued_at": payment.created_at.isoformat(),
+        "customer_email": current_user.email,
+        "customer_name": current_user.name,
+        "currency": payment.currency,
+        "status": payment.status,
+        "subtotal_minor": subtotal_minor,
+        "tax_label": cfg.tax_label,
+        "tax_rate_bps": rate_bps,
+        "tax_minor": tax_minor,
+        "total_minor": total_minor,
+        "provider": payment.provider,
+        "provider_payment_id": payment.provider_payment_id,
+    }
+
+
+@router.get("/payments/{payment_id}/invoice.pdf")
+def download_payment_invoice_pdf(
+    payment_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Generates and streams a downloadable PDF invoice for a user's own payment."""
+    import io
+    from fastapi.responses import StreamingResponse
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    inv = get_payment_invoice(payment_id=payment_id, current_user=current_user, db=db)
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(50, h - 60, "PDFNext Invoice")
+    c.setFont("Helvetica", 11)
+    y = h - 100
+    rows = [
+        ("Invoice Number", inv["invoice_number"]),
+        ("Issued At", inv["issued_at"][:10]),
+        ("Customer", f"{inv['customer_name'] or ''} <{inv['customer_email']}>".strip()),
+        ("Status", inv["status"].upper()),
+        ("Subtotal", f"{inv['currency']} {inv['subtotal_minor'] / 100:.2f}"),
+        (f"{inv['tax_label']} ({inv['tax_rate_bps'] / 100:.0f}%)", f"{inv['currency']} {inv['tax_minor'] / 100:.2f}"),
+        ("Total Paid", f"{inv['currency']} {inv['total_minor'] / 100:.2f}"),
+        ("Payment Ref", str(inv["provider_payment_id"] or "—")),
+    ]
+    for label, val in rows:
+        c.setFont("Helvetica-Bold", 11)
+        c.drawString(50, y, f"{label}:")
+        c.setFont("Helvetica", 11)
+        c.drawString(200, y, val)
+        y -= 24
+    c.setFont("Helvetica", 9)
+    c.drawString(50, 50, "PDFNext — Developed by Barak Websoft")
+    c.showPage()
+    c.save()
+    buf.seek(0)
+
+    filename = f"{inv['invoice_number']}.pdf"
+    return StreamingResponse(
+        buf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

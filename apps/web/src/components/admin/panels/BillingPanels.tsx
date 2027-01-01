@@ -13,7 +13,9 @@ import {
   YAxis,
 } from "recharts";
 import { Badge } from "@/components/ui/badge";
+import { formatCurrency } from "@/lib/utils";
 import { GlassDataTable } from "@/components/admin/panels/GlassDataTable";
+import { AdminPlansManager } from "@/components/admin/panels/AdminPlansManager";
 import type {
   AdminAnalyticsData,
   AdminPaymentItem,
@@ -31,56 +33,7 @@ export function PlansPanel({
 }) {
   return (
     <div className="flex flex-col gap-5">
-      <div className="glass-surface rounded-[20px] p-5 flex flex-col gap-4">
-        <div>
-          <h2 className="text-base font-semibold text-[#111827] dark:text-[#F8FAFC]">
-            Subscription Plans
-          </h2>
-          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-            Active billing plans and entitlements configured in PostgreSQL
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {plans.map((plan) => (
-            <div
-              key={plan.id}
-              className="rounded-2xl bg-white/70 dark:bg-[#111827]/70 border border-white/80 dark:border-white/10 p-5 flex flex-col gap-3"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="size-4 text-[#2563EB] dark:text-[#3B82F6]" />
-                  <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F8FAFC]">
-                    {plan.name}
-                  </h3>
-                </div>
-                <Badge
-                  variant="secondary"
-                  className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-0 text-[10px]"
-                >
-                  {plan.is_active ? "Active" : "Inactive"}
-                </Badge>
-              </div>
-              <div className="text-2xl font-bold tabular-nums text-[#111827] dark:text-[#F8FAFC]">
-                {plan.amount_minor === 0
-                  ? "Free"
-                  : `₹${(plan.amount_minor / 100).toLocaleString("en-IN")} / ${plan.billing_interval}`}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {Object.entries(plan.entitlements || {}).map(([k, v]) => (
-                  <span
-                    key={k}
-                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100/80 dark:bg-white/5 px-2 py-1 text-[11px] text-[#64748B] dark:text-[#94A3B8]"
-                  >
-                    <CheckCircle2 className="size-3 text-[#2563EB]" />
-                    {k}: {String(v)}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <AdminPlansManager />
 
       <div className="glass-surface rounded-[20px] p-5 flex flex-col gap-4">
         <div>
@@ -88,7 +41,7 @@ export function PlansPanel({
             Recent User Subscriptions
           </h3>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-            Razorpay subscription records from PostgreSQL
+            Razorpay and complimentary subscription records from PostgreSQL
           </p>
         </div>
         {subscriptions.length === 0 ? (
@@ -231,7 +184,7 @@ export function RevenueReportsPanel({
         <div className="glass-surface rounded-[18px] p-5 flex flex-col gap-1">
           <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">Gross Captured Revenue</span>
           <span className="text-2xl font-bold tabular-nums text-[#111827] dark:text-[#F8FAFC]">
-            ₹{((stats?.total_revenue_minor ?? 0) / 100).toLocaleString("en-IN")}
+            {formatCurrency(stats?.total_revenue_minor ?? 0, stats?.currency || "INR")}
           </span>
         </div>
         <div className="glass-surface rounded-[18px] p-5 flex flex-col gap-1">
@@ -281,7 +234,7 @@ export function RevenueReportsPanel({
                   fontSize: "12px",
                 }}
               />
-              <Area type="monotone" dataKey="revenue" name="Revenue (₹)" stroke="#2563EB" fill="url(#revGrad)" strokeWidth={2} />
+              <Area type="monotone" dataKey="revenue" name={`Revenue (${formatCurrency(0, stats?.currency || "INR").replace(/[\d.,\s]/g, "")})`} stroke="#2563EB" fill="url(#revGrad)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

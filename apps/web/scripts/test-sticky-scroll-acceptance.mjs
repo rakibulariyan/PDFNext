@@ -492,7 +492,7 @@ async function runStickyScrollAcceptance() {
     proc.kill();
     try {
       fs.rmSync(userData, { recursive: true, force: true });
-    } catch {}
+    } catch { }
   }
 }
 

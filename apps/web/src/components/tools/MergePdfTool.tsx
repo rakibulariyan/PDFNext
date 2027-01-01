@@ -25,6 +25,8 @@ import { DocumentPreviewCard } from "./DocumentPreviewCard";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
 import { formatBytes } from "@/lib/utils";
 import { ProcessingResultScreen } from "./ProcessingResultScreen";
+import { UsageLimitModal } from "@/components/quota/UsageLimitModal";
+import { useToolQuota } from "@/components/quota/useToolQuota";
 
 interface PdfItem {
   id: string;
@@ -33,6 +35,15 @@ interface PdfItem {
 }
 
 export function MergePdfTool() {
+  const {
+    quota,
+    limitModalOpen,
+    setLimitModalOpen,
+    refreshQuota,
+    reserveSlot,
+    finalizeSlot,
+    releaseSlot,
+  } = useToolQuota("merge-pdf");
   const [items, setItems] = useState<PdfItem[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -201,8 +212,16 @@ export function MergePdfTool() {
 
     setIsProcessing(true);
     setProgress(5);
-    setStatusMessage("Initializing client PDF merger...");
+    setStatusMessage("Checking usage limit...");
     setErrorMessage(null);
+
+    const reservation = await reserveSlot();
+    if (!reservation.ok) {
+      setIsProcessing(false);
+      setProgress(0);
+      setStatusMessage("");
+      return;
+    }
 
     try {
       const mergedPdf = await PDFDocument.create();
@@ -241,7 +260,9 @@ export function MergePdfTool() {
       );
       setProgress(100);
       setStatusMessage("Merge complete!");
+      await finalizeSlot(reservation.reservationId);
     } catch (err: unknown) {
+      await releaseSlot(reservation.reservationId);
       const message =
         err instanceof Error ? err.message : "Failed to merge PDF files.";
       setErrorMessage(
@@ -501,6 +522,12 @@ export function MergePdfTool() {
         pageCount={previewPageCount}
         isOpen={!!previewFile}
         onClose={handleClosePreview}
+      />
+      <UsageLimitModal
+        open={limitModalOpen}
+        quota={quota}
+        onOpenChange={setLimitModalOpen}
+        onQuotaReset={refreshQuota}
       />
     </div>
   );

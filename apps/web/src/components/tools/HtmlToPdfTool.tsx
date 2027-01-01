@@ -430,8 +430,8 @@ export function HtmlToPdfTool() {
                         {item.stage === "Completed" ? item.outputName : item.file.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.stage} â€¢ {formatBytes(item.file.size)}
-                        {item.error ? ` â€” ${item.error}` : ""}
+                        {item.stage} • {formatBytes(item.file.size)}
+                        {item.error ? ` — ${item.error}` : ""}
                       </p>
                     </div>
                     {item.stage === "Completed" && item.downloadUrl ? (
@@ -584,7 +584,7 @@ export function HtmlToPdfTool() {
                           <div className="min-w-0">
                             <p className="text-sm font-semibold truncate">{item.file.name}</p>
                             <p className="text-xs text-muted-foreground">
-                              {formatBytes(item.file.size)} â€¢ {item.stage}
+                              {formatBytes(item.file.size)} • {item.stage}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -862,7 +862,7 @@ export function HtmlToPdfTool() {
 
                 <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <Shield className="size-3.5 text-emerald-600 shrink-0" />
-                  SSRF-protected rendering â€¢ 60-minute auto-purge.
+                  SSRF-protected rendering • 60-minute auto-purge.
                 </span>
               </div>
             </CardContent>

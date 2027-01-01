@@ -13,6 +13,8 @@ import { AnalyticsPanel } from "@/components/admin/panels/AnalyticsPanel";
 import { RolesPermissionsPanel, UsersPanel } from "@/components/admin/panels/UsersAndRolesPanels";
 import { JobsPanel, ToolsPanel } from "@/components/admin/panels/ToolsAndJobsPanels";
 import { PaymentsPanel, PlansPanel, RevenueReportsPanel } from "@/components/admin/panels/BillingPanels";
+import { MonetizationPanel } from "@/components/admin/panels/MonetizationPanel";
+import { EmailAutomationPanel } from "@/components/admin/panels/EmailAutomationPanel";
 import { AuditLogsPanel, Security2FAPanel } from "@/components/admin/panels/SecurityAndAuditPanels";
 import {
   ReadOnlySettingsPanel,
@@ -312,6 +314,21 @@ export default function AdminDashboardPage() {
 
       {activeModule === "plans" && (
         <PlansPanel plans={plans} subscriptions={subscriptions} />
+      )}
+      {activeModule === "tool-limits" && (
+        <MonetizationPanel initialTab="tool-limits" />
+      )}
+      {activeModule === "coupons" && (
+        <MonetizationPanel initialTab="coupons" />
+      )}
+      {activeModule === "campaigns" && (
+        <MonetizationPanel initialTab="campaigns" />
+      )}
+      {activeModule === "billing-settings" && (
+        <MonetizationPanel initialTab="billing-settings" />
+      )}
+      {activeModule === "email-automations" && (
+        <EmailAutomationPanel />
       )}
 
       {activeModule === "payments" && (
