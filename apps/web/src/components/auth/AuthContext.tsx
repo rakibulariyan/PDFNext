@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/analytics";
 import type { AuthModalView, UserProfile } from "@/components/auth/types";
 
 const LazyAuthModal = dynamic(
@@ -121,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (authedUser: UserProfile) => {
       setUser(authedUser);
       setVerifyEmailAddress(authedUser.email);
+      trackEvent("login", { method: authedUser.auth_provider || "email" });
       toast.success(`Signed in as ${authedUser.name || authedUser.email}`);
     },
     []
