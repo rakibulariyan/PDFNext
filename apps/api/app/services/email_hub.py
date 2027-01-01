@@ -413,6 +413,114 @@ def queue_coupon_claimed_email(db: Session, user: User, coupon_code: str, coupon
     )
 
 
+def queue_payment_receipt_email(
+    db: Session,
+    user: User,
+    invoice_number: str,
+    amount_minor: int,
+    currency: str,
+    plan_name: str,
+    transaction_id: str,
+    idempotency_key: str,
+) -> None:
+    base = _base_url()
+    name = html.escape((user.name or "there").strip() or "there")
+    amount_label = f"{currency.upper()} {amount_minor / 100:.2f}"
+    body = f"""
+      <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#0F172A;">Payment received</h1>
+      <p style="margin:0 0 16px;">Hi {name}, thank you for your payment. Here is your receipt summary:</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;font-size:13px;color:#334155;">
+        <tr><td><strong>Invoice</strong></td><td align="right">{html.escape(invoice_number)}</td></tr>
+        <tr><td><strong>Transaction ID</strong></td><td align="right">{html.escape(transaction_id)}</td></tr>
+        <tr><td><strong>Plan</strong></td><td align="right">{html.escape(plan_name)}</td></tr>
+        <tr><td><strong>Total paid</strong></td><td align="right"><strong>{html.escape(amount_label)}</strong></td></tr>
+      </table>
+    """
+    enqueue_email(
+        db=db,
+        recipient_email=user.email,
+        template_identifier="payment_receipt",
+        subject=f"PDFNext payment receipt ({invoice_number})",
+        html_body=render_pdfnext_email("Payment Receipt", f"Receipt for {amount_label}.", body, "Manage Billing", f"{base}/account?tab=billing", category="billing", badge_label="Receipt"),
+        text_body=f"Hi {user.name or 'there'}, payment of {amount_label} received. Invoice: {invoice_number}. Transaction: {transaction_id}.",
+        category="billing",
+        user_id=user.id,
+        idempotency_key=idempotency_key,
+    )
+
+
+def queue_payment_failed_email(
+    db: Session,
+    user: User,
+    amount_minor: int,
+    currency: str,
+    idempotency_key: str,
+) -> None:
+    base = _base_url()
+    name = html.escape((user.name or "there").strip() or "there")
+    amount_label = f"{currency.upper()} {amount_minor / 100:.2f}"
+    body = f"""
+      <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#0F172A;">Payment unsuccessful</h1>
+      <p style="margin:0;">Hi {name}, your recent payment attempt of <strong>{html.escape(amount_label)}</strong> could not be completed. Please review your billing details or try again.</p>
+    """
+    enqueue_email(
+        db=db,
+        recipient_email=user.email,
+        template_identifier="payment_failed",
+        subject="Action required: PDFNext payment failed",
+        html_body=render_pdfnext_email("Payment Failed", "Your payment could not be processed.", body, "Review Billing", f"{base}/account?tab=billing", category="billing", badge_label="Billing"),
+        text_body=f"Hi {user.name or 'there'}, your payment of {amount_label} failed. Please review billing at {base}/account?tab=billing",
+        category="billing",
+        user_id=user.id,
+        idempotency_key=idempotency_key,
+    )
+
+
+def queue_subscription_cancelled_email(
+    db: Session,
+    user: User,
+    plan_name: str,
+    end_date_label: str,
+    idempotency_key: str,
+) -> None:
+    base = _base_url()
+    name = html.escape((user.name or "there").strip() or "there")
+    body = f"""
+      <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#0F172A;">Subscription cancelled</h1>
+      <p style="margin:0;">Hi {name}, your <strong>{html.escape(plan_name)}</strong> subscription has been cancelled. You will retain access until <strong>{html.escape(end_date_label or 'the end of your billing period')}</strong>.</p>
+    """
+    enqueue_email(
+        db=db,
+        recipient_email=user.email,
+        template_identifier="subscription_cancelled",
+        subject=f"Your {plan_name} subscription has been cancelled",
+        html_body=render_pdfnext_email("Subscription Cancelled", "Your cancellation is confirmed.", body, "View Plans", f"{base}/pricing", category="billing", badge_label="Billing"),
+        text_body=f"Hi {user.name or 'there'}, your {plan_name} subscription is cancelled. Access continues until {end_date_label or 'period end'}.",
+        category="billing",
+        user_id=user.id,
+        idempotency_key=idempotency_key,
+    )
+
+
+def queue_account_deleted_email(db: Session, email: str, name: Optional[str], user_id: uuid.UUID) -> None:
+    display = html.escape((name or "there").strip() or "there")
+    body = f"""
+      <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#0F172A;">Account deleted</h1>
+      <p style="margin:0;">Hi {display}, your PDFNext account and sign-in methods have been permanently deleted as requested. Thank you for using PDFNext.</p>
+    """
+    enqueue_email(
+        db=db,
+        recipient_email=email,
+        template_identifier="account_deleted",
+        subject="Your PDFNext account has been deleted",
+        html_body=render_pdfnext_email("Account Deleted", "Your account deletion is complete.", body, category="security", badge_label="Security"),
+        text_body=f"Hi {name or 'there'}, your PDFNext account has been permanently deleted.",
+        category="security",
+        user_id=None,
+        idempotency_key=f"account-deleted:{user_id}",
+    )
+
+
 def get_segment_recipients(db: Session, segment: str) -> List[User]:
     """Returns marketing-eligible users excluding unsubscribed, suppressed, and deleted accounts."""
     base_users = (

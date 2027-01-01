@@ -221,6 +221,18 @@ def cancel_subscription(
     db.commit()
     db.refresh(sub)
 
+    try:
+        from app.services.email_hub import queue_subscription_cancelled_email
+        queue_subscription_cancelled_email(
+            db=db,
+            user=current_user,
+            plan_name=sub.plan.name if sub.plan else "PDFNext Pro",
+            end_date_label=sub.current_period_end.strftime("%Y-%m-%d") if sub.current_period_end else "",
+            idempotency_key=f"sub-cancelled-req:{sub.id}",
+        )
+    except Exception:
+        pass
+
     return sub
 
 @router.get("/payments", response_model=List[PaymentResponse])
@@ -293,3 +305,54 @@ def get_payment_invoice(
         "provider": payment.provider,
         "provider_payment_id": payment.provider_payment_id,
     }
+
+
+@router.get("/payments/{payment_id}/invoice.pdf")
+def download_payment_invoice_pdf(
+    payment_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Generates and streams a downloadable PDF invoice for a user's own payment."""
+    import io
+    from fastapi.responses import StreamingResponse
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    inv = get_payment_invoice(payment_id=payment_id, current_user=current_user, db=db)
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(50, h - 60, "PDFNext Invoice")
+    c.setFont("Helvetica", 11)
+    y = h - 100
+    rows = [
+        ("Invoice Number", inv["invoice_number"]),
+        ("Issued At", inv["issued_at"][:10]),
+        ("Customer", f"{inv['customer_name'] or ''} <{inv['customer_email']}>".strip()),
+        ("Status", inv["status"].upper()),
+        ("Subtotal", f"{inv['currency']} {inv['subtotal_minor'] / 100:.2f}"),
+        (f"{inv['tax_label']} ({inv['tax_rate_bps'] / 100:.0f}%)", f"{inv['currency']} {inv['tax_minor'] / 100:.2f}"),
+        ("Total Paid", f"{inv['currency']} {inv['total_minor'] / 100:.2f}"),
+        ("Payment Ref", str(inv["provider_payment_id"] or "—")),
+    ]
+    for label, val in rows:
+        c.setFont("Helvetica-Bold", 11)
+        c.drawString(50, y, f"{label}:")
+        c.setFont("Helvetica", 11)
+        c.drawString(200, y, val)
+        y -= 24
+    c.setFont("Helvetica", 9)
+    c.drawString(50, 50, "PDFNext — Developed by Barak Websoft")
+    c.showPage()
+    c.save()
+    buf.seek(0)
+
+    filename = f"{inv['invoice_number']}.pdf"
+    return StreamingResponse(
+        buf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

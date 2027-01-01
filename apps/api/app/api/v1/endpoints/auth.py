@@ -839,6 +839,11 @@ def google_oauth_callback(
             db.commit()
             db.refresh(user)
             event_type = "register"
+            try:
+                from app.services.email_hub import queue_welcome_email
+                queue_welcome_email(db, user, provider="google")
+            except Exception:
+                pass
 
     target_url = f"{app_base}{sanitize_return_to(oauth_state.return_to)}"
     redirect_res = RedirectResponse(url=target_url, status_code=status.HTTP_302_FOUND)
@@ -1100,6 +1105,8 @@ def delete_account(
         )
 
     now = datetime.now(timezone.utc)
+    orig_email = user.email
+    orig_name = user.name
     anonymized_email = f"deleted-{user.id.hex}@deleted.pdfnext.invalid"
     user.email = anonymized_email
     user.name = "Deleted User"
@@ -1114,5 +1121,10 @@ def delete_account(
 
     revoke_all_user_sessions(db, user.id)
     log_auth_activity(db, event_type="account_deleted", provider="email", user_id=user.id, request=request)
+    try:
+        from app.services.email_hub import queue_account_deleted_email
+        queue_account_deleted_email(db, orig_email, orig_name, user.id)
+    except Exception:
+        pass
     response.delete_cookie(key=USER_COOKIE_NAME, path="/")
     return MessageResponse(message="Your account has been permanently deleted.")
