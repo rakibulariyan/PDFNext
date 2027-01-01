@@ -66,7 +66,7 @@ export default function AdminDashboardPage() {
     async (isManualRefresh = false) => {
       if (isManualRefresh) setRefreshing(true);
       try {
-        const meRes = await fetch("/api/v1/auth/me", { credentials: "include" });
+        const meRes = await fetch("/api/v1/admin/auth/me", { credentials: "include" });
         if (!meRes.ok) {
           router.replace("/admin/login");
           return;
@@ -182,7 +182,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleLogout = async () => {
-    await fetch("/api/v1/auth/logout", {
+    await fetch("/api/v1/admin/auth/logout", {
       method: "POST",
       credentials: "include",
     }).catch(() => null);
