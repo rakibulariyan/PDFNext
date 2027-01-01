@@ -12,7 +12,7 @@ app = FastAPI(
     redoc_url=f"{settings.API_V1_STR}/redoc",
 )
 
-# Ensure explicit UTF-8 charset on JSON/text responses
+# Ensure explicit UTF-8 charset and baseline security headers on API responses
 @app.middleware("http")
 async def ensure_utf8_charset(request, call_next):
     response = await call_next(request)
@@ -21,6 +21,8 @@ async def ensure_utf8_charset(request, call_next):
         response.headers["content-type"] = "application/json; charset=utf-8"
     elif content_type.startswith("text/") and "charset=" not in content_type.lower():
         response.headers["content-type"] = f"{content_type}; charset=utf-8"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 
 
@@ -54,6 +56,11 @@ def on_startup():
     from app.api.v1.endpoints.admin import ensure_default_tools
 
     # Ensure tables exist in local development
+    if settings.ENVIRONMENT == "production":
+        import logging as _logging
+        _logger = _logging.getLogger("pdfnext.startup")
+        if "change-in-production" in settings.SECRET_KEY or "change-in-production" in settings.GUEST_TOKEN_SECRET:
+            _logger.error("CRITICAL: Default insecure SECRET_KEY or GUEST_TOKEN_SECRET detected in production!")
     Base.metadata.create_all(bind=engine)
     if engine.dialect.name == "sqlite":
         from sqlalchemy import inspect, text

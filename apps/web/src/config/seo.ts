@@ -1,5 +1,5 @@
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_APP_URL || "https://pdfnext.com"
+  process.env.NEXT_PUBLIC_APP_URL || "https://pdfnext.barakwebsoft.com"
 ).replace(/\/+$/, "");
 
 export function getCanonicalUrl(path: string): string {
