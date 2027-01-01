@@ -245,7 +245,7 @@ def create_subscription(
         db.query(Subscription)
         .filter(
             Subscription.user_id == current_user.id,
-            Subscription.status.in_(["active", "authenticated", "created"]),
+            Subscription.status.in_(["active", "authenticated"]),
         )
         .first()
     )
@@ -254,6 +254,22 @@ def create_subscription(
             status_code=status.HTTP_409_CONFLICT,
             detail={"error": {"code": "ACTIVE_SUBSCRIPTION_EXISTS", "message": "You already have an active subscription."}},
         )
+
+    # Expire any prior unpaid/abandoned 'created' attempts so the user can retry checkout
+    stale_subs = (
+        db.query(Subscription)
+        .filter(
+            Subscription.user_id == current_user.id,
+            Subscription.status == "created",
+        )
+        .all()
+    )
+    if stale_subs:
+        now_stale = datetime.now(timezone.utc)
+        for stale in stale_subs:
+            stale.status = "expired"
+            stale.updated_at = now_stale
+        db.commit()
 
     billing_interval = (req.billing_interval or "month").lower()
     original_minor = compute_plan_price_minor(plan, billing_interval)

@@ -77,7 +77,20 @@ def test_create_subscription_and_get_current(client: TestClient, db):
     assert res_curr.status_code == 200
     assert res_curr.json()["status"] == "created"
 
-    # User cannot create another active subscription while one is active/created
+    # Retrying after an abandoned unpaid 'created' attempt expires it and succeeds
+    res_retry = client.post("/api/v1/billing/subscriptions", json={"plan_code": "pro_monthly"})
+    assert res_retry.status_code == 201
+    assert res_retry.json()["provider_subscription_id"] != data["provider_subscription_id"]
+
+    # Once a subscription is truly active, creating another returns 409
+    new_sub = (
+        db.query(Subscription)
+        .filter(Subscription.provider_subscription_id == res_retry.json()["provider_subscription_id"])
+        .first()
+    )
+    new_sub.status = "active"
+    db.commit()
+
     res_duplicate = client.post("/api/v1/billing/subscriptions", json={"plan_code": "pro_monthly"})
     assert res_duplicate.status_code == 409
 
